@@ -4,6 +4,7 @@ set -euo pipefail
 profile="$1"
 case "$profile" in cli|phosh) ;; *) exit 2;; esac
 install -Dm755 /layer/opiarch-desktop.py /usr/bin/opiarch-desktop
+install -Dm644 /layer/setup-tui.py /usr/lib/opiarch/setup-tui.py
 install -Dm644 /layer/profiles.json /usr/share/opiarch/desktop-profiles.json
 bash /layer/install-control-center.sh /
 install -Dm644 /layer/opiarch-desktop-firstboot.path /etc/systemd/system/opiarch-desktop-firstboot.path
