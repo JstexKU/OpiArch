@@ -35,3 +35,8 @@ jobs:
           python3 tests/test_bootloader.py
           bash -n scripts/package-uboot.sh
           bash -n packaging/uboot-opiarch/PKGBUILD
+
+      - name: Validate Base configuration
+        run: |
+          bash -n scripts/build-base-rootfs.sh
+          python3 tests/test_config.py

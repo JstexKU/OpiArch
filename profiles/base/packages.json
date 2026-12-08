@@ -1,0 +1,122 @@
+{
+  "schema": 1,
+  "required": [
+    "base",
+    "linux-aarch64",
+    "linux-firmware",
+    "mkinitcpio",
+    "kmod",
+    "btrfs-progs",
+    "dosfstools",
+    "e2fsprogs",
+    "util-linux",
+    "gptfdisk",
+    "networkmanager",
+    "wpa_supplicant",
+    "openssh",
+    "rsync",
+    "iproute2",
+    "iputils",
+    "ethtool",
+    "curl",
+    "wget",
+    "bind",
+    "bluez",
+    "bluez-utils",
+    "sudo",
+    "python",
+    "dialog",
+    "zram-generator",
+    "avahi",
+    "acl",
+    "attr"
+  ],
+  "local": [
+    "opiarch-kernel-hooks",
+    "linux-opiarch",
+    "uboot-opiarch"
+  ],
+  "profiles": {
+    "cli": {
+      "packages": [],
+      "state": "base"
+    },
+    "phosh": {
+      "packages": [
+        "phosh",
+        "phoc",
+        "squeekboard",
+        "mesa",
+        "pipewire",
+        "wireplumber"
+      ],
+      "state": "experimental"
+    },
+    "plasma": {
+      "packages": [
+        "plasma-meta",
+        "sddm",
+        "mesa",
+        "pipewire",
+        "wireplumber"
+      ],
+      "state": "experimental"
+    },
+    "gnome": {
+      "packages": [
+        "gnome-shell",
+        "gnome-session",
+        "gdm",
+        "mesa",
+        "pipewire",
+        "wireplumber"
+      ],
+      "state": "experimental"
+    },
+    "xfce": {
+      "packages": [
+        "xfce4-session",
+        "xfce4-panel",
+        "xfwm4",
+        "xfdesktop",
+        "thunar",
+        "lightdm",
+        "lightdm-gtk-greeter",
+        "mesa"
+      ],
+      "state": "experimental"
+    }
+  },
+  "groups": {
+    "sound": [
+      "pipewire",
+      "pipewire-pulse",
+      "wireplumber",
+      "alsa-utils"
+    ],
+    "console": [
+      "fish",
+      "fastfetch",
+      "btop",
+      "nano"
+    ],
+    "development": [
+      "base-devel",
+      "git",
+      "python"
+    ],
+    "browser": [
+      "firefox"
+    ],
+    "multimedia": [
+      "mpv",
+      "ffmpeg"
+    ],
+    "office": [
+      "libreoffice-fresh"
+    ],
+    "touch": [
+      "squeekboard"
+    ]
+  }
+}

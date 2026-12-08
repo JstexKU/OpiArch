@@ -1,5 +1,9 @@
-# profiles/base
+# Base — OPI-005
 
-Minimal CLI profile. OPI-005.
+Native ARM64 intermediate rootfs assembled from a signature-verified generic Arch Linux ARM rootfs and signed repository dependencies. The declarative packages.json includes mandatory networking/SSH, storage, recovery, CLI and the exact local kernel/hook/U-Boot packages from accepted CI artifacts. Base enables NetworkManager and time synchronization, sets multi-user target, uses board initramfs modules and candidate ZRAM half RAM/lzo-rle. No graphical dependencies required by the core. Repository package availability is checked by the real transaction.
 
-Implementation pending.
+opiarch-config status/profiles/plan/menu is the first shared Python CLI/TUI planning implementation; the menu only previews selections. Optional desktop and package names are proposed, not accepted until package resolution and smoke tests. Apply, first boot and GUI are not implemented. Core files are root-owned overlays at this stage; package ownership of the core itself remains a follow-up.
+
+Build-only rootfs has locked root, no generic alarm account, no SSH host keys, no generated machine-id or Pacman private keyring. SSH tooling is installed but daemon not enabled until the restricted bootstrap is implemented. No default password or user credentials. This intermediate tar is NOT a bootable or login-ready release, and must not be flashed. Image builder must initialize unique machine identity, keyring, first-boot account flow, storage layout, fstab and extlinux before boot. No production signature policy weakening. CI-local package exception is temporary; the final package repository still requires signing. Docker rootfs export is an intermediate artifact, not proof of final filesystem metadata or boot correctness.
+
+Inputs: kernel install acceptance CI 48078796647 artifact 16176655793; U-Boot package CI 48083793919 artifact 16179375482. No recompilation and no physical devices.

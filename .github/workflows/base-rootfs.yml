@@ -1,0 +1,66 @@
+name: Base ARM64 rootfs
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'profiles/base/**'
+      - 'config/**'
+      - 'overlays/base/**'
+      - 'scripts/build-base-rootfs.sh'
+      - 'tests/test_config.py'
+      - '.github/workflows/base-rootfs.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  base:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Fetch accepted kernel and U-Boot packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p base-input/kernel base-input/uboot base-logs
+          fetch_artifact() {
+            local id="$1" digest="$2" dest="$3"
+            curl --fail --silent --show-error --location --retry 3 \
+              --proto '=https' --proto-redir '=https' \
+              -H "Authorization: Bearer $GH_TOKEN" \
+              -H 'Accept: application/vnd.github+json' \
+              -o /tmp/base-input.zip \
+              "https://api.github.com/repos/JstexKU/OpiArch/actions/artifacts/$id/zip"
+            echo "$digest  /tmp/base-input.zip" | sha256sum -c -
+            unzip -q /tmp/base-input.zip -d "$dest"
+            rm /tmp/base-input.zip
+            (cd "$dest"; sha256sum -c SHA256SUMS)
+          }
+          fetch_artifact 16176655793 d2501d4c42c50d37c4306a963e1c563c5f65b538aadcf4b342e1589013956c60 base-input/kernel
+          fetch_artifact 16179375482 e8cd3b4f3414e3e192589ab9abdfdb95001ba555062c899cf16f09c20e59a2a5 base-input/uboot
+      - name: Validate configuration core
+        run: python3 tests/test_config.py
+      - name: Assemble native ARM64 Base rootfs
+        run: |
+          set -o pipefail
+          bash scripts/build-base-rootfs.sh 2>&1 | tee base-logs/build.log
+      - name: Preserve intermediate rootfs
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: opiarch-base-rootfs-${{ github.sha }}
+          path: base-candidate/
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+      - name: Preserve logs
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: opiarch-base-logs-${{ github.run_id }}
+          path: base-logs/
+          if-no-files-found: warn

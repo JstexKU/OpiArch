@@ -24,3 +24,5 @@ Run GUI unprivileged. Use narrowly scoped Polkit-authorized operations and expli
 OPI-005/006/007: shared core, CLI/TUI, first-boot/profile integration, then GUI. Use a single package core plus optional GUI package. Exact package names and dependencies will be determined during implementation. For the alpha, prioritize working operations over decorative polish; no separate comprehensive test suite for each frontend. One focused test of shared operations and privilege boundaries, one smoke pass for each frontend (SSH/console and supported graphical session), consolidated physical acceptance with OPI-010. Mark unfinished actions unavailable; never expose destructive placeholders as working controls. GUI is planned, not a prerequisite for terminal use.
 
 Related: [Installer](../installer/README.md), [U-Boot](../bootloader/README.md), [Kernel lifecycle](kernel-lifecycle.md).
+
+OPI-005 implementation started: shared package manifest and Python CLI/TUI preview (`opiarch-config status`, `profiles`, `plan`, `menu`). No apply or privileged changes yet. See [Base](../profiles/base/README.md).
