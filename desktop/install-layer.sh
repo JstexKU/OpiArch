@@ -5,10 +5,7 @@ profile="$1"
 case "$profile" in cli|phosh) ;; *) exit 2;; esac
 install -Dm755 /layer/opiarch-desktop.py /usr/bin/opiarch-desktop
 install -Dm644 /layer/profiles.json /usr/share/opiarch/desktop-profiles.json
-install -Dm755 /layer/opiarch-control-center.py /usr/bin/opiarch-control-center
-install -Dm755 /layer/apply-desktop /usr/lib/opiarch/apply-desktop
-install -Dm644 /layer/org.opiarch.desktop.policy /usr/share/polkit-1/actions/org.opiarch.desktop.policy
-install -Dm644 /layer/org.opiarch.ControlCenter.desktop /usr/share/applications/org.opiarch.ControlCenter.desktop
+bash /layer/install-control-center.sh /
 install -Dm644 /layer/opiarch-desktop-firstboot.path /etc/systemd/system/opiarch-desktop-firstboot.path
 install -Dm644 /layer/opiarch-desktop-firstboot.service /etc/systemd/system/opiarch-desktop-firstboot.service
 printf '%s\n' "$profile" > /usr/share/opiarch/default-desktop
@@ -18,8 +15,9 @@ if [[ "$profile" == phosh ]]; then
     # Install only the new graphical login / GUI dependencies, reusing Touch.
     pacman-key --init
     pacman-key --populate archlinuxarm
-    pacman -Syu --disable-sandbox-filesystem --noconfirm --needed gdm python-gobject gtk4 libadwaita polkit
-    pacman -Q gdm python-gobject gtk4 libadwaita polkit
+    pacman -Syu --disable-sandbox-filesystem --noconfirm --needed gdm python-gobject gtk4 libadwaita polkit gnome-console wireless-regdb
+    pacman -Q gdm python-gobject gtk4 libadwaita polkit gnome-console wireless-regdb
+    test -x /usr/bin/kgx
     test -f /usr/share/wayland-sessions/phosh.desktop
     test -f /usr/lib/systemd/system/gdm.service
     grep -E '^Exec=' /usr/share/wayland-sessions/phosh.desktop

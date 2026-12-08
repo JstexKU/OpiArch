@@ -150,6 +150,26 @@ def prepare():
         configure_ssh(ARMED.exists())
 
 
+def validate_password(secret):
+    if len(secret) < 4 or any(c in secret for c in ":\n\r\x00") or secret == "opiarch":
+        raise ValueError("password rejected (minimum 4 characters)")
+    if len(secret) < 12:
+        print("Warning: use a longer unique password on untrusted networks.")
+
+
+def normalize_timezone(value):
+    match = re.fullmatch(r"UTC([+-])(\d{1,2})", value, re.IGNORECASE)
+    if match:
+        sign, digits = match.groups()
+        hours = int(digits)
+        if hours == 0:
+            return "UTC"
+        if hours > (14 if sign == "+" else 12):
+            raise ValueError("UTC offset out of range; use an IANA timezone")
+        return f"Etc/GMT{'-' if sign == '+' else '+'}{hours}"
+    return value
+
+
 def create_admin():
     if not (sys.stdin.isatty() and sys.stdout.isatty()):
         raise ValueError("interactive terminal required")
@@ -171,9 +191,8 @@ def create_admin():
             else:
                 raise ValueError("account already exists")
             atomic(PENDING, name + "\n")
-        secret = getpass.getpass("New administrator password (at least 12 characters): ")
-        if len(secret) < 12 or ":" in secret or "\n" in secret or secret == "opiarch":
-            raise ValueError("password rejected")
+        secret = getpass.getpass("New administrator password (minimum 4 characters; 12+ recommended): ")
+        validate_password(secret)
         if secret != getpass.getpass("Confirm password: "):
             raise ValueError("passwords do not match")
         try:
@@ -210,6 +229,7 @@ def admin_identity():
 
 def settings(host, locale, zone, keymap):
     host = hostname(host)
+    zone = normalize_timezone(zone)
     if not re.fullmatch(r"[a-z]{2,3}_[A-Z]{2}\.UTF-8", locale):
         raise ValueError("locale must be a supported UTF-8 locale")
     locale_gen = Path("/etc/locale.gen")
@@ -274,7 +294,7 @@ def configure():
             return
         host = input("Hostname [opiarch]: ").strip() or "opiarch"
         locale = input("Locale [en_US.UTF-8]: ").strip() or "en_US.UTF-8"
-        zone = input("Timezone [UTC]: ").strip() or "UTC"
+        zone = normalize_timezone(input("Timezone (IANA or UTC+3) [UTC]: ").strip() or "UTC")
         keymap = input("Console keymap [us]: ").strip() or "us"
         data = json.loads(MANIFEST.read_text())
         print("CLI is available now; desktop activation follows OPI-006.")

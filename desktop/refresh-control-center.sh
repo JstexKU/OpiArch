@@ -6,7 +6,7 @@ test ! -e /var/lib/opiarch/admin-ready
 test ! -e /var/lib/opiarch/setup-complete
 cmp /usr/bin/opiarch-firstboot /layer/firstboot-entry.py
 install -Dm755 /layer/opiarch-desktop.py /usr/bin/opiarch-desktop
-install -Dm755 /layer/opiarch-control-center.py /usr/bin/opiarch-control-center
+bash /layer/install-control-center.sh /
 install -Dm755 /layer/opiarch-inventory.py /usr/bin/opiarch-inventory
 test "$(systemctl --root=/ get-default)" = multi-user.target
 test "$(systemctl --root=/ is-enabled sshd.service)" = enabled

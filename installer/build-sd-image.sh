@@ -16,7 +16,19 @@ mkdir -p "$output"
 archive="$input/opiarch-$variant-aarch64.rootfs.tar.zst"
 test -f "$archive" && test ! -L "$archive"
 (cd "$input"; sha256sum -c SHA256SUMS)
-test "$(cat "$input/git-commit.txt")" = bd759bdc75521ba03028e9726cf98689872d203a
+case "${2:-accepted}" in
+    accepted)
+        test "$(cat "$input/git-commit.txt")" = bd759bdc75521ba03028e9726cf98689872d203a
+        ;;
+    physical-fix)
+        test "$(cat "$input/git-commit.txt")" = "$(git -c safe.directory="$repo" rev-parse HEAD)"
+        test -s "$input/input-artifact.txt"
+        test -s "$input/packages.txt"
+        cp "$input/input-artifact.txt" "$output/refresh-input-artifact.txt"
+        cp "$input/packages.txt" "$output/packages.txt"
+        ;;
+    *) exit 2 ;;
+esac
 size=$(python3 -c 'import json,sys; print(json.load(open("installer/rootfs-inputs.json"))["variants"][sys.argv[1]]["image_gib"])' "$variant")
 work=$(mktemp -d)
 image="$work/opiarch-$variant-aarch64.img"
@@ -73,6 +85,16 @@ mount -o subvol=@snapshots,compress=zstd:3 "$rootpart" "$root/.snapshots"
 # Export itself is not proof of original package xattrs/ACLs; audit remains required.
 zstd -dc "$archive" | tar --extract --file=- --directory="$root" \
     --numeric-owner --same-owner --same-permissions --acls --xattrs --xattrs-include='*'
+bash scripts/clean-rootfs.sh "$root"
+if [[ "${2:-accepted}" == physical-fix ]]; then
+    test -s "$root/usr/lib/firmware/regulatory.db" || test -s "$root/usr/lib/firmware/regulatory.db.zst" || test -s "$root/usr/lib/firmware/regulatory.db.xz"
+    cmp config/opiarch-firstboot.py "$root/usr/lib/opiarch/firstboot-core.py"
+    cmp desktop/firstboot-entry.py "$root/usr/bin/opiarch-firstboot"
+    cmp desktop/opiarch-desktop.py "$root/usr/bin/opiarch-desktop"
+    if [[ "$variant" == touch ]]; then
+        test -x "$root/usr/bin/kgx"
+    fi
+fi
 test -d "$root/boot" && test ! -L "$root/boot"
 test -d "$root/usr/share/opiarch/uboot"
 uboot="$root/usr/share/opiarch/uboot"

@@ -1,0 +1,87 @@
+name: OPI-010 UX candidate
+on:
+  pull_request:
+    paths:
+      - 'desktop/**'
+      - 'tests/test_control_center*'
+      - 'tests/test_desktop.py'
+      - 'scripts/update-ux-image.sh'
+      - 'installer/ux-inputs.json'
+      - '.github/workflows/physical-fixes.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: opiarch-ux-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  candidate:
+    if: github.repository == 'JstexKU/OpiArch' && (github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [base, touch]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Install host tools and check regressions
+        env:
+          VARIANT: ${{ matrix.variant }}
+        run: |
+          set -o pipefail
+          mkdir -p ux-logs
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gdisk dosfstools btrfs-progs zstd
+          python3 tests/test_desktop.py
+          python3 tests/test_control_center_policy.py
+          python3 -m py_compile desktop/opiarch-control-center.py tests/test_control_center_gtk.py
+          bash -n desktop/install-control-center.sh scripts/update-ux-image.sh
+          if [[ "$VARIANT" == touch ]]; then
+            sudo apt-get install -y --no-install-recommends python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 xvfb xauth dbus-x11
+            for language in en ru; do
+              OPIARCH_TEST_LANGUAGE="$language" dbus-run-session -- xvfb-run -a /usr/bin/python3 tests/test_control_center_gtk.py 2>&1 | tee "ux-logs/gtk-$language.log"
+            done
+          fi
+      - name: Download exact accepted SD candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VARIANT: ${{ matrix.variant }}
+        run: |
+          set -euo pipefail
+          mkdir -p ux-input ux-logs
+          read -r artifact digest commit < <(python3 -c 'import json,sys; d=json.load(open("installer/ux-inputs.json")); v=d["variants"][sys.argv[1]]; print(v["artifact_id"],v["zip_sha256"],d["commit"])' "$VARIANT")
+          curl --fail --silent --show-error --location --connect-timeout 15 --retry 1 \
+            --proto '=https' --proto-redir '=https' \
+            -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github+json' \
+            -o /tmp/opiarch-ux.zip "https://api.github.com/repos/JstexKU/OpiArch/actions/artifacts/$artifact/zip"
+          echo "$digest  /tmp/opiarch-ux.zip" | sha256sum -c -
+          unzip -q /tmp/opiarch-ux.zip -d ux-input
+          rm /tmp/opiarch-ux.zip
+          (cd ux-input; sha256sum -c SHA256SUMS)
+          test "$(cat ux-input/git-commit.txt)" = "$commit"
+      - name: Apply UX-only overlay and verify image
+        env:
+          VARIANT: ${{ matrix.variant }}
+        run: |
+          set -o pipefail
+          sudo env GITHUB_ACTIONS=true bash scripts/update-ux-image.sh "$VARIANT" 2>&1 | tee ux-logs/image.log
+      - name: Preserve engineering candidate
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: opiarch-${{ matrix.variant }}-ux-${{ github.run_id }}
+          path: ux-output/
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+      - name: Preserve logs
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ux-${{ matrix.variant }}-logs-${{ github.run_id }}
+          path: ux-logs/
+          if-no-files-found: warn

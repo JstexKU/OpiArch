@@ -6,3 +6,4 @@ pipewire
 pipewire-pulse
 wireplumber
 alsa-utils
+gnome-console
