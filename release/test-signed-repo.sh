@@ -49,8 +49,14 @@ reject() {
     rc=$?
     set -e
     cat "$work/rejected.log"
-    test "$rc" != 0 && test "$rc" != 124
-    grep -Eiq "$pattern" "$work/rejected.log"
+    if [[ "$rc" != 1 ]]; then
+        echo "FAIL: $label: expected Pacman rejection (exit 1), got $rc" >&2
+        return 1
+    fi
+    if ! grep -Eiq "$pattern" "$work/rejected.log"; then
+        echo "FAIL: $label: unexpected rejection diagnostic" >&2
+        return 1
+    fi
     echo "PASS: rejected $label"
 }
 # timeout calls an executable, not shell functions; all client options explicit.
@@ -106,11 +112,18 @@ lsinitcpio /boot/initramfs-opiarch-pciefix.img > "$work/initramfs.list"
 grep -E 'phy-rockchip-naneng-combphy\.ko([.]|$)' "$work/initramfs.list"
 echo "PASS: strict Pacman upgrade of fixture, installation/reinstallation of exact accepted packages and stock coexistence"
 # Negative tests use independent copies and reset only disposable repo/cache.
+# Assert the installed package database and critical installed files are unchanged.
+installed_snapshot() {
+    find /var/lib/pacman/local -type f -print0 | sort -z | xargs -0 -r sha256sum
+    sha256sum /usr/lib/opiarch/remove-kernel-initramfs /usr/bin/opiarch-boot \
+        /boot/Image /boot/Image-opiarch-pciefix /boot/initramfs-linux.img /boot/initramfs-opiarch-pciefix.img
+}
+installed_snapshot > "$work/installed.before"
 bad="$work/bad"
 cp -a "$repo" "$bad"
 rm -f "$bad/opiarch.db.sig" "$bad/opiarch.db.tar.gz.sig"
 config "$bad"; reset_downloads
-reject "unsigned database" 'signature|PGP' "${client_cmd[@]}" -Syy
+reject "unsigned database" 'signature|PGP|failed retrieving file .opiarch[.]db[.]sig.' "${client_cmd[@]}" -Syy
 rm -rf "$bad"; cp -a "$repo" "$bad"
 printf 'tamper' >> "$bad/opiarch.db.tar.gz"
 config "$bad"; reset_downloads
@@ -127,8 +140,10 @@ cp "$repo/opiarch-kernel-hooks-1-1-any.pkg.tar.zst" "$bad/"
 (cd "$bad"; repo-add --sign --key "$fingerprint" opiarch.db.tar.gz ./*.pkg.tar.zst)
 config "$bad"; reset_downloads
 p -Syy
-reject "unsigned package in signed database" 'signature|PGP' "${client_cmd[@]}" -S opiarch-kernel-hooks
+reject "unsigned package in signed database" 'signature|PGP|failed retrieving file .opiarch-kernel-hooks-1-1-any[.]pkg[.]tar[.]zst[.]sig.' "${client_cmd[@]}" -S opiarch-kernel-hooks
 test "$(pacman -Q opiarch-kernel-hooks)" = 'opiarch-kernel-hooks 1-1'
 pacman -Qk linux-opiarch opiarch-kernel-hooks uboot-opiarch linux-aarch64
-echo "PASS: all signature policy negative cases; accepted installed packages unchanged"
+installed_snapshot > "$work/installed.after"
+cmp "$work/installed.before" "$work/installed.after"
+echo "PASS: all signature policy negative cases; accepted installed packages and boot files unchanged"
 # No keyring, repository or fixture is exported, only workflow text evidence.
