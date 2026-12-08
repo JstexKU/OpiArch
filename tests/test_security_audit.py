@@ -15,6 +15,18 @@ class Audit(unittest.TestCase):
             p=Path(d)/"desc"
             p.write_text("%NAME%\nexample\n\n%LICENSE%\nMIT\nGPL-2.0-only\n")
             self.assertEqual(image.desc_fields(p)["LICENSE"],["MIT","GPL-2.0-only"])
+    def test_touch_desktop_dependencies(self):
+        phosh={"name":"phosh","version":"0.59.0-1","depends":["gnome-shell>=51","gnome-session"],"reason":"0"}
+        shell={"name":"gnome-shell","version":"1:51.2-1","reason":"1"}
+        session={"name":"gnome-session","version":"51.0-1","reason":"1"}
+        findings,evidence=image.desktop_policy([phosh,shell,session],"touch")
+        self.assertEqual(findings,[])
+        self.assertEqual({e["name"] for e in evidence},{"gnome-shell","gnome-session"})
+        self.assertTrue(image.desktop_policy([phosh,shell,session],"base")[0])
+        self.assertTrue(image.desktop_policy([phosh,dict(shell,reason="0")],"touch")[0])
+        self.assertTrue(image.desktop_policy([dict(phosh,depends=[]),shell],"touch")[0])
+        self.assertTrue(image.desktop_policy([phosh,shell,{"name":"plasma-meta"}],"touch")[0])
+        self.assertTrue(image.desktop_policy([phosh,shell,{"name":"xfce4-session"}],"touch")[0])
     def test_advisory_scope(self):
         def cmp(a,b): return (int(a)>int(b))-(int(a)<int(b))
         inv={"packages":[{"name":"foo","version":"2","base":"foo"},

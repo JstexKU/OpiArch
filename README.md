@@ -42,7 +42,7 @@ The first target is **Orange Pi 3B v2.1**, based on Rockchip RK3566 (64-bit ARM)
 | Audio | Optional package group | PipeWire, WirePlumber, ALSA |
 | Configuration | CLI/TUI | CLI/TUI and GTK4/Libadwaita GUI under development |
 
-Other desktop environments are selectable in the experimental profile backend. Plasma, GNOME and Xfce passed native ARM64 package installation and offline display-manager activation checks (CI 48101260788); physical session acceptance remains open. Server selects CLI, Tablet selects Phosh, and Desktop selects Xfce. Plasma and GNOME remain explicit optional choices; neither is preinstalled in Base or Touch. They are intended as optional installations rather than separate disk images.
+Other desktop environments are selectable in the experimental profile backend. Plasma, GNOME and Xfce passed native ARM64 package installation and offline display-manager activation checks (CI 48101260788); physical session acceptance remains open. Server selects CLI, Tablet selects Phosh, and Desktop selects Xfce. Plasma and GNOME remain explicit optional profile choices, not separate disk images. Touch includes GNOME Shell/session as required Phosh dependencies; GNOME session descriptors may already be available, but Phosh remains the default. Plasma is not preinstalled. Base remains CLI-only.
 
 ## Features and development status
 
@@ -176,4 +176,4 @@ OpiArch is an independent project, not an official Arch Linux ARM or Orange Pi d
 
 </div>
 
-Pre-alpha security/privacy/license audit: [OPI-009 status and evidence](security/README.md). Initial audit CI 48118570600 stopped before image inspection because vercmp was missing; runner dependency corrected, audit retry pending. Public release remains blocked pending audit and physical acceptance.
+Pre-alpha security/privacy/license audit: [OPI-009 status and evidence](security/README.md). Audit CI 48119009217 passed Base and found a desktop-package policy mismatch in Touch: GNOME Shell/session are required Phosh dependencies. Dependency-aware audit correction pending CI; CVE and license applicability review remains open. Public release remains blocked pending audit and physical acceptance.

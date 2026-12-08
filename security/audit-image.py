@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import stat
+import re
 
 def desc_fields(path):
     fields = {}
@@ -27,10 +28,34 @@ def packages(root):
         if not row["name"] or not row["version"]:
             raise ValueError("invalid Pacman metadata")
         row["licenses"]=d.get("LICENSE",[])
+        row["depends"]=d.get("DEPENDS",[])
+        # Pacman omits REASON for explicitly installed packages (default 0).
+        row["reason"]=d.get("REASON",["0"])[0]
         result.append(row)
     if not result or len({p["name"] for p in result})!=len(result):
         raise ValueError("missing or duplicate package metadata")
     return result
+
+def desktop_policy(pkg, variant):
+    """Allow only documented required GNOME dependencies in Touch, not explicit installs."""
+    by_name={p["name"]:p for p in pkg}
+    names=set(by_name)
+    findings=[]
+    evidence=[]
+    for name in sorted(names & {"plasma-meta","plasma-desktop","xfce4-session","xfwm4"}):
+        findings.append("UNEXPECTED_DESKTOP_PREINSTALLED:"+name)
+    phosh_deps={re.split(r"[<>=]",d,1)[0] for d in by_name.get("phosh",{}).get("depends",[])}
+    for name in sorted(names & {"gnome-shell","gnome-session"}):
+        p=by_name[name]
+        if variant=="touch" and name in phosh_deps and p.get("reason")=="1":
+            evidence.append({"name":name,"version":p["version"],"required_by":"phosh","reason":"dependency"})
+        else:
+            findings.append("UNEXPECTED_DESKTOP_PREINSTALLED:"+name)
+    if variant=="base":
+        for name in sorted(names & {"phosh","phoc","gdm","sddm","lightdm"}):
+            findings.append("UNEXPECTED_DESKTOP_PREINSTALLED:"+name)
+    return findings,evidence
+
 
 def audit(root, variant):
     findings=[]
@@ -43,7 +68,14 @@ def audit(root, variant):
     check({"linux-opiarch","linux-aarch64","opiarch-kernel-hooks","uboot-opiarch","openssh","networkmanager"} <= names,
           "MANDATORY_PACKAGE_MISSING")
     check(variant!="touch" or {"phosh","phoc"} <= names,"TOUCH_PACKAGE_MISSING")
-    check(not ({"plasma-meta","gnome-shell"} & names),"UNEXPECTED_DESKTOP_PREINSTALLED")
+    desktop_findings, desktop_dependencies=desktop_policy(pkg,variant)
+    findings.extend(desktop_findings)
+    default=(root/"usr/share/opiarch/default-desktop").read_text().strip()
+    check(default==("cli" if variant=="base" else "phosh"),"UNEXPECTED_DEFAULT_PROFILE")
+    sessions=sorted(str(p.relative_to(root)) for folder in ("usr/share/wayland-sessions","usr/share/xsessions")
+                    for p in (root/folder).glob("*.desktop") if p.is_file())
+    check(variant!="touch" or "usr/share/wayland-sessions/phosh.desktop" in sessions,
+          "PHOSH_SESSION_MISSING")
     for p in pkg:
         check(p["arch"] in ("aarch64","any"),"UNEXPECTED_ARCH:"+p["name"])
     passwd=(root/"etc/passwd").read_text().splitlines()
@@ -104,6 +136,7 @@ def audit(root, variant):
     # Only counts, never read/log credentials or personal contents.
     return {"schema":1,"variant":variant,"package_count":len(pkg),"packages":pkg,
             "license_metadata_missing":[p["name"] for p in pkg if not p["licenses"]],
+            "default_desktop":default,"desktop_dependencies":desktop_dependencies,"available_session_descriptors":sessions,
             "license_directories":sorted(p.name for p in (root/"usr/share/licenses").iterdir()) if (root/"usr/share/licenses").is_dir() else [],
             "setid_files":privileged,"file_capabilities":capabilities,"world_writable_usr_files":writable,
             "nonempty_log_count":sum(p.stat().st_size>0 for p in logs),
@@ -119,7 +152,7 @@ def main():
     a=p.parse_args()
     result=audit(a.root,a.variant)
     a.output.write_text(json.dumps(result,indent=2,sort_keys=True)+"\n")
-    print(json.dumps({k:result[k] for k in ("variant","package_count","license_metadata_missing","nonempty_log_count","blocking_findings")},indent=2))
+    print(json.dumps({k:result[k] for k in ("variant","package_count","license_metadata_missing","nonempty_log_count","default_desktop","desktop_dependencies","available_session_descriptors","blocking_findings")},indent=2))
     print("Inventory produced; release not authorized.")
     return int(bool(result["blocking_findings"]))
 
