@@ -15,8 +15,8 @@ if [[ "$profile" == phosh ]]; then
     # Install only the new graphical login / GUI dependencies, reusing Touch.
     pacman-key --init
     pacman-key --populate archlinuxarm
-    pacman -Syu --disable-sandbox-filesystem --noconfirm --needed gdm python-gobject gtk4 libadwaita polkit gnome-console wireless-regdb
-    pacman -Q gdm python-gobject gtk4 libadwaita polkit gnome-console wireless-regdb
+    pacman -Syu --disable-sandbox-filesystem --noconfirm --needed gdm python-gobject gtk4 libadwaita polkit gnome-console wireless-regdb gnome-control-center phosh-mobile-settings
+    pacman -Q gdm python-gobject gtk4 libadwaita polkit gnome-console wireless-regdb gnome-control-center phosh-mobile-settings
     test -x /usr/bin/kgx
     test -f /usr/share/wayland-sessions/phosh.desktop
     test -f /usr/lib/systemd/system/gdm.service

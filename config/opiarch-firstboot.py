@@ -170,7 +170,7 @@ def normalize_timezone(value):
     return value
 
 
-def create_admin():
+def create_admin(*, continue_local=False):
     if not (sys.stdin.isatty() and sys.stdout.isatty()):
         raise ValueError("interactive terminal required")
     with locked():
@@ -215,7 +215,11 @@ def create_admin():
         configure_ssh(False)
         PENDING.unlink(missing_ok=True)
         reload_ssh()
-        print(f"Administrator {name} created. Reconnect as {name}; run sudo opiarch-firstboot configure.")
+        if continue_local:
+            print(f"Administrator {name} created. Continuing local setup.")
+        else:
+            print(f"Administrator {name} created. Reconnect as {name}; run sudo opiarch-firstboot configure.")
+        return name
 
 
 def admin_identity():

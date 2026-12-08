@@ -18,7 +18,7 @@ pacman -Q "${kernel_packages[@]}" > /tmp/opiarch-kernel-before
 # Verify exact custom Image, DTB and packaged loader survive package refresh.
 sha256sum /boot/Image-opiarch-pciefix /boot/dtbs/rockchip/rk3566-orangepi-3b-v2.1-pciefix.dtb /usr/share/opiarch/uboot/u-boot-rockchip.bin > /tmp/opiarch-boot-before
 packages=(wireless-regdb)
-if [[ "$variant" == touch ]]; then packages+=(gnome-console); fi
+if [[ "$variant" == touch ]]; then packages+=(gnome-console gnome-control-center phosh-mobile-settings); fi
 pacman-key --init
 pacman-key --populate archlinuxarm
 # Coherent signed upgrade, not a partial install. Fail if the accepted kernel

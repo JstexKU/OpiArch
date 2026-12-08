@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-only
-# Update a disposable regular-file copy of an accepted SD image. No package
-# transactions, kernel builds, physical disks, SPI writes or user accounts.
+# FIX-02: update disposable accepted SD image; signed settings transaction on
+# Touch only. Boot and loader gap stay byte-identical; no kernel builds.
 set -euo pipefail
 umask 022
 test "${GITHUB_ACTIONS:-}" = true
@@ -61,7 +61,15 @@ test ! -s "$root/etc/machine-id"
 test ! -e "$root/.dockerenv"
 test ! -e "$root/etc/systemd/system/display-manager.service"
 test "$(stat -c %u:%g:%a "$root/usr/bin/sudo")" = 0:0:4755
-bash desktop/install-control-center.sh "$root"
+bash scripts/install-fix02.sh "$root"
+if [[ "$variant" == touch ]]; then
+    bash scripts/install-fix02-packages.sh "$root" "$work"
+fi
+# Reassert fresh-image service configuration after package hooks.
+bash scripts/install-fix02.sh "$root"
+chroot "$root" /usr/bin/pacman -Q > "$output/packages.txt"
+test ! -e "$root/etc/pacman.d/gnupg"
+test ! -s "$root/etc/machine-id"
 for p in apply-desktop install-desktop; do
     test "$(stat -c %u:%g:%a "$root/usr/lib/opiarch/$p")" = 0:0:755
     cmp "desktop/$p" "$root/usr/lib/opiarch/$p"
@@ -95,7 +103,7 @@ zstd -T2 -3 "$image" -o "$output/opiarch-$variant-aarch64.img.zst"
 zstd -t "$output/opiarch-$variant-aarch64.img.zst"
 git -c safe.directory="$repo" rev-parse HEAD > "$output/git-commit.txt"
 cp installer/ux-inputs.json "$output/"
-cp "$input/packages.txt" "$output/"
-printf '%s\n' 'Unsigned private engineering candidate; UX overlay only. Boot and loader gap byte-identical; package inventory unchanged. Physical session/Polkit, firmware redistribution, migration and release gates pending.' > "$output/STATUS.txt"
+cp firmware/confirmed.sha256 "$output/firmware-confirmed.sha256"
+printf '%s\n' 'Unsigned FIX-02 engineering candidate. Boot and loader gap byte-identical. Local firmware importer included, payload not bundled. Physical retest and migration pending.' > "$output/STATUS.txt"
 (cd "$output"; sha256sum -- * > SHA256SUMS; sha256sum -c SHA256SUMS)
-echo "PASS: offline UX overlay, boot and loader gap unchanged, filesystem and image checks"
+echo "PASS: FIX-02 image, boot and loader gap unchanged, filesystem and image checks"

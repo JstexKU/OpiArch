@@ -15,7 +15,9 @@
       "pipewire-pulse",
       "wireplumber",
       "alsa-utils",
-      "gdm"
+      "gdm",
+      "gnome-control-center",
+      "phosh-mobile-settings"
     ],
     "manager": "gdm.service",
     "sessions": [

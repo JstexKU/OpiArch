@@ -7,3 +7,5 @@ pipewire-pulse
 wireplumber
 alsa-utils
 gnome-console
+gnome-control-center
+phosh-mobile-settings

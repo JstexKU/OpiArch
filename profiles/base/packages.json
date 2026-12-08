@@ -50,7 +50,9 @@
         "gnome-console",
         "mesa",
         "pipewire",
-        "wireplumber"
+        "wireplumber",
+        "gnome-control-center",
+        "phosh-mobile-settings"
       ],
       "state": "experimental"
     },
