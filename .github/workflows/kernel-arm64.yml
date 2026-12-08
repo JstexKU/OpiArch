@@ -1,0 +1,44 @@
+name: ARM64 kernel package
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'kernel/**'
+      - 'scripts/build-kernel-arm64.sh'
+      - 'tests/check_kernel_package.py'
+      - '.github/workflows/kernel-arm64.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Validate inputs, build and inspect ARM64 package
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p build-logs
+          bash scripts/build-kernel-arm64.sh 2>&1 | tee build-logs/build.log
+      - name: Upload validated package and provenance
+        if: success()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: linux-opiarch-arm64-${{ github.sha }}
+          path: kernel-artifacts/
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+      - name: Upload diagnostic logs
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: kernel-build-logs-${{ github.run_id }}
+          path: build-logs/
+          if-no-files-found: warn
+          retention-days: 7

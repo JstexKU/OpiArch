@@ -21,6 +21,9 @@ prepare() {
     patch -Np1 --fuzz=0 < "$srcdir/rockchip-pcie-fix.patch"
     cp "$srcdir/config-final" .config
     export LOCALVERSION= KBUILD_BUILD_USER=opiarch KBUILD_BUILD_HOST=build
+    if [[ -n ${SOURCE_DATE_EPOCH:-} ]]; then
+        export KBUILD_BUILD_TIMESTAMP="$(date -u -d "@$SOURCE_DATE_EPOCH" '+%Y-%m-%d %H:%M:%S UTC')"
+    fi
     make ARCH=arm64 olddefconfig
     test "$(make -s ARCH=arm64 kernelrelease)" = "$pkgver-opiarch-pciefix"
 }
@@ -28,6 +31,9 @@ build() {
     cd "$srcdir/linux-$pkgver"
     unset LDFLAGS
     export LOCALVERSION= KBUILD_BUILD_USER=opiarch KBUILD_BUILD_HOST=build
+    if [[ -n ${SOURCE_DATE_EPOCH:-} ]]; then
+        export KBUILD_BUILD_TIMESTAMP="$(date -u -d "@$SOURCE_DATE_EPOCH" '+%Y-%m-%d %H:%M:%S UTC')"
+    fi
     make ARCH=arm64 Image modules dtbs
 }
 package() {
@@ -39,6 +45,7 @@ package() {
     install -Dm644 arch/arm64/boot/Image "$pkgdir/boot/Image-opiarch-pciefix"
     install -Dm644 arch/arm64/boot/dts/rockchip/rk3566-orangepi-3b-v2.1.dtb "$pkgdir/boot/dtbs/rockchip/rk3566-orangepi-3b-v2.1-pciefix.dtb"
     make ARCH=arm64 INSTALL_MOD_PATH="$pkgdir/usr" INSTALL_MOD_STRIP=1 DEPMOD=/bin/true modules_install
+    depmod -b "$pkgdir" -m /usr/lib/modules "$release"
     rm -f "$pkgdir/usr/lib/modules/$release/build" "$pkgdir/usr/lib/modules/$release/source"
     install -Dm644 "$srcdir/linux-opiarch.preset" "$pkgdir/etc/mkinitcpio.d/linux-opiarch.preset"
     install -Dm644 /dev/null "$pkgdir/usr/lib/initcpio/$release"
