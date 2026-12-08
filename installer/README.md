@@ -29,6 +29,6 @@ Keep one shared Base foundation and installer. Base starts in a console with no 
 
 ## Implementation and lean acceptance
 
-One shared installer core for Base and Touch; console menu first, optional graphical frontend later. Generate the same storage layout and configuration from templates with per-device identifiers. Include read-only dry-run and clearly mark unsupported targets. Test partition/copy logic with disposable loop devices or fixtures, then consolidate physical SD first boot, NVMe migration and eMMC migration (if hardware available) with OPI-010. Do not claim a target supported until its boot/recovery path has been physically verified. No changes to the owner's physical device are authorized by this design.
+One shared installer core for Base and Touch, integrated with the [OpiArch Control Center](../docs/control-center.md); CLI/TUI first, then optional GTK4/Libadwaita GUI preinstalled in Touch. Generate the same storage layout and configuration from templates with per-device identifiers. Include read-only dry-run and clearly mark unsupported targets. Test partition/copy logic with disposable loop devices or fixtures, then consolidate physical SD first boot, NVMe migration and eMMC migration (if hardware available) with OPI-010. Do not claim a target supported until its boot/recovery path has been physically verified. No changes to the owner's physical device are authorized by this design.
 
 See [U-Boot scope](../bootloader/README.md) and [kernel lifecycle](../docs/kernel-lifecycle.md). Implementation pending.

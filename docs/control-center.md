@@ -1,0 +1,26 @@
+# OpiArch Control Center
+
+Owner-approved direction, 2026-12-08. Design, not an implemented application.
+
+## Architecture
+
+One shared Python 3 core for inventory, configuration, package profiles, first-boot state, storage migration and bootloader/recovery operations. Expose a scriptable argparse CLI and an interactive dialog/whiptail TUI through opiarch-config. Both are part of Base and usable over SSH or a local console. No graphical dependencies in the core. GTK4/Libadwaita GUI is an optional frontend with adaptive layout for small touch displays and desktops; preinstall in Touch, offer with other graphical profiles. Use gettext for localization. Reuse typed operation plans and validation in all frontends; no duplicate privileged business logic.
+
+Run GUI unprivileged. Use narrowly scoped Polkit-authorized operations and explicit sudo for CLI/TUI; validate all parameters again in the privileged backend, do not accept arbitrary shell commands or unrestricted root file writes. Show operation progress, error and recovery guidance, keep credentials out of logs. Serialize conflicting changes. Read-only inspection must not require unnecessary privilege. No automatic SPI flashing, disk formatting, service exposure or silent desktop removal. Keep SSH/local console usable during changes; show destructive plans and require explicit confirmation. Use the existing restricted first-boot SSH bootstrap, not a general root shell.
+
+## Functional sections
+
+- System information: board, memory, kernel, storage, temperatures where available.
+- Accounts, hostname, locale, keyboard, timezone, shell, optional mDNS discovery and time sync. Automatic timezone suggestions require confirmation; no location collection by default.
+- Network and SSH: mandatory networking/remote tools remain installed, secure first-boot configuration, connection status and optional services. Firewall changes must preserve management access.
+- Environment and optional package groups: CLI, Phosh, Plasma, GNOME, Xfce, subject to availability and acceptance. Presets Server, Tablet, Desktop, Custom are editable defaults, not separate images.
+- Performance: supported CPU governors only, no overclock by default; ZRAM default 50% RAM, selectable sizing; periodic TRIM only on supported devices; Btrfs compression and optional snapshots with documented scope. Do not promise universal hardware support.
+- Display: EDID default, optional MPI7002/manual profile, rotation and scaling only where supported by selected compositor; provide safe revert for display changes.
+- Bootloader, storage installation and recovery: delegate to opiarch-boot and opiarch-install, follow their authorization, recovery and target verification rules.
+- System updates: coherent Pacman transaction; no unattended updates or telemetry by default.
+
+## Implementation order and acceptance
+
+OPI-005/006/007: shared core, CLI/TUI, first-boot/profile integration, then GUI. Use a single package core plus optional GUI package. Exact package names and dependencies will be determined during implementation. For the alpha, prioritize working operations over decorative polish; no separate comprehensive test suite for each frontend. One focused test of shared operations and privilege boundaries, one smoke pass for each frontend (SSH/console and supported graphical session), consolidated physical acceptance with OPI-010. Mark unfinished actions unavailable; never expose destructive placeholders as working controls. GUI is planned, not a prerequisite for terminal use.
+
+Related: [Installer](../installer/README.md), [U-Boot](../bootloader/README.md), [Kernel lifecycle](kernel-lifecycle.md).
