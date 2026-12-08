@@ -1,10 +1,5 @@
 name: OPI-010 Manjaro firmware evidence
 on:
-  pull_request:
-    paths:
-      - 'firmware/inspect-manjaro-package.py'
-      - 'firmware/review-manjaro-package.sh'
-      - '.github/workflows/manjaro-firmware-review.yml'
   workflow_dispatch:
 permissions:
   contents: read

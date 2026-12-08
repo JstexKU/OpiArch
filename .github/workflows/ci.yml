@@ -46,6 +46,8 @@ jobs:
           python3 firmware/check-provenance.py --check-manifest
           python3 tests/test_firmware_provenance.py
           python3 tests/test_local_firmware_package.py
+          python3 -m py_compile firmware/check-pacman-paths.py
+          bash -n firmware/check-accepted-image.sh firmware/test-pacman-updates.sh
           bash -n scripts/export-rootfs.sh scripts/clean-rootfs.sh firmware/install-local.sh scripts/refresh-physical-fixes.sh
           bash -n overlays/base/usr/lib/opiarch/console-login
           python3 -m py_compile tests/firstboot-ssh-integration.py
