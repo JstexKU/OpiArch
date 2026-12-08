@@ -23,6 +23,8 @@ UNIT_DIR = Path("/usr/lib/systemd/system")
 ALIAS = Path("/etc/systemd/system/display-manager.service")
 MANAGERS = ("gdm.service", "sddm.service", "lightdm.service")
 GUI_PACKAGES = ("python-gobject", "gtk4", "libadwaita", "polkit")
+PRESETS = {"server": ("cli", ["console"]), "tablet": ("phosh", ["sound", "touch"]),
+           "desktop": ("plasma", ["sound", "console", "browser"])}
 
 
 def run(*args, check=True, **kwargs):
@@ -171,6 +173,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("status")
+    sub.add_parser("presets")
+    sub.add_parser("inventory")
     sub.add_parser("firstboot")
     for command in ("plan", "apply"):
         p = sub.add_parser(command)
@@ -181,7 +185,12 @@ def main():
             p.add_argument("--install", action="store_true")
     args = parser.parse_args()
     try:
-        if args.command == "status":
+        if args.command == "presets":
+            result = {name: {"profile": profile, "groups": groups} for name, (profile, groups) in PRESETS.items()}
+        elif args.command == "inventory":
+            run("/usr/bin/opiarch-inventory")
+            return
+        elif args.command == "status":
             result = read(PUBLIC) if PUBLIC.is_file() else {
                 "profile": "cli", "activation": "first-boot settings pending"}
         elif args.command == "firstboot":

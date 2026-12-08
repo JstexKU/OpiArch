@@ -42,7 +42,7 @@ The first target is **Orange Pi 3B v2.1**, based on Rockchip RK3566 (64-bit ARM)
 | Audio | Optional package group | PipeWire, WirePlumber, ALSA |
 | Configuration | CLI/TUI | CLI/TUI and GTK4/Libadwaita GUI under development |
 
-Other desktop environments are selectable in the experimental profile backend. Plasma, GNOME and Xfce require package availability and physical session validation before being advertised as supported. They are intended as optional installations rather than separate disk images.
+Other desktop environments are selectable in the experimental profile backend. Plasma, GNOME and Xfce package resolution passed native ARM64 CI; installation, offline activation and physical session acceptance are still required before support claims. They are intended as optional installations rather than separate disk images.
 
 ## Features and development status
 
@@ -55,7 +55,7 @@ Other desktop environments are selectable in the experimental profile backend. P
 | Shared Base rootfs | Built successfully |
 | Restricted first-boot SSH and administrator setup | Real SSH/sudo lifecycle tested in isolated ARM64 container |
 | Phosh Touch rootfs | Graphics, keyboard and audio packages installed and verified |
-| Desktop switching and Control Center | CLI/GTK4 layer accepted in CI; synchronous first-boot selector and profile-switch checks under test |
+| Desktop switching and Control Center | First-boot selector and offline CLI/Phosh switching accepted; inventory, presets and optional-profile installation under test |
 | SD installer and NVMe/eMMC migration | Planned |
 | Signed OpiArch package repository | Planned |
 | Physical clean-install, upgrade and recovery | Release gates outstanding |
@@ -78,7 +78,7 @@ Other desktop environments are selectable in the experimental profile backend. P
 - One shared configuration backend with CLI/TUI and an adaptive unprivileged graphical frontend.
 - Explicit authorization for privileged changes; no unattended bootloader flashing.
 
-The initial SSH account lifecycle and desktop package layers passed integration checks. The first-boot profile selector is implemented; systemd boot, settings application, graphical login and profile-switch integration still require further acceptance.
+The initial SSH account lifecycle and desktop package layers passed integration checks. The first-boot selector and offline CLI/Phosh profile switching passed container checks; booted systemd, settings application and real graphical login still require acceptance.
 
 ## Target hardware
 
@@ -119,6 +119,8 @@ This is the planned flow, **not an installation guide for current CI artifacts**
 | Touch rootfs | [SSH + Touch CI](https://github.com/JstexKU/OpiArch/actions/runs/48096061401) | [Artifact](https://github.com/JstexKU/OpiArch/actions/runs/48096061401/artifacts/16184156350) |
 | Base + Control Center layer | [Desktop CI](https://github.com/JstexKU/OpiArch/actions/runs/48097867054) | [Artifact](https://github.com/JstexKU/OpiArch/actions/runs/48097867054/artifacts/16183293981) |
 | Touch + Control Center layer | [Desktop CI](https://github.com/JstexKU/OpiArch/actions/runs/48097867054) | [Artifact](https://github.com/JstexKU/OpiArch/actions/runs/48097867054/artifacts/16185215716) |
+| Base + first-boot profiles | [Desktop CI](https://github.com/JstexKU/OpiArch/actions/runs/48099924051) | [Artifact](https://github.com/JstexKU/OpiArch/actions/runs/48099924051/artifacts/16184817401) |
+| Touch + first-boot profiles | [Desktop CI](https://github.com/JstexKU/OpiArch/actions/runs/48099924051) | [Artifact](https://github.com/JstexKU/OpiArch/actions/runs/48099924051/artifacts/16185372292) |
 
 GitHub Actions artifacts expire and may require signing in. The table records accepted development stages, not release downloads or guaranteed current nightly builds. [All workflow runs](https://github.com/JstexKU/OpiArch/actions) show newer integration results. Public releases will be available from [Releases](https://github.com/JstexKU/OpiArch/releases) once the release gates pass.
 

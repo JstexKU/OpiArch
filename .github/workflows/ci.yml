@@ -49,3 +49,6 @@ jobs:
           bash -n desktop/install-layer.sh desktop/apply-desktop
           python3 -m py_compile desktop/firstboot-entry.py desktop/verify-selection.py desktop/resolve-profiles.py
           bash -n desktop/refresh-layer.sh
+          python3 tests/test_inventory.py
+          python3 -m py_compile desktop/test-optional-profile.py
+          bash -n desktop/refresh-control-center.sh

@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "stage": "accepted profile-selection rootfs; not bootable images; supersede with accepted Control Center overlay before disk image builds",
+  "repository": "JstexKU/OpiArch",
+  "run_id": 48099924051,
+  "commit": "311d5edb27eb11e7591d0b3277f178bec068e0e4",
+  "variants": {
+    "base": {
+      "artifact_id": 16184817401,
+      "zip_sha256": "27976af3ea71c6fb02745b09dca541a338ebecef9309325583499cefe206fded",
+      "rootfs": "opiarch-base-aarch64.rootfs.tar.zst",
+      "default_profile": "cli"
+    },
+    "touch": {
+      "artifact_id": 16185372292,
+      "zip_sha256": "5bebddaf296c76ba4d3b10c57c43cc5be7a97c7e2579bbc501d4b89948c05848",
+      "rootfs": "opiarch-touch-aarch64.rootfs.tar.zst",
+      "default_profile": "phosh"
+    }
+  }
+}

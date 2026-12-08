@@ -43,6 +43,30 @@ class App(Adw.Application):
         status.add(Adw.ActionRow(title="Hostname", subtitle=os.uname().nodename))
         mem = Path("/proc/meminfo").read_text().splitlines()[0].split()[1]
         status.add(Adw.ActionRow(title="RAM", subtitle=f"{int(mem) / 1024**2:.2f} GiB"))
+        inv = subprocess.run(["/usr/bin/opiarch-desktop", "inventory"], capture_output=True, text=True)
+        if inv.returncode == 0:
+            hardware = json.loads(inv.stdout)
+            def value(v):
+                return str(v) if v is not None else "Unknown"
+            status.add(Adw.ActionRow(title="Board", subtitle=value(hardware["board"])))
+            storage = Adw.PreferencesGroup(title="Storage and performance")
+            body.append(storage)
+            disk = hardware["root"]
+            storage.add(Adw.ActionRow(title="Root filesystem", subtitle=value(disk["filesystem"])))
+            storage.add(Adw.ActionRow(title="Free storage", subtitle=f'{disk["free_bytes"] / 1024**3:.2f} GiB'))
+            storage.add(Adw.ActionRow(title="ZRAM", subtitle=", ".join(
+                f'{z["device"]}: {z["bytes"] / 1024**2:.0f} MiB' for z in hardware["zram"]
+                if z["bytes"] is not None) or "Not detected"))
+            storage.add(Adw.ActionRow(title="CPU governor", subtitle=", ".join(
+                sorted({g["current"] for g in hardware["governors"] if g["current"]})) or "Unknown"))
+            for zone in hardware["thermal"]:
+                storage.add(Adw.ActionRow(title=zone["zone"], subtitle=f'{zone["celsius"]:.1f} °C'))
+            network = Adw.PreferencesGroup(title="Network and services")
+            body.append(network)
+            for interface in hardware["network"]:
+                network.add(Adw.ActionRow(title=interface["interface"], subtitle=value(interface["state"])))
+            for service, enabled in hardware["services_enabled"].items():
+                network.add(Adw.ActionRow(title=service, subtitle=f'{value(enabled)} / {value(hardware["services_active"][service])}'))
         group = Adw.PreferencesGroup(title="Environment")
         body.append(group)
         self.choice = Adw.ComboRow(title="Choose desktop",
@@ -59,6 +83,14 @@ class App(Adw.Application):
             row.set_active(name in data.get("groups", []))
             optional.add(row)
             self.groups[name] = row
+        presets = subprocess.run(["/usr/bin/opiarch-desktop", "presets"], capture_output=True, text=True)
+        self.presets = json.loads(presets.stdout) if presets.returncode == 0 else {}
+        preset_group = Adw.PreferencesGroup(title="Quick presets (editable)")
+        body.append(preset_group)
+        for name, preset in self.presets.items():
+            button = Gtk.Button(label=name.capitalize())
+            button.connect("clicked", self.select_preset, preset)
+            preset_group.add(button)
         self.summary = Gtk.Label(wrap=True, xalign=0, selectable=True)
         body.append(self.summary)
         preview = Gtk.Button(label="Preview plan")
@@ -71,6 +103,11 @@ class App(Adw.Application):
         self.window = window
         window.set_content(layout)
         window.present()
+
+    def select_preset(self, button, preset):
+        self.choice.set_selected(PROFILES.index(preset["profile"]))
+        for name, row in self.groups.items():
+            row.set_active(name in preset["groups"])
 
     def selection(self):
         profile = PROFILES[self.choice.get_selected()]

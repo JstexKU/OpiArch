@@ -5,6 +5,7 @@ on:
     paths:
       - 'desktop/**'
       - 'tests/test_desktop.py'
+      - 'tests/test_inventory.py'
       - '.github/workflows/desktop-layer.yml'
   workflow_dispatch:
 permissions:
@@ -21,14 +22,14 @@ jobs:
         include:
           - variant: base
             profile: cli
-            artifact: 16183293981
-            sha: 50e4bc3ad4a8534ba55b039dde9434430641f60eea9224534f0a6de8a2ce0ee5
-            commit: e0d3fe3fb64047678dcb02441e7aa2b27a0d2ba6
+            artifact: 16184817401
+            sha: 27976af3ea71c6fb02745b09dca541a338ebecef9309325583499cefe206fded
+            commit: 311d5edb27eb11e7591d0b3277f178bec068e0e4
           - variant: touch
             profile: phosh
-            artifact: 16185215716
-            sha: aa660824bb3f7c99bd8f56066f02f66a5d12b12376a03f0807aeec1f71708cd4
-            commit: e0d3fe3fb64047678dcb02441e7aa2b27a0d2ba6
+            artifact: 16185372292
+            sha: 5bebddaf296c76ba4d3b10c57c43cc5be7a97c7e2579bbc501d4b89948c05848
+            commit: 311d5edb27eb11e7591d0b3277f178bec068e0e4
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -36,7 +37,8 @@ jobs:
       - name: Validate shared desktop policy
         run: |
           python3 tests/test_desktop.py
-          bash -n desktop/refresh-layer.sh desktop/apply-desktop
+          python3 tests/test_inventory.py
+          bash -n desktop/refresh-control-center.sh desktop/apply-desktop
           python3 -m py_compile desktop/firstboot-entry.py desktop/verify-selection.py desktop/resolve-profiles.py
       - name: Reuse exact accepted rootfs
         env:
@@ -69,8 +71,7 @@ jobs:
           set -euo pipefail
           docker run --name opiarch-desktop-layer --platform linux/arm64 --network none \
             --mount "type=bind,src=$PWD/desktop,dst=/layer,readonly" \
-            --mount "type=bind,src=$PWD/config,dst=/base-config,readonly" \
-            opiarch-layer:ci bash /layer/refresh-layer.sh 2>&1 | tee layer-logs/install.log
+            opiarch-layer:ci bash /layer/refresh-control-center.sh 2>&1 | tee layer-logs/install.log
           docker commit opiarch-desktop-layer opiarch-desktop-updated:ci
           docker export opiarch-desktop-layer | zstd -T2 -6 -o "layer-output/opiarch-$VARIANT-aarch64.rootfs.tar.zst"
           docker rm opiarch-desktop-layer
@@ -81,14 +82,6 @@ jobs:
           printf '%s %s\n' "$ARTIFACT" "$DIGEST" > layer-output/input-artifact.txt
           printf '%s\n' 'Intermediate rootfs with desktop layer; physical login/boot not yet verified.' > layer-output/STATUS.txt
           (cd layer-output; sha256sum -- * > SHA256SUMS; sha256sum -c SHA256SUMS)
-      - name: Resolve optional desktop packages without installation
-        if: matrix.variant == 'touch'
-        run: |
-          set -o pipefail
-          docker run --rm --platform linux/arm64 \
-            --mount "type=bind,src=$PWD/desktop,dst=/layer,readonly" \
-            opiarch-desktop-updated:ci bash -c 'pacman -Sy --disable-sandbox-filesystem --noconfirm >&2 && python3 /layer/resolve-profiles.py' \
-            | tee layer-logs/profile-resolution.json
       - name: Preserve layered rootfs
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
