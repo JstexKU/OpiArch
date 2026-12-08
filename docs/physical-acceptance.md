@@ -1,5 +1,7 @@
 # OPI-010 — практическая приёмка Orange Pi 3B v2.1 / physical acceptance
 
+**English** | [Русский](physical-acceptance.ru.md)
+
 Status: ready for owner-controlled private testing; no physical results yet. Public release remains NO-GO. Use the already accepted compact engineering candidates, not a new build.
 
 ## 1. Prepare spare media
