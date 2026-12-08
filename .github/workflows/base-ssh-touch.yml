@@ -1,0 +1,100 @@
+name: Base SSH acceptance and Touch
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'tests/firstboot-ssh-integration.py'
+      - 'profiles/touch/packages.txt'
+      - 'scripts/build-touch-rootfs.sh'
+      - '.github/workflows/base-ssh-touch.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  ssh:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Fetch exact accepted Base rootfs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p base-accepted
+          curl --fail --silent --show-error --location --connect-timeout 15 --retry 1 \
+            --proto '=https' --proto-redir '=https' \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H 'Accept: application/vnd.github+json' \
+            -o /tmp/base-accepted.zip \
+            https://api.github.com/repos/JstexKU/OpiArch/actions/artifacts/16182861797/zip
+          echo '4d9d7e78e27c83e75dd7cf049e7e047c4197fbc27d735d41948ce33877c31e0e  /tmp/base-accepted.zip' | sha256sum -c -
+          unzip -q /tmp/base-accepted.zip -d base-accepted
+          rm /tmp/base-accepted.zip
+          (cd base-accepted; sha256sum -c SHA256SUMS)
+          test "$(cat base-accepted/git-commit.txt)" = 67913c001f8dc7c11418aa5a89a4cd437118369b
+          zstd -dc base-accepted/opiarch-base-aarch64.rootfs.tar.zst | docker import --platform linux/arm64 - opiarch-base-accepted:ci
+      - name: Real isolated SSH integration
+        run: |
+          set -o pipefail
+          mkdir -p ssh-logs
+          docker run --rm --platform linux/arm64 --network none \
+            --mount "type=bind,src=$PWD/tests/firstboot-ssh-integration.py,dst=/test.py,readonly" \
+            opiarch-base-accepted:ci python3 /test.py 2>&1 | tee ssh-logs/acceptance.log
+      - name: Preserve SSH evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: base-ssh-logs-${{ github.run_id }}
+          path: ssh-logs/
+          if-no-files-found: warn
+  touch:
+    needs: ssh
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Fetch exact accepted Base rootfs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p base-accepted
+          curl --fail --silent --show-error --location --connect-timeout 15 --retry 1 \
+            --proto '=https' --proto-redir '=https' \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H 'Accept: application/vnd.github+json' \
+            -o /tmp/base-accepted.zip \
+            https://api.github.com/repos/JstexKU/OpiArch/actions/artifacts/16182861797/zip
+          echo '4d9d7e78e27c83e75dd7cf049e7e047c4197fbc27d735d41948ce33877c31e0e  /tmp/base-accepted.zip' | sha256sum -c -
+          unzip -q /tmp/base-accepted.zip -d base-accepted
+          rm /tmp/base-accepted.zip
+          (cd base-accepted; sha256sum -c SHA256SUMS)
+          test "$(cat base-accepted/git-commit.txt)" = 67913c001f8dc7c11418aa5a89a4cd437118369b
+          zstd -dc base-accepted/opiarch-base-aarch64.rootfs.tar.zst | docker import --platform linux/arm64 - opiarch-base-accepted:ci
+      - name: Assemble Touch package layer
+        run: |
+          set -o pipefail
+          mkdir -p touch-logs
+          bash scripts/build-touch-rootfs.sh 2>&1 | tee touch-logs/build.log
+      - name: Preserve Touch candidate
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: opiarch-touch-rootfs-${{ github.sha }}
+          path: touch-candidate/
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+      - name: Preserve Touch logs
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: touch-logs-${{ github.run_id }}
+          path: touch-logs/
+          if-no-files-found: warn

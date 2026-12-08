@@ -1,0 +1,8 @@
+phosh
+phoc
+squeekboard
+mesa
+pipewire
+pipewire-pulse
+wireplumber
+alsa-utils

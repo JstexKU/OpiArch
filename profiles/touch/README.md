@@ -1,5 +1,3 @@
-# profiles/touch
+# Touch — OPI-006
 
-Extends Base with Phosh and optional display presets. OPI-006.
-
-Implementation pending.
+First native ARM64 package layer extends exact Base CI 48091749810 artifact 16182861797 only after SSH integration passes. Installs Phosh, Phoc, Squeekboard, Mesa and PipeWire/WirePlumber audio via signed upstream packages in a coherent Pacman transaction. Retains the accepted kernel, U-Boot, mandatory networking and first-boot setup. Removes build identities and local keyring before exporting an intermediate rootfs. Console target remains default until display-manager and first-boot transition are implemented; no autologin, no display override. Package availability and install checks pending CI; graphical session, hardware touch, audio and other desktop profiles are not yet accepted. Adaptive GUI and recurring profile apply remain subsequent OPI-006 blocks. No physical device access or recompilation.
