@@ -7,7 +7,7 @@
 | OPI-002 | Repository foundation | Done (CI 48047803751) |
 | OPI-003 | Kernel package, verified sources, patch provenance, initramfs | In progress: OPI-003a/b complete (static checks); OPI-003c native ARM64 workflow added, signature and package build results pending; OPI-003d installation and boot tests pending; OPI-003e upstream tracking and patch classification planned (design only) |
 | OPI-004 | Board-specific U-Boot package, explicit update utility, boot menu, recovery and SD/NVMe boot | Planned; see [bootloader scope](bootloader/README.md) |
-| OPI-005 | Shared Base foundation, package groups and rootfs | Planned |
+| OPI-005 | Shared Base foundation with mandatory networking/SSH, optional package groups and rootfs | Planned |
 | OPI-006 | Phosh Touch and optional Plasma/GNOME/Xfce desktop profiles | Planned |
 | OPI-007 | SD-first Base/Touch images, first-boot profile/package selection and migration to NVMe/eMMC | Planned; see [installer](installer/README.md) |
 | OPI-008 | Build CI, signed package repository, checksums and release provenance | Planned (design only) |
