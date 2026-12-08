@@ -1,0 +1,105 @@
+name: OPI-010 physical fixes candidate
+on:
+  pull_request:
+    paths:
+      - 'scripts/refresh-physical-fixes.sh'
+      - 'scripts/export-rootfs.sh'
+      - 'scripts/clean-rootfs.sh'
+      - 'installer/build-sd-image.sh'
+      - 'installer/rootfs-inputs.json'
+      - 'config/**'
+      - 'desktop/**'
+      - 'profiles/**'
+      - '.github/workflows/physical-fixes.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  candidate:
+    if: github.repository == 'JstexKU/OpiArch' && (github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [base, touch]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Install host tools and check regressions
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gdisk dosfstools btrfs-progs rsync zstd libcap2-bin
+          python3 tests/test_firstboot.py
+          python3 tests/test_desktop.py
+          python3 tests/test_rootfs_cleanup.py
+          bash -n scripts/refresh-physical-fixes.sh scripts/export-rootfs.sh installer/build-sd-image.sh
+          df -h .
+      - name: Download exact accepted rootfs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VARIANT: ${{ matrix.variant }}
+        run: |
+          set -euo pipefail
+          mkdir -p original-input sd-input fix-logs
+          read -r artifact digest commit < <(python3 -c 'import json,sys; d=json.load(open("installer/rootfs-inputs.json")); v=d["variants"][sys.argv[1]]; print(v["artifact_id"],v["zip_sha256"],d["commit"])' "$VARIANT")
+          curl --fail --silent --show-error --location --connect-timeout 15 --retry 1 \
+            --proto '=https' --proto-redir '=https' \
+            -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github+json' \
+            -o /tmp/opiarch-input.zip "https://api.github.com/repos/JstexKU/OpiArch/actions/artifacts/$artifact/zip"
+          echo "$digest  /tmp/opiarch-input.zip" | sha256sum -c -
+          unzip -q /tmp/opiarch-input.zip -d original-input
+          rm /tmp/opiarch-input.zip
+          (cd original-input; sha256sum -c SHA256SUMS)
+          test "$(cat original-input/git-commit.txt)" = "$commit"
+          zstd -dc "original-input/opiarch-$VARIANT-aarch64.rootfs.tar.zst" | docker import --platform linux/arm64 - opiarch-accepted:ci
+          printf '%s %s %s\n' "$artifact" "$digest" "$commit" > sd-input/input-artifact.txt
+          rm -rf original-input
+      - name: Refresh userspace and verify kernel preservation
+        env:
+          VARIANT: ${{ matrix.variant }}
+        run: |
+          set -euo pipefail
+          docker run --name opiarch-fix --platform linux/arm64 \
+            --mount "type=bind,src=$PWD,dst=/source,readonly" \
+            opiarch-accepted:ci bash /source/scripts/refresh-physical-fixes.sh "$VARIANT" 2>&1 | tee fix-logs/refresh.log
+          docker cp opiarch-fix:/var/lib/opiarch-build-packages.txt sd-input/packages.txt
+          bash scripts/export-rootfs.sh opiarch-fix "sd-input/opiarch-$VARIANT-aarch64.rootfs.tar.zst"
+          docker rm opiarch-fix
+          docker image rm opiarch-accepted:ci
+          git rev-parse HEAD > sd-input/git-commit.txt
+          (cd sd-input; sha256sum -- * > SHA256SUMS; sha256sum -c SHA256SUMS)
+      - name: Verify native offline profile switching on a disposable container
+        env:
+          VARIANT: ${{ matrix.variant }}
+        run: |
+          set -euo pipefail
+          zstd -dc "sd-input/opiarch-$VARIANT-aarch64.rootfs.tar.zst" | docker import --platform linux/arm64 - opiarch-refreshed:ci
+          docker run --rm --platform linux/arm64 --network none \
+            --mount "type=bind,src=$PWD/desktop,dst=/layer,readonly" \
+            opiarch-refreshed:ci python3 /layer/verify-selection.py 2>&1 | tee fix-logs/selection.log
+          docker image rm opiarch-refreshed:ci
+      - name: Build and verify new compact SD candidate
+        env:
+          VARIANT: ${{ matrix.variant }}
+        run: |
+          set -o pipefail
+          sudo env GITHUB_ACTIONS=true bash installer/build-sd-image.sh "$VARIANT" physical-fix 2>&1 | tee fix-logs/image.log
+      - name: Preserve engineering candidate
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: opiarch-${{ matrix.variant }}-physical-fix-${{ github.run_id }}
+          path: sd-output/
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+      - name: Preserve logs
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: physical-fix-${{ matrix.variant }}-logs-${{ github.run_id }}
+          path: fix-logs/
+          if-no-files-found: warn
