@@ -1,16 +1,23 @@
 #!/usr/bin/bash
 # SPDX-License-Identifier: GPL-3.0-only
-# Only fixed installed-profile operation; never allow --install via Polkit.
+# Fixed operation; no shell, arbitrary package names, options or paths.
 set -euo pipefail
 args=()
+profile=0
 while (($#)); do
     case "$1" in
       --profile|--group)
         (($# >= 2)) || exit 2
         [[ "$2" =~ ^[a-z][a-z0-9_-]*$ ]] || exit 2
+        if [[ "$1" == --profile ]]; then
+            [[ "$profile" == 0 ]] || exit 2
+            case "$2" in cli|phosh|plasma|gnome|xfce) ;; *) exit 2;; esac
+            profile=1
+        fi
         args+=("$1" "$2")
         shift 2 ;;
       *) exit 2 ;;
     esac
 done
+[[ "$profile" == 1 ]] || exit 2
 exec /usr/bin/opiarch-desktop apply --confirm "${args[@]}"

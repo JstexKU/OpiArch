@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "run_id": 48160266339,
+  "commit": "1a0a8e01bea0822ce1b497ee9df032e50660c3ba",
+  "variants": {
+    "base": {
+      "artifact_id": 16217210572,
+      "zip_sha256": "d1b38189a8e1e714092b9a39f91bee9fc4a425e15001e930c649a7be11ddfa45",
+      "image_gib": 5
+    },
+    "touch": {
+      "artifact_id": 16214109048,
+      "zip_sha256": "8a4d48e57f905e1d111f4ebd5a03058e6719625f0b47172d4a38f7350915e694",
+      "image_gib": 8
+    }
+  }
+}

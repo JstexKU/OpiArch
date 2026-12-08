@@ -34,7 +34,7 @@ test -s /boot/initramfs-linux.img
 # Refresh both, not just the wrapper, preserving existing boot/service gates.
 install -Dm755 /source/config/opiarch-firstboot.py /usr/lib/opiarch/firstboot-core.py
 install -Dm755 /source/desktop/firstboot-entry.py /usr/bin/opiarch-firstboot
-install -Dm755 /source/desktop/opiarch-desktop.py /usr/bin/opiarch-desktop
+bash /source/desktop/install-control-center.sh /
 install -Dm644 /source/desktop/profiles.json /usr/share/opiarch/desktop-profiles.json
 install -Dm644 /source/profiles/base/packages.json /usr/share/opiarch/packages.json
 mapfile -t required < <(opiarch-config required)

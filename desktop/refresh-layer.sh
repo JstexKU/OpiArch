@@ -10,7 +10,7 @@ cmp /usr/bin/opiarch-firstboot /base-config/opiarch-firstboot.py
 install -Dm755 /base-config/opiarch-firstboot.py /usr/lib/opiarch/firstboot-core.py
 install -Dm755 /layer/firstboot-entry.py /usr/bin/opiarch-firstboot
 install -Dm755 /layer/opiarch-desktop.py /usr/bin/opiarch-desktop
-install -Dm755 /layer/opiarch-control-center.py /usr/bin/opiarch-control-center
+bash /layer/install-control-center.sh /
 install -Dm644 /layer/profiles.json /usr/share/opiarch/desktop-profiles.json
 systemctl --root=/ disable opiarch-desktop-firstboot.path
 rm -f /etc/systemd/system/opiarch-desktop-firstboot.path /etc/systemd/system/opiarch-desktop-firstboot.service

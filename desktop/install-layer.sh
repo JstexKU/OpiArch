@@ -5,10 +5,7 @@ profile="$1"
 case "$profile" in cli|phosh) ;; *) exit 2;; esac
 install -Dm755 /layer/opiarch-desktop.py /usr/bin/opiarch-desktop
 install -Dm644 /layer/profiles.json /usr/share/opiarch/desktop-profiles.json
-install -Dm755 /layer/opiarch-control-center.py /usr/bin/opiarch-control-center
-install -Dm755 /layer/apply-desktop /usr/lib/opiarch/apply-desktop
-install -Dm644 /layer/org.opiarch.desktop.policy /usr/share/polkit-1/actions/org.opiarch.desktop.policy
-install -Dm644 /layer/org.opiarch.ControlCenter.desktop /usr/share/applications/org.opiarch.ControlCenter.desktop
+bash /layer/install-control-center.sh /
 install -Dm644 /layer/opiarch-desktop-firstboot.path /etc/systemd/system/opiarch-desktop-firstboot.path
 install -Dm644 /layer/opiarch-desktop-firstboot.service /etc/systemd/system/opiarch-desktop-firstboot.service
 printf '%s\n' "$profile" > /usr/share/opiarch/default-desktop

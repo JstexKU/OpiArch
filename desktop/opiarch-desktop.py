@@ -157,7 +157,7 @@ def missing_packages(result):
     return [pkg for pkg in result["packages"] if not installed([pkg])]
 
 
-def apply_locked(result, *, allow_install=False):
+def apply_locked(result, *, allow_install=False, noninteractive=False):
     """Caller owns the shared first-boot lock; not exposed as a CLI operation."""
     if os.geteuid() != 0 or not ADMIN.is_file():
         raise ValueError("administrator and root authorization required")
@@ -171,7 +171,7 @@ def apply_locked(result, *, allow_install=False):
         if not Path("/etc/pacman.d/gnupg/pubring.gpg").exists():
             run("pacman-key", "--init")
             run("pacman-key", "--populate", "archlinuxarm")
-        run("pacman", "-Syu", "--needed", *result["packages"])
+        run("pacman", "-Syu", "--needed", *(["--noconfirm"] if noninteractive else []), *result["packages"])
         if not installed(result["packages"]):
             raise ValueError("incomplete package installation")
     manifest = read(MANIFEST)
@@ -189,7 +189,7 @@ def apply_locked(result, *, allow_install=False):
     return result
 
 
-def apply(profile, groups=(), *, allow_install=False):
+def apply(profile, groups=(), *, allow_install=False, noninteractive=False):
     if os.geteuid() != 0:
         raise ValueError("root authorization required")
     if not ADMIN.is_file() or not COMPLETE.is_file():
@@ -197,7 +197,7 @@ def apply(profile, groups=(), *, allow_install=False):
     result = plan(profile, groups)
     with (STATE / "lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        return apply_locked(result, allow_install=allow_install)
+        return apply_locked(result, allow_install=allow_install, noninteractive=noninteractive)
 
 
 def firstboot():
@@ -222,6 +222,7 @@ def main():
         if command == "apply":
             p.add_argument("--confirm", action="store_true", required=True)
             p.add_argument("--install", action="store_true")
+            p.add_argument("--noninteractive", action="store_true")
     args = parser.parse_args()
     try:
         if args.command == "presets":
@@ -239,7 +240,10 @@ def main():
             result = plan(args.profile, args.group)
             result["missing_packages"] = missing_packages(result)
         else:
-            result = apply(args.profile, args.group, allow_install=args.install)
+            if args.noninteractive and not args.install:
+                raise ValueError("noninteractive requires explicit network installation")
+            result = apply(args.profile, args.group, allow_install=args.install,
+                           noninteractive=args.noninteractive)
         print(json.dumps(result, indent=2))
     except (OSError, ValueError, KeyError, subprocess.CalledProcessError) as exc:
         parser.exit(1, f"ERROR: {exc}\n")

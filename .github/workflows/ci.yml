@@ -48,6 +48,9 @@ jobs:
           python3 -m py_compile tests/firstboot-ssh-integration.py
           bash -n scripts/build-touch-rootfs.sh
           python3 tests/test_desktop.py
+          python3 tests/test_control_center_policy.py
+          python3 -m py_compile tests/test_control_center_gtk.py
+          bash -n desktop/install-desktop desktop/install-control-center.sh scripts/update-ux-image.sh
           python3 -m py_compile desktop/opiarch-control-center.py
           bash -n desktop/install-layer.sh desktop/apply-desktop
           python3 -m py_compile desktop/firstboot-entry.py desktop/verify-selection.py desktop/resolve-profiles.py
