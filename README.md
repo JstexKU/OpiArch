@@ -176,4 +176,4 @@ OpiArch is an independent project, not an official Arch Linux ARM or Orange Pi d
 
 </div>
 
-Pre-alpha security/privacy/license audit: [OPI-009 status and evidence](security/README.md). Public release remains blocked pending audit and physical acceptance.
+Pre-alpha security/privacy/license audit: [OPI-009 status and evidence](security/README.md). Initial audit CI 48118570600 stopped before image inspection because vercmp was missing; runner dependency corrected, audit retry pending. Public release remains blocked pending audit and physical acceptance.

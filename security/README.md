@@ -19,3 +19,5 @@ The audit job opens only a new local copy of each known image using a read-only 
 Source: https://security.archlinux.org/all.json (Arch Linux Security Tracker, not comprehensive ARM coverage). Follow https://man.archlinux.org/man/arch-audit.1.en for the upstream screening model. See [licensing](../docs/licensing.md) and [SECURITY.md](../SECURITY.md).
 
 Next: review both inventories and CVE candidates, address confirmed issues with smallest relevant rebuild/overlay, verify corresponding source and notices, and request independent review before OPI-010. Do not mark audit complete before reviewing evidence.
+
+CI 48118570600 stopped for both variants before fetching either image: Ubuntu Noble installed pacman-package-manager but `command -v vercmp` failed. Noble packages vercmp in makepkg. The corrected CI installs makepkg, logs the binary owner and verifies version/release and epoch comparison before running the audit. No candidate image was inspected in the failed run; no security or license verdict can be drawn. No candidate bytes changed. Follow-up audit pending.

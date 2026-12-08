@@ -25,9 +25,15 @@ jobs:
           persist-credentials: false
       - name: Install inspection tools
         run: |
+          set -euxo pipefail
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends btrfs-progs dosfstools zstd pacman-package-manager
+          # Ubuntu Noble ships vercmp in makepkg, not pacman-package-manager.
+          sudo apt-get install -y --no-install-recommends btrfs-progs dosfstools zstd makepkg
           command -v vercmp
+          dpkg -S "$(command -v vercmp)"
+          test "$(vercmp 1.0-1 1.0-2)" = -1
+          test "$(vercmp 1.0-2 1.0-2)" = 0
+          test "$(vercmp 2:1.0-1 1:9.0-9)" = 1
           python3 tests/test_security_audit.py
           python3 security/audit-source.py
       - name: Fetch exact compact candidate
