@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "stage": "accepted rootfs inputs with Xfce Desktop preset; unsigned engineering candidates",
+  "stage": "accepted rootfs inputs; compact image targets subject to free-space and expansion acceptance",
   "repository": "JstexKU/OpiArch",
   "run_id": 48102586058,
   "commit": "bd759bdc75521ba03028e9726cf98689872d203a",
@@ -10,14 +10,14 @@
       "zip_sha256": "266e47bdfcdaf265b0de2922576b51b73bf3d73c7a944b524e961a35043a9130",
       "rootfs": "opiarch-base-aarch64.rootfs.tar.zst",
       "default_profile": "cli",
-      "image_gib": 8
+      "image_gib": 5
     },
     "touch": {
       "artifact_id": 16185649297,
       "zip_sha256": "98a0b005455613197cf7e04c35f24796420c5607f2941dc8f690681032ff3c7a",
       "rootfs": "opiarch-touch-aarch64.rootfs.tar.zst",
       "default_profile": "phosh",
-      "image_gib": 12
+      "image_gib": 8
     }
   }
 }

@@ -56,7 +56,7 @@ OpiArch — независимый проект на базе Arch Linux ARM д�
 | Ограниченный SSH при первом запуске и создание администратора | Реальный SSH/sudo проверен в изолированном ARM64-контейнере |
 | Phosh Touch rootfs | Графические пакеты, клавиатура и звук установлены и проверены |
 | Переключение окружений и Control Center | Выбор при первом запуске, диагностика, пресет Xfce и проверки всех пяти профилей приняты |
-| SD-установщик и миграция на NVMe/eMMC | Кандидаты microSD и расширение loop-образов прошли CI; занято Base 3,17 ГиБ / Touch 5,76 ГиБ с boot; приёмка офлайн-копирования ожидается |
+| SD-установщик и миграция на NVMe/eMMC | Кандидаты microSD, расширение loop-образов и тест офлайн-копирования прошли CI; занято Base 3,17 ГиБ / Touch 5,76 ГиБ с boot; компактные образы 5/8 ГиБ тестируются; реальный перенос ожидает приёмки |
 | Подписанный репозиторий пакетов OpiArch | Запланирован |
 | Чистая установка, обновление и восстановление на плате | Обязательные этапы перед релизом |
 
@@ -127,6 +127,7 @@ OpiArch — независимый проект на базе Arch Linux ARM д�
 | Touch + Xfce preset | [Desktop CI](https://github.com/JstexKU/OpiArch/actions/runs/48102586058) | [Артефакт](https://github.com/JstexKU/OpiArch/actions/runs/48102586058/artifacts/16185649297) |
 | Base microSD кандидат | [SD CI](https://github.com/JstexKU/OpiArch/actions/runs/48104693424) | [Артефакт](https://github.com/JstexKU/OpiArch/actions/runs/48104693424/artifacts/16185569386) |
 | Touch microSD кандидат | [SD CI](https://github.com/JstexKU/OpiArch/actions/runs/48104693424) | [Артефакт](https://github.com/JstexKU/OpiArch/actions/runs/48104693424/artifacts/16187898029) |
+| Touch + утилиты накопителей | [Storage CI](https://github.com/JstexKU/OpiArch/actions/runs/48106438176) | [Артефакт](https://github.com/JstexKU/OpiArch/actions/runs/48106438176/artifacts/16187787943) |
 
 Артефакты GitHub Actions имеют ограниченный срок хранения; для скачивания может понадобиться вход в GitHub. Таблица фиксирует проверенные этапы разработки, а не релизы или гарантированно последние ночные сборки. Новые результаты интеграции доступны в [списке запусков CI](https://github.com/JstexKU/OpiArch/actions). Публичные релизы появятся в разделе [Releases](https://github.com/JstexKU/OpiArch/releases) после выполнения всех требований приёмки.
 

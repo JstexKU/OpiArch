@@ -61,7 +61,7 @@ test "$(lsblk -dn -o START "$bootpart")" = 32768
 test "$(lsblk -dn -o START "$rootpart")" = 2129920
 mkfs.vfat -F 32 -n OPIARCHBOOT "$bootpart"
 mkfs.btrfs -f -L OPIARCHROOT "$rootpart"
-mount -o subvolid=5 "$rootpart" "$top"
+mount -o subvolid=5,compress=zstd:3 "$rootpart" "$top"
 for vol in @ @home @log @cache @snapshots; do btrfs subvolume create "$top/$vol"; done
 mount -o subvol=@,compress=zstd:3 "$rootpart" "$root"
 mkdir -p "$root/home" "$root/var/log" "$root/var/cache" "$root/.snapshots"
@@ -131,6 +131,17 @@ test -x "$root/usr/bin/opiarch-boot"
 test -L "$root/etc/systemd/system/multi-user.target.wants/sshd.service"
 test -L "$root/etc/systemd/system/multi-user.target.wants/NetworkManager.service"
 test ! -e "$root/etc/systemd/system/display-manager.service"
+# Include the already loop-tested storage utilities in every new candidate.
+install -Dm755 installer/opiarch-storage.py "$root/usr/bin/opiarch-storage"
+install -Dm755 installer/opiarch-install "$root/usr/bin/opiarch-install"
+install -Dm644 installer/opiarch-expand.service "$root/etc/systemd/system/opiarch-expand.service"
+printf 'opiarch-sd-layout-v1\n' > "$root/usr/share/opiarch/sd-layout-v1"
+systemctl --root="$root" enable opiarch-expand.service
+test ! -e "$root/var/lib/opiarch/sd-expanded"
+sync
+df -B1 "$root" "$root/boot" | tee "$output/usage.txt"
+btrfs filesystem usage -b "$root" | tee "$output/btrfs-usage.txt"
+python3 installer/check-image-space.py "$root" "$root/boot" | tee "$output/free-space.json"
 # Capture inventory, not private file contents. Actual package capability/ACL
 # reconciliation and booted checks remain release gates.
 getcap -r "$root/usr" > "$output/capabilities.txt" 2>/dev/null || true
@@ -148,8 +159,42 @@ sgdisk --verify "$image" > "$output/gpt-check.txt"
 cmp -n "$uboot_bytes" -i 32768:0 "$image" "$work/sd-uboot"
 zstd -T2 -3 "$image" -o "$output/opiarch-$variant-aarch64.img.zst"
 zstd -t "$output/opiarch-$variant-aarch64.img.zst"
+# Test the exact candidate after export, on a disposable enlarged clone only.
+# Keep the emitted compressed file unchanged.
+truncate -s "$((size * 1024**3 + 1024**3))" "$image"
+loop=$(losetup --find --show --partscan --sector-size 512 "$image")
+[[ "$loop" =~ ^/dev/loop[0-9]+$ ]]
+test "$(losetup -n -O BACK-FILE "$loop")" = "$image"
+udevadm settle
+bootpart="${loop}p1"
+rootpart="${loop}p2"
+for p in "$bootpart" "$rootpart"; do
+    test -b "$p"
+    test "$(lsblk -dn -o PKNAME "$p")" = "${loop##*/}"
+done
+mount -o subvol=@ "$rootpart" "$root"
+old=$(blockdev --getsize64 "$rootpart")
+python3 - "$loop" "$bootpart" "$rootpart" "$root" <<'PY' | tee "$output/expansion-test.txt"
+import importlib.util
+import sys
+spec = importlib.util.spec_from_file_location("storage", "installer/opiarch-storage.py")
+storage = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(storage)
+print(storage.grow(*sys.argv[1:]))
+print(storage.grow(*sys.argv[1:]))
+PY
+test "$(blockdev --getsize64 "$rootpart")" -eq "$((old + 1024**3))"
+btrfs filesystem usage -b "$root" | tee "$output/expanded-usage.txt"
+umount "$root"
+btrfs check --readonly "$rootpart" > "$output/expanded-btrfs-check.txt" 2>&1
+fsck.vfat -n "$bootpart" > "$output/expanded-fat-check.txt"
+losetup -d "$loop"
+loop=
+sgdisk --verify "$image" > "$output/expanded-gpt-check.txt"
+cmp -n "$uboot_bytes" -i 32768:0 "$image" "$work/sd-uboot"
+echo "PASS: compact image capacity, preserved bootloader and repeatable expansion"
 git -c safe.directory="$repo" rev-parse HEAD > "$output/git-commit.txt"
 cp "$repo/installer/rootfs-inputs.json" "$output/rootfs-inputs.json"
-printf '%s\n' 'Unsigned engineering image candidate. Physical boot, expanded storage, metadata audit, migration and release signing pending. Do not write to reference media.' > "$output/STATUS.txt"
+printf '%s\n' 'Unsigned engineering image candidate. Loop expansion and minimum available capacity checked; physical boot, metadata audit, migration writes and release signing pending. Do not write to reference media.' > "$output/STATUS.txt"
 (cd "$output"; sha256sum -- * > SHA256SUMS; sha256sum -c SHA256SUMS)
 echo "PASS: SD image GPT, embedded SD U-Boot readback, FAT32, Btrfs subvolumes, boot files, identity checks and filesystem checks"

@@ -6,6 +6,8 @@ on:
       - 'installer/rootfs-inputs.json'
       - 'installer/image-layout.py'
       - 'installer/build-sd-image.sh'
+      - 'installer/check-image-space.py'
+      - 'tests/test_image_space.py'
       - 'tests/test_image_layout.py'
       - '.github/workflows/sd-images.yml'
   workflow_dispatch:
@@ -31,6 +33,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends gdisk dosfstools btrfs-progs rsync zstd libcap2-bin
           df -h .
           python3 tests/test_image_layout.py
+          python3 tests/test_image_space.py
       - name: Fetch exact rootfs input
         env:
           GH_TOKEN: ${{ github.token }}

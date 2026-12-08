@@ -57,3 +57,4 @@ jobs:
           python3 tests/test_storage.py
           python3 -m py_compile installer/copy-system.py
           bash -n installer/update-sd-image.sh installer/test-migration.sh installer/opiarch-install
+          python3 tests/test_image_space.py

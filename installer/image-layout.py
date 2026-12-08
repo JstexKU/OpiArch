@@ -18,7 +18,7 @@ STOCK_DTB = "/dtbs/rockchip/rk3566-orangepi-3b-v2.1.dtb"
 
 
 def layout(size_gib, uboot_size):
-    if size_gib not in (8, 12):
+    if size_gib not in (5, 8, 12):
         raise ValueError("unsupported candidate image size")
     if not 0 < uboot_size <= BOOT_START - UBOOT_OFFSET:
         raise ValueError("U-Boot overlaps boot partition")

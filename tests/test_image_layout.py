@@ -11,7 +11,7 @@ spec.loader.exec_module(layout)
 
 class LayoutTests(unittest.TestCase):
     def test_partition_geometry(self):
-        for size in (8, 12):
+        for size in (5, 8, 12):
             data = layout.layout(size, 4 * 1024**2)
             self.assertEqual(data["uboot_offset"], 32768)
             self.assertEqual(data["boot_start"], 32768)

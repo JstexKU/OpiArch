@@ -56,7 +56,7 @@ Other desktop environments are selectable in the experimental profile backend. P
 | Restricted first-boot SSH and administrator setup | Real SSH/sudo lifecycle tested in isolated ARM64 container |
 | Phosh Touch rootfs | Graphics, keyboard and audio packages installed and verified |
 | Desktop switching and Control Center | First-boot selector, inventory, Xfce preset and all five offline profile checks accepted |
-| SD installer and NVMe/eMMC migration | microSD image candidates and loop expansion passed; measured Base 3.17 GiB / Touch 5.76 GiB occupied including boot; offline migration acceptance pending |
+| SD installer and NVMe/eMMC migration | microSD, loop expansion and offline copy fixture passed; Base 3.17 GiB / Touch 5.76 GiB occupied including boot; compact 5/8 GiB images under test; physical migration writes pending |
 | Signed OpiArch package repository | Planned |
 | Physical clean-install, upgrade and recovery | Release gates outstanding |
 
@@ -127,6 +127,7 @@ This is the planned flow, **not an installation guide for current CI artifacts**
 | Touch + Xfce preset | [Desktop CI](https://github.com/JstexKU/OpiArch/actions/runs/48102586058) | [Artifact](https://github.com/JstexKU/OpiArch/actions/runs/48102586058/artifacts/16185649297) |
 | Base microSD candidate | [SD CI](https://github.com/JstexKU/OpiArch/actions/runs/48104693424) | [Artifact](https://github.com/JstexKU/OpiArch/actions/runs/48104693424/artifacts/16185569386) |
 | Touch microSD candidate | [SD CI](https://github.com/JstexKU/OpiArch/actions/runs/48104693424) | [Artifact](https://github.com/JstexKU/OpiArch/actions/runs/48104693424/artifacts/16187898029) |
+| Touch + storage tools | [Storage CI](https://github.com/JstexKU/OpiArch/actions/runs/48106438176) | [Artifact](https://github.com/JstexKU/OpiArch/actions/runs/48106438176/artifacts/16187787943) |
 
 GitHub Actions artifacts expire and may require signing in. The table records accepted development stages, not release downloads or guaranteed current nightly builds. [All workflow runs](https://github.com/JstexKU/OpiArch/actions) show newer integration results. Public releases will be available from [Releases](https://github.com/JstexKU/OpiArch/releases) once the release gates pass.
 
