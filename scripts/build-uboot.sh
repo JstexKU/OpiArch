@@ -40,14 +40,16 @@ make -j"$(nproc)"
 for image in u-boot-rockchip.bin u-boot-rockchip-spi.bin; do
     test -s "$image"
     cp "$image" "$out/"
-    # Binman lists the entries from the actual integrated image.
-    python3 tools/binman/binman ls -i "$image" > "$out/$image.layout.txt"
 done
+test -s simple-bin.map
+test -s simple-bin-spi.map
+cp simple-bin.map "$out/u-boot-rockchip.bin.layout.txt"
+cp simple-bin-spi.map "$out/u-boot-rockchip-spi.bin.layout.txt"
 cp .config "$out/uboot.config"
 cp "$work/rkbin/LICENSE.TXT" "$out/rkbin-LICENSE.TXT"
 cp Licenses/README "$out/uboot-Licenses-README"
 git archive --format=tar.gz --prefix=u-boot/ HEAD > "$out/uboot-source.tar.gz"
-cp "$ROCKCHIP_TPL" "$BL31" "$out/"
+(cd "$work/rkbin"; sha256sum "$ddr" "$bl31") > "$out/firmware-inputs.sha256"
 printf '%s\n' "$uboot" > "$out/uboot-commit.txt"
 printf '%s\n' "$rkbin" > "$out/rkbin-commit.txt"
 git -C "$repo" rev-parse HEAD > "$out/opiarch-commit.txt"
