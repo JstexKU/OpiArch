@@ -1,0 +1,63 @@
+name: Signed Pacman repository acceptance
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'release/alpha-inputs.json'
+      - 'release/stage-pacman-repo.sh'
+      - 'release/test-signed-repo.sh'
+      - '.github/workflows/signed-repository.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  repository:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Fetch exact accepted packages and Base client
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p repo-input/kernel repo-input/uboot repo-input/base repo-logs
+          fetch() {
+            local id="$1" digest="$2" dir="$3"
+            curl --fail --silent --show-error --location --connect-timeout 15 --retry 1 \
+              --proto '=https' --proto-redir '=https' \
+              -H "Authorization: Bearer $GH_TOKEN" \
+              -H 'Accept: application/vnd.github+json' \
+              -o /tmp/repo-input.zip "https://api.github.com/repos/JstexKU/OpiArch/actions/artifacts/$id/zip"
+            echo "$digest  /tmp/repo-input.zip" | sha256sum -c -
+            unzip -q /tmp/repo-input.zip -d "$dir"
+            rm /tmp/repo-input.zip
+            (cd "$dir"; sha256sum -c SHA256SUMS)
+          }
+          read -r id digest < <(python3 -c 'import json; d=json.load(open("release/alpha-inputs.json"))["packages"][0]; print(d["artifact_id"],d["zip_sha256"])')
+          fetch "$id" "$digest" repo-input/kernel
+          read -r id digest < <(python3 -c 'import json; d=json.load(open("release/alpha-inputs.json"))["packages"][1]; print(d["artifact_id"],d["zip_sha256"])')
+          fetch "$id" "$digest" repo-input/uboot
+          read -r id digest < <(python3 -c 'import json; d=json.load(open("installer/rootfs-inputs.json"))["variants"]["base"]; print(d["artifact_id"],d["zip_sha256"])')
+          fetch "$id" "$digest" repo-input/base
+          test "$(cat repo-input/base/git-commit.txt)" = bd759bdc75521ba03028e9726cf98689872d203a
+          zstd -dc repo-input/base/opiarch-base-aarch64.rootfs.tar.zst | docker import --platform linux/arm64 - opiarch-repo-client:ci
+      - name: Native offline signing and strict client acceptance
+        run: |
+          set -o pipefail
+          docker run --rm --platform linux/arm64 --network none \
+            --security-opt no-new-privileges \
+            --mount "type=bind,src=$PWD/repo-input,dst=/inputs,readonly" \
+            --mount "type=bind,src=$PWD/release,dst=/release,readonly" \
+            opiarch-repo-client:ci bash /release/test-signed-repo.sh 2>&1 | tee repo-logs/acceptance.log
+      - name: Preserve evidence only (no signing key or repository)
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: signed-repository-logs-${{ github.run_id }}
+          path: repo-logs/
+          if-no-files-found: warn

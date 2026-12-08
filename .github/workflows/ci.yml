@@ -62,3 +62,5 @@ jobs:
           bash -n installer/test-full-migration.sh
           bash -n installer/migrate-offline-image.sh
           bash -n installer/rebuild-migrated-initramfs.sh
+          bash -n release/stage-pacman-repo.sh
+          bash -n release/test-signed-repo.sh
