@@ -42,6 +42,7 @@ jobs:
           python3 tests/test_config.py
           python3 tests/test_firstboot.py
           python3 tests/test_rootfs_cleanup.py
+          python3 tests/test_rootfs_tar.py
           bash -n scripts/export-rootfs.sh scripts/clean-rootfs.sh firmware/install-local.sh scripts/refresh-physical-fixes.sh
           bash -n overlays/base/usr/lib/opiarch/console-login
           python3 -m py_compile tests/firstboot-ssh-integration.py

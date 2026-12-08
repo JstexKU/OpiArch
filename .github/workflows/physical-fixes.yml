@@ -4,6 +4,8 @@ on:
     paths:
       - 'scripts/refresh-physical-fixes.sh'
       - 'scripts/export-rootfs.sh'
+      - 'scripts/filter-rootfs-tar.py'
+      - 'tests/test_rootfs_tar.py'
       - 'scripts/clean-rootfs.sh'
       - 'installer/build-sd-image.sh'
       - 'installer/rootfs-inputs.json'
@@ -36,6 +38,7 @@ jobs:
           python3 tests/test_firstboot.py
           python3 tests/test_desktop.py
           python3 tests/test_rootfs_cleanup.py
+          python3 tests/test_rootfs_tar.py
           bash -n scripts/refresh-physical-fixes.sh scripts/export-rootfs.sh installer/build-sd-image.sh
           df -h .
       - name: Download exact accepted rootfs
