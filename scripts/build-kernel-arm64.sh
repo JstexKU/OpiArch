@@ -87,7 +87,8 @@ docker run --name opiarch-setup --platform linux/arm64 \
     test "$(uname -m)" = aarch64
     pacman-key --init
     pacman-key --populate archlinuxarm
-    pacman -Syu --noconfirm --needed base-devel bc bison flex openssl libelf pahole python dtc zstd xz cpio perl kmod mkinitcpio linux-firmware
+    # Docker blocks pacman Landlock setup; retain syscall filtering and DownloadUser.
+    pacman -Syu --disable-sandbox-filesystem --noconfirm --needed base-devel bc bison flex openssl libelf pahole python dtc zstd xz cpio perl kmod mkinitcpio linux-firmware
     pacman -Scc --noconfirm
     groupadd -o -g "$2" opiarch-build
     useradd -m -o -u "$1" -g opiarch-build -s /bin/bash opiarch-build
