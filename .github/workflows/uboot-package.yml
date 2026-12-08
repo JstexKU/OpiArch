@@ -1,0 +1,59 @@
+name: U-Boot Pacman package
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'packaging/uboot-opiarch/**'
+      - 'bootloader/opiarch-boot.py'
+      - 'tests/test_bootloader.py'
+      - 'scripts/package-uboot.sh'
+      - '.github/workflows/uboot-package.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  package:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Fetch exact built U-Boot candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p uboot-input uboot-package-logs
+          curl --fail --silent --show-error --location --retry 3 \
+            --proto '=https' --proto-redir '=https' \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H 'Accept: application/vnd.github+json' \
+            -o /tmp/uboot.zip \
+            https://api.github.com/repos/JstexKU/OpiArch/actions/artifacts/16177464299/zip
+          echo 'da23a481cb4a577ec7b019e8f8a10a5c742ab22c65981e98b51507d8288cd6b5  /tmp/uboot.zip' | sha256sum -c -
+          unzip -q /tmp/uboot.zip -d uboot-input
+          (cd uboot-input; sha256sum -c SHA256SUMS)
+      - name: Verify backup and update preflight tests
+        run: python3 tests/test_bootloader.py
+      - name: Package and test native Pacman lifecycle
+        run: |
+          set -o pipefail
+          bash scripts/package-uboot.sh 2>&1 | tee uboot-package-logs/package.log
+      - name: Preserve tested package and original source candidate
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: uboot-opiarch-package-${{ github.sha }}
+          path: uboot-package/
+          if-no-files-found: error
+          retention-days: 30
+          compression-level: 0
+      - name: Preserve logs
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: uboot-package-logs-${{ github.run_id }}
+          path: uboot-package-logs/
+          if-no-files-found: warn

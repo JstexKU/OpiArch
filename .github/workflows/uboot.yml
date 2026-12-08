@@ -3,9 +3,7 @@ on:
   push:
     branches: [main]
     paths:
-      - 'bootloader/opiarch-boot.py'
       - 'scripts/build-uboot.sh'
-      - 'tests/test_bootloader.py'
       - '.github/workflows/uboot.yml'
   workflow_dispatch:
 concurrency:

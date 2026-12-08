@@ -1,5 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 import importlib.util
+import io
+from unittest.mock import patch
 import json
 from pathlib import Path
 import subprocess
@@ -34,6 +36,84 @@ class BootTests(unittest.TestCase):
             (d / boot.IMAGES["spi"]).write_bytes(b"tampered")
             with self.assertRaises(ValueError):
                 boot.check(d, "spi")
+
+    def test_backup(self):
+        target = {"board": boot.BOARD, "device": "mtd0", "name": "spi",
+                  "type": "nor", "size": 8, "erasesize": 4, "dev": "90:0",
+                  "offset": None, "sysfs": "/fixture/mtd0"}
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp) / "backup"
+            with patch.object(boot, "spi_target", return_value=target), \
+                 patch.object(boot, "open_spi_read", side_effect=lambda _: io.BytesIO(b"abcdefgh")):
+                info = boot.backup("mtd0", d)
+                self.assertEqual(boot.verify_backup(d, target), info)
+                with self.assertRaises(FileExistsError):
+                    boot.backup("mtd0", d)
+            (d / "spi-backup.bin").write_bytes(b"tampered")
+            with self.assertRaises(ValueError):
+                boot.verify_backup(d, target)
+            with self.assertRaises(ValueError):
+                boot.read_exact(io.BytesIO(b"a"), 8)
+
+    def test_backup_rejects_changed_device(self):
+        target = {"size": 4}
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp) / "backup"
+            with patch.object(boot, "spi_target", return_value=target), \
+                 patch.object(boot, "open_spi_read", side_effect=[io.BytesIO(b"abcd"), io.BytesIO(b"abce")]):
+                with self.assertRaises(ValueError):
+                    boot.backup("mtd0", d)
+            self.assertFalse((d / "backup.json").exists())
+
+    def test_spi_target(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp)
+            dt = d / "dt"
+            dt.mkdir()
+            (dt / "model").write_text("Orange Pi 3B v2.1")
+            (dt / "compatible").write_text("rockchip,rk3566")
+            mtd = d / "mtd"
+            p = mtd / "mtd0"
+            p.mkdir(parents=True)
+            for k, v in {"name": "spi", "type": "nor", "size": "4096",
+                         "erasesize": "256", "dev": "90:0"}.items():
+                (p / k).write_text(v)
+            self.assertEqual(boot.spi_target("mtd0", dt, mtd)["size"], 4096)
+            for bad in ("/dev/mtd0", "mtd0ro", "nvme0n1"):
+                with self.assertRaises(ValueError):
+                    boot.spi_target(bad, dt, mtd)
+            (p / "type").write_text("nand")
+            with self.assertRaises(ValueError):
+                boot.spi_target("mtd0", dt, mtd)
+
+    def test_update_simulation(self):
+        class Fake:
+            def __init__(self, value):
+                self.value = value
+                self.writes = 0
+            def read(self):
+                return self.value
+            def erase(self, extent):
+                self.value = b"\xff" * extent + self.value[extent:]
+            def write(self, payload):
+                self.writes += 1
+                self.value = payload + self.value[len(payload):]
+        before = b"abcdefgh"
+        f = Fake(before)
+        opts = dict(confirmed=True, authenticated=True, layout_approved=True,
+                    recovery_verified=True, backend=f)
+        for flag in ("confirmed", "authenticated", "layout_approved", "recovery_verified"):
+            with self.assertRaises(ValueError):
+                boot.simulate_update(before, b"XYZ", 8, 4, **(opts | {flag: False}))
+        self.assertEqual(f.writes, 0)
+        self.assertEqual(boot.simulate_update(before, b"XYZ", 8, 4, **opts)["readback"], "pass")
+        self.assertEqual(f.value, b"XYZdefgh")
+        with self.assertRaises(ValueError):
+            boot.simulate_update(before, b"XYZ", 8, 4, **opts)
+        f = Fake(before)
+        with patch.object(f, "write", return_value=None):
+            with self.assertRaisesRegex(ValueError, "readback mismatch"):
+                boot.simulate_update(before, b"XYZ", 8, 4, **(opts | {"backend": f}))
 
     def test_writes_disabled(self):
         for command in ("update", "restore"):

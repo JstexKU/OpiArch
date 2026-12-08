@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: GPL-3.0-only
+pkgname=uboot-opiarch
+pkgver=2026.01
+pkgrel=1
+pkgdesc='Experimental Orange Pi 3B v2.1 U-Boot images and administration utility'
+arch=('aarch64')
+url='https://github.com/JstexKU/OpiArch'
+license=('GPL-2.0-or-later' 'GPL-3.0-only' 'LicenseRef-Rockchip')
+depends=('python' 'util-linux')
+# The CI packaging stage obtains candidate/ from a pinned, digest-verified
+# build artifact. This recipe packages existing data; it does not compile.
+package() {
+    local dest="$pkgdir/usr/share/opiarch/uboot"
+    cd "$startdir/candidate"
+    sha256sum -c SHA256SUMS
+    test "$(cat opiarch-commit.txt)" = b6de7104dadb4c4704730a9fa58937b860efccbe
+    python "$startdir/opiarch-boot.py" check . --medium spi
+    python "$startdir/opiarch-boot.py" check . --medium sd-emmc
+    install -d "$dest"
+    install -m644 u-boot-rockchip.bin u-boot-rockchip-spi.bin \
+      u-boot-rockchip.bin.layout.txt u-boot-rockchip-spi.bin.layout.txt \
+      manifest.json uboot.config firmware-inputs.sha256 \
+      uboot-commit.txt rkbin-commit.txt opiarch-commit.txt compiler.txt "$dest/"
+    (cd "$dest"; sha256sum -- * > SHA256SUMS)
+    install -Dm644 rkbin-LICENSE.TXT "$pkgdir/usr/share/licenses/$pkgname/rkbin-LICENSE.TXT"
+    install -Dm644 uboot-Licenses-README "$pkgdir/usr/share/licenses/$pkgname/uboot-Licenses-README"
+    install -Dm755 "$startdir/opiarch-boot.py" "$pkgdir/usr/bin/opiarch-boot"
+    # No install script, hooks, /boot writes, device access or flash tools.
+}

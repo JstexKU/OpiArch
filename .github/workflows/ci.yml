@@ -33,3 +33,5 @@ jobs:
         run: |
           bash -n scripts/build-uboot.sh
           python3 tests/test_bootloader.py
+          bash -n scripts/package-uboot.sh
+          bash -n packaging/uboot-opiarch/PKGBUILD
