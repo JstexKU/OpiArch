@@ -1,0 +1,43 @@
+# SPDX-License-Identifier: GPL-3.0-only
+pkgname=linux-opiarch
+pkgver=7.3.8
+pkgrel=1
+pkgdesc='Experimental Orange Pi 3B v2.1 Linux kernel'
+arch=('aarch64')
+url='https://github.com/JstexKU/OpiArch'
+license=('GPL-2.0-only')
+depends=('kmod' 'mkinitcpio' 'linux-firmware')
+makedepends=('base-devel' 'bc' 'bison' 'flex' 'openssl' 'libelf' 'pahole' 'python' 'dtc' 'zstd' 'xz' 'cpio' 'perl')
+options=('!strip' '!debug')
+backup=('etc/mkinitcpio.d/linux-opiarch.preset')
+source=("https://cdn.kernel.org/pub/linux/kernel/v7.x/linux-$pkgver.tar.xz"
+        'config-final' 'rockchip-pcie-fix.patch' 'linux-opiarch.preset')
+# The manifest is committed only after provenance review.
+if [[ -f "$startdir/sources.sha256" ]]; then
+    mapfile -t sha256sums < <(awk '{print $1}' "$startdir/sources.sha256")
+fi
+prepare() {
+    cd "$srcdir/linux-$pkgver"
+    patch -Np1 --fuzz=0 < "$srcdir/rockchip-pcie-fix.patch"
+    cp "$srcdir/config-final" .config
+    make ARCH=arm64 olddefconfig
+    test "$(make -s ARCH=arm64 kernelrelease)" = "$pkgver-opiarch-pciefix"
+}
+build() {
+    cd "$srcdir/linux-$pkgver"
+    unset LDFLAGS
+    make ARCH=arm64 Image modules dtbs
+}
+package() {
+    cd "$srcdir/linux-$pkgver"
+    local release
+    release="$(make -s ARCH=arm64 kernelrelease)"
+    test "$release" = "$pkgver-opiarch-pciefix"
+    install -Dm644 arch/arm64/boot/Image "$pkgdir/boot/Image-opiarch-pciefix"
+    install -Dm644 arch/arm64/boot/dts/rockchip/rk3566-orangepi-3b-v2.1.dtb "$pkgdir/boot/dtbs/rockchip/rk3566-orangepi-3b-v2.1-pciefix.dtb"
+    make ARCH=arm64 INSTALL_MOD_PATH="$pkgdir/usr" DEPMOD=/bin/true modules_install
+    rm -f "$pkgdir/usr/lib/modules/$release/build" "$pkgdir/usr/lib/modules/$release/source"
+    install -Dm644 "$srcdir/linux-opiarch.preset" "$pkgdir/etc/mkinitcpio.d/linux-opiarch.preset"
+    install -Dm644 /dev/null "$pkgdir/usr/lib/initcpio/$release"
+    chmod -R go-w "$pkgdir/usr/lib/modules/$release"
+}

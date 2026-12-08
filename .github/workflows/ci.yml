@@ -17,3 +17,5 @@ jobs:
           persist-credentials: false
       - name: Validate repository foundation
         run: python3 tests/check_foundation.py
+      - name: Validate kernel recipe
+        run: python3 tests/check_kernel_recipe.py

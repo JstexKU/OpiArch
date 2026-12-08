@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-only
+ALL_config="/etc/mkinitcpio.conf"
+ALL_kver="/boot/Image-opiarch-pciefix"
+PRESETS=('default')
+default_image="/boot/initramfs-opiarch-pciefix.img"
