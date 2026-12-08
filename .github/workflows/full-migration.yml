@@ -1,0 +1,63 @@
+name: Full system migration acceptance
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'installer/compact-inputs.json'
+      - 'installer/migration-target.py'
+      - 'installer/test-full-migration.sh'
+      - 'tests/test_migration_target.py'
+      - 'installer/copy-system.py'
+      - 'installer/image-layout.py'
+      - '.github/workflows/full-migration.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  migrate:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        medium: [nvme, emmc]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Install host storage tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gdisk dosfstools btrfs-progs rsync zstd acl attr
+          python3 tests/test_migration_target.py
+      - name: Fetch exact compact Base
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p full-input full-logs
+          read -r artifact digest < <(python3 -c 'import json; d=json.load(open("installer/compact-inputs.json"))["variants"]["base"]; print(d["artifact_id"],d["zip_sha256"])')
+          curl --fail --silent --show-error --location --connect-timeout 15 --retry 1 \
+            --proto '=https' --proto-redir '=https' \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H 'Accept: application/vnd.github+json' \
+            -o /tmp/full-input.zip "https://api.github.com/repos/JstexKU/OpiArch/actions/artifacts/$artifact/zip"
+          echo "$digest  /tmp/full-input.zip" | sha256sum -c -
+          unzip -q /tmp/full-input.zip -d full-input
+          rm /tmp/full-input.zip
+          (cd full-input; sha256sum -c SHA256SUMS)
+      - name: Exercise full offline target migration
+        env:
+          MEDIUM: ${{ matrix.medium }}
+        run: |
+          set -o pipefail
+          sudo env GITHUB_ACTIONS=true bash installer/test-full-migration.sh "$MEDIUM" 2>&1 | tee full-logs/migration.log
+      - name: Preserve evidence only
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: full-migration-${{ matrix.medium }}-logs-${{ github.run_id }}
+          path: full-logs/
+          if-no-files-found: warn

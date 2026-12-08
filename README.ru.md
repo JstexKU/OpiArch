@@ -56,7 +56,7 @@ OpiArch — независимый проект на базе Arch Linux ARM д�
 | Ограниченный SSH при первом запуске и создание администратора | Реальный SSH/sudo проверен в изолированном ARM64-контейнере |
 | Phosh Touch rootfs | Графические пакеты, клавиатура и звук установлены и проверены |
 | Переключение окружений и Control Center | Выбор при первом запуске, диагностика, пресет Xfce и проверки всех пяти профилей приняты |
-| SD-установщик и миграция на NVMe/eMMC | Кандидаты microSD, расширение loop-образов и тест офлайн-копирования прошли CI; занято Base 3,17 ГиБ / Touch 5,76 ГиБ с boot; компактные образы 5/8 ГиБ тестируются; реальный перенос ожидает приёмки |
+| SD-установщик и миграция на NVMe/eMMC | Компактные microSD 5/8 ГиБ и расширение прошли CI; занято Base 2,03 ГиБ / Touch 3,54 ГиБ с boot; полный офлайн-перенос на loop-образы тестируется; реальная запись ожидает приёмки |
 | Подписанный репозиторий пакетов OpiArch | Запланирован |
 | Чистая установка, обновление и восстановление на плате | Обязательные этапы перед релизом |
 
@@ -128,6 +128,8 @@ OpiArch — независимый проект на базе Arch Linux ARM д�
 | Base microSD кандидат | [SD CI](https://github.com/JstexKU/OpiArch/actions/runs/48104693424) | [Артефакт](https://github.com/JstexKU/OpiArch/actions/runs/48104693424/artifacts/16185569386) |
 | Touch microSD кандидат | [SD CI](https://github.com/JstexKU/OpiArch/actions/runs/48104693424) | [Артефакт](https://github.com/JstexKU/OpiArch/actions/runs/48104693424/artifacts/16187898029) |
 | Touch + утилиты накопителей | [Storage CI](https://github.com/JstexKU/OpiArch/actions/runs/48106438176) | [Артефакт](https://github.com/JstexKU/OpiArch/actions/runs/48106438176/artifacts/16187787943) |
+| Base microSD (5 GiB) | [SD CI](https://github.com/JstexKU/OpiArch/actions/runs/48108903343) | [Артефакт](https://github.com/JstexKU/OpiArch/actions/runs/48108903343/artifacts/16190371012) |
+| Touch microSD (8 GiB) | [SD CI](https://github.com/JstexKU/OpiArch/actions/runs/48108903343) | [Артефакт](https://github.com/JstexKU/OpiArch/actions/runs/48108903343/artifacts/16188958077) |
 
 Артефакты GitHub Actions имеют ограниченный срок хранения; для скачивания может понадобиться вход в GitHub. Таблица фиксирует проверенные этапы разработки, а не релизы или гарантированно последние ночные сборки. Новые результаты интеграции доступны в [списке запусков CI](https://github.com/JstexKU/OpiArch/actions). Публичные релизы появятся в разделе [Releases](https://github.com/JstexKU/OpiArch/releases) после выполнения всех требований приёмки.
 
