@@ -55,7 +55,7 @@ Other desktop environments are selectable in the experimental profile backend. P
 | Shared Base rootfs | Built successfully |
 | Restricted first-boot SSH and administrator setup | Real SSH/sudo lifecycle tested in isolated ARM64 container |
 | Phosh Touch rootfs | Graphics, keyboard and audio packages installed and verified |
-| Desktop switching and Control Center | Initial CLI/GTK4 backend and GUI implemented; integration under test |
+| Desktop switching and Control Center | CLI/GTK4 layer accepted in CI; synchronous first-boot selector and profile-switch checks under test |
 | SD installer and NVMe/eMMC migration | Planned |
 | Signed OpiArch package repository | Planned |
 | Physical clean-install, upgrade and recovery | Release gates outstanding |
@@ -78,7 +78,7 @@ Other desktop environments are selectable in the experimental profile backend. P
 - One shared configuration backend with CLI/TUI and an adaptive unprivileged graphical frontend.
 - Explicit authorization for privileged changes; no unattended bootloader flashing.
 
-The initial SSH account lifecycle has passed integration tests; systemd boot, console setup, settings application, graphical login and the complete first-boot profile selector still require further acceptance.
+The initial SSH account lifecycle and desktop package layers passed integration checks. The first-boot profile selector is implemented; systemd boot, settings application, graphical login and profile-switch integration still require further acceptance.
 
 ## Target hardware
 
@@ -117,6 +117,8 @@ This is the planned flow, **not an installation guide for current CI artifacts**
 | U-Boot package | [Pacman checks](https://github.com/JstexKU/OpiArch/actions/runs/48083793919) | [Artifact](https://github.com/JstexKU/OpiArch/actions/runs/48083793919/artifacts/16179375482) |
 | Base rootfs | [Base CI](https://github.com/JstexKU/OpiArch/actions/runs/48091749810) | [Artifact](https://github.com/JstexKU/OpiArch/actions/runs/48091749810/artifacts/16182861797) |
 | Touch rootfs | [SSH + Touch CI](https://github.com/JstexKU/OpiArch/actions/runs/48096061401) | [Artifact](https://github.com/JstexKU/OpiArch/actions/runs/48096061401/artifacts/16184156350) |
+| Base + Control Center layer | [Desktop CI](https://github.com/JstexKU/OpiArch/actions/runs/48097867054) | [Artifact](https://github.com/JstexKU/OpiArch/actions/runs/48097867054/artifacts/16183293981) |
+| Touch + Control Center layer | [Desktop CI](https://github.com/JstexKU/OpiArch/actions/runs/48097867054) | [Artifact](https://github.com/JstexKU/OpiArch/actions/runs/48097867054/artifacts/16185215716) |
 
 GitHub Actions artifacts expire and may require signing in. The table records accepted development stages, not release downloads or guaranteed current nightly builds. [All workflow runs](https://github.com/JstexKU/OpiArch/actions) show newer integration results. Public releases will be available from [Releases](https://github.com/JstexKU/OpiArch/releases) once the release gates pass.
 

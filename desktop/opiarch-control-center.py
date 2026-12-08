@@ -39,6 +39,10 @@ class App(Adw.Application):
         data = json.loads(p.stdout) if p.returncode == 0 else {}
         status.add(Adw.ActionRow(title="Desktop profile", subtitle=data.get("profile", "unknown")))
         status.add(Adw.ActionRow(title="Kernel", subtitle=os.uname().release))
+        status.add(Adw.ActionRow(title="Architecture", subtitle=os.uname().machine))
+        status.add(Adw.ActionRow(title="Hostname", subtitle=os.uname().nodename))
+        mem = Path("/proc/meminfo").read_text().splitlines()[0].split()[1]
+        status.add(Adw.ActionRow(title="RAM", subtitle=f"{int(mem) / 1024**2:.2f} GiB"))
         group = Adw.PreferencesGroup(title="Environment")
         body.append(group)
         self.choice = Adw.ComboRow(title="Choose desktop",
@@ -80,7 +84,9 @@ class App(Adw.Application):
             self.summary.set_text(result.stderr)
             return
         plan = json.loads(result.stdout)
+        missing = plan.get("missing_packages", [])
         self.summary.set_text("Profile: " + plan["profile"] + "\nPackages: " + ", ".join(plan["packages"]) +
+                              "\nMissing: " + (", ".join(missing) or "none") +
                               "\nChanges apply on next reboot. Existing packages stay installed.")
 
     def apply_profile(self, button):

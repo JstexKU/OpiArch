@@ -47,3 +47,5 @@ jobs:
           python3 tests/test_desktop.py
           python3 -m py_compile desktop/opiarch-control-center.py
           bash -n desktop/install-layer.sh desktop/apply-desktop
+          python3 -m py_compile desktop/firstboot-entry.py desktop/verify-selection.py desktop/resolve-profiles.py
+          bash -n desktop/refresh-layer.sh

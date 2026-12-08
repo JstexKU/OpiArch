@@ -1,0 +1,78 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-only
+"""Extend the accepted Base account wizard with synchronous desktop selection."""
+import importlib.machinery
+import importlib.util
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+
+def module(name, path):
+    loader = importlib.machinery.SourceFileLoader(name, str(path))
+    spec = importlib.util.spec_from_loader(name, loader)
+    result = importlib.util.module_from_spec(spec)
+    loader.exec_module(result)
+    return result
+
+
+def configure(base, desktop):
+    name = base.admin_identity()
+    if not (sys.stdin.isatty() and sys.stdout.isatty()):
+        raise ValueError("interactive terminal required")
+    with base.locked():
+        if base.COMPLETE.exists():
+            print("First boot complete. Use opiarch-desktop for profile changes.")
+            return
+        host = input("Hostname [opiarch]: ").strip() or "opiarch"
+        locale = input("Locale [en_US.UTF-8]: ").strip() or "en_US.UTF-8"
+        zone = input("Timezone [UTC]: ").strip() or "UTC"
+        keymap = input("Console keymap [us]: ").strip() or "us"
+        default = desktop.DEFAULT.read_text().strip()
+        print("Profiles: cli, phosh, plasma, gnome, xfce.")
+        print("Graphical profiles are experimental until physical login is accepted.")
+        profile = input(f"Desktop [{default}]: ").strip() or default
+        data = desktop.read(desktop.MANIFEST)
+        print("Optional groups: " + ", ".join(data["groups"]))
+        groups = list(dict.fromkeys(input("Groups (space-separated, empty for none): ").split()))
+        result = desktop.plan(profile, groups)
+        missing = desktop.missing_packages(result)
+        print(f"Host={host}, locale={locale}, timezone={zone}, keymap={keymap}")
+        print(f"Profile={profile}, groups={groups}")
+        print("Missing packages: " + (", ".join(missing) or "none (offline setup)"))
+        if missing:
+            print("Network access and full signed system upgrade required.")
+        if input("Type APPLY to continue: ").strip() != "APPLY":
+            return
+        base.settings(host, locale, zone, keymap)
+        desktop.apply_locked(result, allow_install=bool(missing))
+        # Display managers have an additional ConditionPathExists for this
+        # marker. A failed/interrupted transaction can always resume in CLI.
+        base.atomic(base.COMPLETE, json.dumps({
+            "administrator": name, "profile": profile, "groups": groups,
+            "hostname": host, "locale": locale, "timezone": zone, "keymap": keymap
+        }) + "\n")
+        print("First boot complete. Selected environment starts after reboot.")
+
+
+def main():
+    if os.geteuid() != 0:
+        raise SystemExit("Root privileges required.")
+    base = module("opiarch_firstboot_base", "/usr/lib/opiarch/firstboot-core.py")
+    if sys.argv[1:] != ["configure"]:
+        # Root SSH prepare/account path stays exactly the previously tested code.
+        base.main()
+        return
+    desktop = module("opiarch_desktop", "/usr/bin/opiarch-desktop")
+    try:
+        configure(base, desktop)
+    except (OSError, ValueError, KeyError, subprocess.CalledProcessError,
+            EOFError, KeyboardInterrupt) as exc:
+        print(f"Setup stopped: {exc}. Retry or choose the preinstalled profile without extra groups.", file=sys.stderr)
+        raise SystemExit(1)
+
+
+if __name__ == "__main__":
+    main()

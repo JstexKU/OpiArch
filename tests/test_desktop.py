@@ -3,6 +3,7 @@ import importlib.util
 import json
 from pathlib import Path
 import unittest
+import tempfile
 from unittest.mock import patch
 
 root = Path(__file__).resolve().parents[1]
@@ -33,6 +34,17 @@ class DesktopTests(unittest.TestCase):
         self.profiles["phosh"]["manager"] = "sshd.service"
         with self.assertRaises(ValueError):
             desktop.profile_plan(self.profiles, self.manifest, "phosh", [])
+
+    def test_foreign_manager_no_mutation(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            alias = Path(tmp) / "display-manager.service"
+            alias.symlink_to(Path(tmp) / "unknown.service")
+            with patch.object(desktop, "ALIAS", alias), \
+                 patch.object(desktop, "verify_session"), \
+                 patch.object(desktop, "run") as run:
+                with self.assertRaisesRegex(ValueError, "unknown existing"):
+                    desktop.set_login({"manager": None})
+                run.assert_not_called()
 
     def test_unauthorized(self):
         with patch.object(desktop.os, "geteuid", return_value=1000):

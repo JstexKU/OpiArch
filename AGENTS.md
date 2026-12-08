@@ -6,4 +6,4 @@
 - Do not commit raw backups, credentials, personal identifiers, private configs, wallpapers without rights, or generated binaries. Use sanitized templates.
 - Preserve upstream patch authorship and per-component licensing. Own code uses GPL-3.0-only.
 - Public PRs run on GitHub-hosted runners with read-only tokens, no secrets, no pull_request_target and no home runners. Pin external actions to reviewed full SHAs.
-- Keep EN/RU READMEs aligned. Documentation-only changes must not trigger expensive kernel builds. Independent Codex review before major release gates.
+- Keep EN/RU README and ROADMAP pairs aligned in every milestone/status commit. Documentation-only changes must not trigger expensive kernel builds. Independent Codex review before major release gates.

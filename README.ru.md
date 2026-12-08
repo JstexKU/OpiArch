@@ -55,7 +55,7 @@ OpiArch — независимый проект на базе Arch Linux ARM д�
 | Общая система Base rootfs | Успешно собрана |
 | Ограниченный SSH при первом запуске и создание администратора | Реальный SSH/sudo проверен в изолированном ARM64-контейнере |
 | Phosh Touch rootfs | Графические пакеты, клавиатура и звук установлены и проверены |
-| Переключение окружений и Control Center | Начальный CLI/GTK4 backend и GUI реализованы; интеграция проверяется |
+| Переключение окружений и Control Center | Слой CLI/GTK4 принят в CI; синхронный выбор профиля и проверки переключения тестируются |
 | SD-установщик и миграция на NVMe/eMMC | Запланированы |
 | Подписанный репозиторий пакетов OpiArch | Запланирован |
 | Чистая установка, обновление и восстановление на плате | Обязательные этапы перед релизом |
@@ -78,7 +78,7 @@ OpiArch — независимый проект на базе Arch Linux ARM д�
 - Общий механизм настройки с CLI/TUI и адаптивным графическим интерфейсом без запуска от root.
 - Явная авторизация привилегированных операций; никакой автоматической прошивки загрузчика.
 
-Жизненный цикл первоначального SSH-доступа прошёл интеграционные тесты. Загрузку systemd, локальную консоль, применение настроек, графический вход и полный выбор профилей при первом запуске ещё предстоит принять.
+Жизненный цикл первоначального SSH-доступа и пакетные слои окружений прошли проверки. Выбор профиля при первом запуске реализован; загрузку systemd, применение настроек, графический вход и интеграцию переключения ещё предстоит принять.
 
 ## Целевое оборудование
 
@@ -117,6 +117,8 @@ OpiArch — независимый проект на базе Arch Linux ARM д�
 | Пакет U-Boot | [Проверки Pacman](https://github.com/JstexKU/OpiArch/actions/runs/48083793919) | [Артефакт](https://github.com/JstexKU/OpiArch/actions/runs/48083793919/artifacts/16179375482) |
 | Base rootfs | [Base CI](https://github.com/JstexKU/OpiArch/actions/runs/48091749810) | [Артефакт](https://github.com/JstexKU/OpiArch/actions/runs/48091749810/artifacts/16182861797) |
 | Touch rootfs | [SSH + Touch CI](https://github.com/JstexKU/OpiArch/actions/runs/48096061401) | [Артефакт](https://github.com/JstexKU/OpiArch/actions/runs/48096061401/artifacts/16184156350) |
+| Base + слой Control Center | [Desktop CI](https://github.com/JstexKU/OpiArch/actions/runs/48097867054) | [Артефакт](https://github.com/JstexKU/OpiArch/actions/runs/48097867054/artifacts/16183293981) |
+| Touch + слой Control Center | [Desktop CI](https://github.com/JstexKU/OpiArch/actions/runs/48097867054) | [Артефакт](https://github.com/JstexKU/OpiArch/actions/runs/48097867054/artifacts/16185215716) |
 
 Артефакты GitHub Actions имеют ограниченный срок хранения; для скачивания может понадобиться вход в GitHub. Таблица фиксирует проверенные этапы разработки, а не релизы или гарантированно последние ночные сборки. Новые результаты интеграции доступны в [списке запусков CI](https://github.com/JstexKU/OpiArch/actions). Публичные релизы появятся в разделе [Releases](https://github.com/JstexKU/OpiArch/releases) после выполнения всех требований приёмки.
 

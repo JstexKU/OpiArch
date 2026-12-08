@@ -2,7 +2,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """Shared desktop profile planner and explicit privileged backend."""
 import argparse
-import contextlib
 import fcntl
 import json
 import os
@@ -20,6 +19,8 @@ COMPLETE = STATE / "setup-complete"
 SELECTED = STATE / "desktop.json"
 PUBLIC = Path("/var/lib/opiarch-desktop/status.json")
 DEFAULT = Path("/usr/share/opiarch/default-desktop")
+UNIT_DIR = Path("/usr/lib/systemd/system")
+ALIAS = Path("/etc/systemd/system/display-manager.service")
 MANAGERS = ("gdm.service", "sddm.service", "lightdm.service")
 GUI_PACKAGES = ("python-gobject", "gtk4", "libadwaita", "polkit")
 
@@ -84,26 +85,67 @@ def verify_session(result):
     manager = result["manager"]
     if manager is None:
         return
-    if not (Path("/usr/lib/systemd/system") / manager).is_file():
+    if not (UNIT_DIR / manager).is_file():
         raise ValueError("display manager unit missing")
     if not any(Path(path).is_file() for path in result["sessions"]):
         raise ValueError("package session descriptor missing")
 
 
 def set_login(result):
-    # No live stop/start: preserve running desktop and SSH. Only change next boot.
+    # Reject foreign managers before changing any existing boot configuration.
     verify_session(result)
+    if ALIAS.exists() or ALIAS.is_symlink():
+        if not ALIAS.is_symlink() or ALIAS.resolve() not in {
+                (UNIT_DIR / manager).resolve() for manager in MANAGERS}:
+            raise ValueError("unknown existing display-manager alias; inspect manually")
+    # Console is the default even if power is lost midway through switching.
+    run("systemctl", "--root=/", "set-default", "multi-user.target")
     for manager in MANAGERS:
-        if (Path("/usr/lib/systemd/system") / manager).is_file():
-            run("systemctl", "disable", manager)
-    alias = Path("/etc/systemd/system/display-manager.service")
-    if alias.exists() or alias.is_symlink():
-        raise ValueError("unknown existing display-manager alias; inspect manually")
+        if (UNIT_DIR / manager).is_file():
+            run("systemctl", "--root=/", "disable", manager)
+    if ALIAS.exists() or ALIAS.is_symlink():
+        raise ValueError("display-manager alias remains after disable")
     if result["manager"]:
-        run("systemctl", "enable", result["manager"])
-        run("systemctl", "set-default", "graphical.target")
-    else:
-        run("systemctl", "set-default", "multi-user.target")
+        run("systemctl", "--root=/", "enable", result["manager"])
+        if not ALIAS.is_symlink() or ALIAS.resolve() != (UNIT_DIR / result["manager"]).resolve():
+            raise ValueError("unexpected display-manager alias after enable")
+        run("systemctl", "--root=/", "set-default", "graphical.target")
+
+
+def missing_packages(result):
+    return [pkg for pkg in result["packages"] if not installed([pkg])]
+
+
+def apply_locked(result, *, allow_install=False):
+    """Caller owns the shared first-boot lock; not exposed as a CLI operation."""
+    if os.geteuid() != 0 or not ADMIN.is_file():
+        raise ValueError("administrator and root authorization required")
+    if not installed(result["packages"]):
+        if not allow_install:
+            raise ValueError("packages missing; explicit network installation required")
+        if shutil.disk_usage("/").free < 2 * 1024 ** 3:
+            raise ValueError("less than 2 GiB free; defer desktop install")
+        if run("findmnt", "--fstab", "--mountpoint", "/boot", check=False).returncode == 0:
+            run("mountpoint", "-q", "/boot")
+        if not Path("/etc/pacman.d/gnupg/pubring.gpg").exists():
+            run("pacman-key", "--init")
+            run("pacman-key", "--populate", "archlinuxarm")
+        run("pacman", "-Syu", "--needed", *result["packages"])
+        if not installed(result["packages"]):
+            raise ValueError("incomplete package installation")
+    manifest = read(MANIFEST)
+    if not installed(manifest["required"] + manifest["local"]):
+        raise ValueError("mandatory system packages missing")
+    verify_session(result)
+    try:
+        set_login(result)
+        atomic(SELECTED, result)
+        atomic(PUBLIC, {"profile": result["profile"], "groups": result["groups"],
+                        "activation": "next boot"}, 0o644)
+    except (OSError, ValueError, subprocess.CalledProcessError):
+        run("systemctl", "--root=/", "set-default", "multi-user.target", check=False)
+        raise
+    return result
 
 
 def apply(profile, groups=(), *, allow_install=False):
@@ -114,33 +156,11 @@ def apply(profile, groups=(), *, allow_install=False):
     result = plan(profile, groups)
     with (STATE / "lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        if not installed(result["packages"]):
-            if not allow_install:
-                raise ValueError("packages missing; explicit network installation required")
-            if shutil.disk_usage("/").free < 2 * 1024 ** 3:
-                raise ValueError("less than 2 GiB free; defer desktop install")
-            if run("findmnt", "--fstab", "--mountpoint", "/boot", check=False).returncode == 0:
-                run("mountpoint", "-q", "/boot")
-            if not Path("/etc/pacman.d/gnupg/pubring.gpg").exists():
-                run("pacman-key", "--init")
-                run("pacman-key", "--populate", "archlinuxarm")
-            run("pacman", "-Syu", "--needed", *result["packages"])
-            if not installed(result["packages"]):
-                raise ValueError("incomplete package installation")
-        verify_session(result)
-        # Keep a known console fallback if activation fails. Never remove packages.
-        try:
-            set_login(result)
-        except (OSError, ValueError, subprocess.CalledProcessError):
-            run("systemctl", "set-default", "multi-user.target", check=False)
-            raise
-        atomic(SELECTED, result)
-        atomic(PUBLIC, {"profile": profile, "groups": result["groups"],
-                        "activation": "next boot"}, 0o644)
-    return result
+        return apply_locked(result, allow_install=allow_install)
 
 
 def firstboot():
+    # Compatibility recovery for older layered images only.
     if SELECTED.exists():
         return
     profile = DEFAULT.read_text().strip() if DEFAULT.is_file() else "cli"
@@ -169,6 +189,7 @@ def main():
             return
         elif args.command == "plan":
             result = plan(args.profile, args.group)
+            result["missing_packages"] = missing_packages(result)
         else:
             result = apply(args.profile, args.group, allow_install=args.install)
         print(json.dumps(result, indent=2))
