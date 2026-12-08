@@ -1,0 +1,9 @@
+# Architecture
+
+Target: Orange Pi 3B v2.1 / RK3566 / AArch64. Reference boot chain: existing SPI U-Boot → FAT boot partition / extlinux → Linux + board DTB + initramfs → Btrfs root. SD recovery and fresh bootloader installation remain unvalidated release tasks.
+
+Base owns networking, core packages and storage policy. Touch extends Base with Phosh/Phoc, Mesa/Panfrost, audio and input. Optional display profiles own EDID overrides, rotation and resolution-specific CSS; never apply MPI7002 settings globally. Generate UUIDs at installation, create users on first boot, and do not ship autologin, SSH keys, proxy credentials or SUID proxy helpers by default.
+
+Reference Btrfs subvolumes: @, @home, @log, @cache, @snapshots. Reference zram: half RAM, lzo-rle. These are candidate defaults pending clean installation tests. Keep stock kernel fallback until recovery is validated. Package custom kernel with root-owned files and its own initramfs integration.
+
+Repository directories describe intended components, not implemented builds.

@@ -1,0 +1,21 @@
+# Local and generated material
+/private/
+/backups/
+/build/
+/dist/
+/out/
+/reference/
+/.cache/
+*.img
+*.img.*
+*.bin
+*.tar
+*.tar.*
+*.pkg.tar.*
+*.log
+*.pem
+*.key
+.env
+.env.*
+!.env.example
+__pycache__/
