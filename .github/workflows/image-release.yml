@@ -1,0 +1,55 @@
+name: Release image signature acceptance
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'release/image-release.py'
+      - 'release/test-image-release.sh'
+      - 'release/alpha-inputs.json'
+      - 'release/channels.py'
+      - '.github/workflows/image-release.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  image-signatures:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [base, touch]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Fetch exact compact image artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VARIANT: ${{ matrix.variant }}
+        run: |
+          set -euo pipefail
+          mkdir -p image-logs
+          read -r artifact digest < <(python3 -c 'import json,sys; d=next(x for x in json.load(open("release/alpha-inputs.json"))["images"] if x["variant"]==sys.argv[1]); print(d["artifact_id"],d["zip_sha256"])' "$VARIANT")
+          curl --fail --silent --show-error --location --connect-timeout 15 --retry 1 \
+            --proto '=https' --proto-redir '=https' \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H 'Accept: application/vnd.github+json' \
+            -o /tmp/opiarch-image.zip "https://api.github.com/repos/JstexKU/OpiArch/actions/artifacts/$artifact/zip"
+          echo "$digest  /tmp/opiarch-image.zip" | sha256sum -c -
+          df -h /tmp
+      - name: Verify split and sign exact compressed image
+        env:
+          VARIANT: ${{ matrix.variant }}
+        run: |
+          set -o pipefail
+          bash release/test-image-release.sh "$VARIANT" /tmp/opiarch-image.zip 2>&1 | tee image-logs/acceptance.log
+      - name: Preserve evidence only
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: image-signature-${{ matrix.variant }}-logs-${{ github.run_id }}
+          path: image-logs/
+          if-no-files-found: warn

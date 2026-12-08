@@ -66,3 +66,5 @@ jobs:
           bash -n release/test-signed-repo.sh
           python3 -m py_compile release/channels.py
           bash -n release/test-channels.sh
+          python3 tests/test_release_images.py
+          bash -n release/test-image-release.sh
