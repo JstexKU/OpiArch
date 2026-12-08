@@ -55,8 +55,8 @@ Other desktop environments are selectable in the experimental profile backend. P
 | Shared Base rootfs | Built successfully |
 | Restricted first-boot SSH and administrator setup | Real SSH/sudo lifecycle tested in isolated ARM64 container |
 | Phosh Touch rootfs | Graphics, keyboard and audio packages installed and verified |
-| Desktop switching and Control Center | First-boot selector, inventory and all five offline profile checks accepted; Xfce Desktop preset update under test |
-| SD installer and NVMe/eMMC migration | Planned |
+| Desktop switching and Control Center | First-boot selector, inventory, Xfce preset and all five offline profile checks accepted |
+| SD installer and NVMe/eMMC migration | Candidate image builder implemented; CI pending; expansion and migration planned |
 | Signed OpiArch package repository | Planned |
 | Physical clean-install, upgrade and recovery | Release gates outstanding |
 
@@ -123,6 +123,8 @@ This is the planned flow, **not an installation guide for current CI artifacts**
 | Touch + first-boot profiles | [Desktop CI](https://github.com/JstexKU/OpiArch/actions/runs/48099924051) | [Artifact](https://github.com/JstexKU/OpiArch/actions/runs/48099924051/artifacts/16185372292) |
 | Base + Control Center | [Desktop CI](https://github.com/JstexKU/OpiArch/actions/runs/48101260889) | [Artifact](https://github.com/JstexKU/OpiArch/actions/runs/48101260889/artifacts/16184019627) |
 | Touch + Control Center | [Desktop CI](https://github.com/JstexKU/OpiArch/actions/runs/48101260889) | [Artifact](https://github.com/JstexKU/OpiArch/actions/runs/48101260889/artifacts/16184879619) |
+| Base + Xfce preset | [Desktop CI](https://github.com/JstexKU/OpiArch/actions/runs/48102586058) | [Artifact](https://github.com/JstexKU/OpiArch/actions/runs/48102586058/artifacts/16186782318) |
+| Touch + Xfce preset | [Desktop CI](https://github.com/JstexKU/OpiArch/actions/runs/48102586058) | [Artifact](https://github.com/JstexKU/OpiArch/actions/runs/48102586058/artifacts/16185649297) |
 
 GitHub Actions artifacts expire and may require signing in. The table records accepted development stages, not release downloads or guaranteed current nightly builds. [All workflow runs](https://github.com/JstexKU/OpiArch/actions) show newer integration results. Public releases will be available from [Releases](https://github.com/JstexKU/OpiArch/releases) once the release gates pass.
 

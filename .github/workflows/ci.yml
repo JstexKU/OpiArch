@@ -52,3 +52,5 @@ jobs:
           python3 tests/test_inventory.py
           python3 -m py_compile desktop/test-optional-profile.py
           bash -n desktop/refresh-control-center.sh
+          python3 tests/test_image_layout.py
+          bash -n installer/build-sd-image.sh

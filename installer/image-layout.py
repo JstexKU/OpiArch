@@ -1,0 +1,73 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-only
+"""Pure image layout and configuration generation; never opens a device."""
+import argparse
+import json
+from pathlib import Path
+import uuid
+
+MIB = 1024**2
+SECTOR = 512
+BOOT_START = 16 * MIB
+BOOT_SIZE = 1024 * MIB
+UBOOT_OFFSET = 64 * SECTOR
+SUBVOLUMES = {"@": "/", "@home": "/home", "@log": "/var/log",
+              "@cache": "/var/cache", "@snapshots": "/.snapshots"}
+PATCH_DTB = "/dtbs/rockchip/rk3566-orangepi-3b-v2.1-pciefix.dtb"
+STOCK_DTB = "/dtbs/rockchip/rk3566-orangepi-3b-v2.1.dtb"
+
+
+def layout(size_gib, uboot_size):
+    if size_gib not in (8, 12):
+        raise ValueError("unsupported candidate image size")
+    if not 0 < uboot_size <= BOOT_START - UBOOT_OFFSET:
+        raise ValueError("U-Boot overlaps boot partition")
+    return {"bytes": size_gib * 1024**3, "sector_bytes": SECTOR,
+            "uboot_offset": UBOOT_OFFSET, "uboot_bytes": uboot_size,
+            "boot_start": BOOT_START // SECTOR,
+            "boot_end": (BOOT_START + BOOT_SIZE) // SECTOR - 1,
+            "root_start": (BOOT_START + BOOT_SIZE) // SECTOR}
+
+
+def configs(root_uuid, boot_uuid):
+    root_uuid = str(uuid.UUID(root_uuid))
+    import re
+    if not re.fullmatch(r"[A-Fa-f0-9]{4}-[A-Fa-f0-9]{4}", boot_uuid):
+        raise ValueError("invalid FAT UUID")
+    fstab = "# OpiArch SD image; UUIDs refer to this image's filesystems.\n"
+    for volume, target in SUBVOLUMES.items():
+        fstab += f"UUID={root_uuid} {target} btrfs rw,noatime,compress=zstd:3,subvol={volume} 0 0\n"
+    fstab += f"UUID={boot_uuid} /boot vfat rw,umask=0077 0 2\n"
+    extlinux = "DEFAULT pciefix\nTIMEOUT 30\nMENU TITLE OpiArch boot menu\n\n"
+    for label, name, image, initrd, dtb in (
+        ("pciefix", "OpiArch patched kernel", "/Image-opiarch-pciefix",
+         "/initramfs-opiarch-pciefix.img", PATCH_DTB),
+        ("arch", "Arch stock kernel (fallback)", "/Image", "/initramfs-linux.img", STOCK_DTB)):
+        extlinux += (f"LABEL {label}\n  MENU LABEL {name}\n  LINUX {image}\n"
+                     f"  INITRD {initrd}\n  FDT {dtb}\n"
+                     f"  APPEND root=UUID={root_uuid} rootflags=subvol=@ rw rootwait console=tty1\n\n")
+    return fstab, extlinux
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    sub = parser.add_subparsers(dest="command", required=True)
+    p = sub.add_parser("layout")
+    p.add_argument("gib", type=int)
+    p.add_argument("uboot_bytes", type=int)
+    c = sub.add_parser("configs")
+    c.add_argument("root_uuid")
+    c.add_argument("boot_uuid")
+    c.add_argument("output", type=Path)
+    args = parser.parse_args()
+    if args.command == "layout":
+        print(json.dumps(layout(args.gib, args.uboot_bytes)))
+    else:
+        fstab, extlinux = configs(args.root_uuid, args.boot_uuid)
+        args.output.mkdir(exist_ok=True, parents=True)
+        (args.output / "fstab").write_text(fstab)
+        (args.output / "extlinux.conf").write_text(extlinux)
+
+
+if __name__ == "__main__":
+    main()

@@ -4,7 +4,7 @@ import subprocess
 
 root = Path(__file__).resolve().parents[1]
 required = [
-    "README.md", "README.ru.md", "ROADMAP.md", "AGENTS.md", "LICENSE",
+    "README.md", "README.ru.md", "ROADMAP.md", "ROADMAP.ru.md", "AGENTS.md", "LICENSE",
     "SECURITY.md", ".gitignore", "docs/architecture.md", "docs/licensing.md",
     ".github/workflows/ci.yml", "kernel/README.md", "bootloader/README.md",
     "firmware/README.md", "boards/orangepi-3b/README.md",

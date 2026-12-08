@@ -55,8 +55,8 @@ OpiArch — независимый проект на базе Arch Linux ARM д�
 | Общая система Base rootfs | Успешно собрана |
 | Ограниченный SSH при первом запуске и создание администратора | Реальный SSH/sudo проверен в изолированном ARM64-контейнере |
 | Phosh Touch rootfs | Графические пакеты, клавиатура и звук установлены и проверены |
-| Переключение окружений и Control Center | Выбор при первом запуске, диагностика и проверки всех пяти профилей приняты; изменение пресета Desktop на Xfce тестируется |
-| SD-установщик и миграция на NVMe/eMMC | Запланированы |
+| Переключение окружений и Control Center | Выбор при первом запуске, диагностика, пресет Xfce и проверки всех пяти профилей приняты |
+| SD-установщик и миграция на NVMe/eMMC | Сборщик образов-кандидатов реализован; CI ожидается; расширение и миграция запланированы |
 | Подписанный репозиторий пакетов OpiArch | Запланирован |
 | Чистая установка, обновление и восстановление на плате | Обязательные этапы перед релизом |
 
@@ -123,6 +123,8 @@ OpiArch — независимый проект на базе Arch Linux ARM д�
 | Touch + профили первого запуска | [Desktop CI](https://github.com/JstexKU/OpiArch/actions/runs/48099924051) | [Артефакт](https://github.com/JstexKU/OpiArch/actions/runs/48099924051/artifacts/16185372292) |
 | Base + Control Center | [Desktop CI](https://github.com/JstexKU/OpiArch/actions/runs/48101260889) | [Артефакт](https://github.com/JstexKU/OpiArch/actions/runs/48101260889/artifacts/16184019627) |
 | Touch + Control Center | [Desktop CI](https://github.com/JstexKU/OpiArch/actions/runs/48101260889) | [Артефакт](https://github.com/JstexKU/OpiArch/actions/runs/48101260889/artifacts/16184879619) |
+| Base + Xfce preset | [Desktop CI](https://github.com/JstexKU/OpiArch/actions/runs/48102586058) | [Артефакт](https://github.com/JstexKU/OpiArch/actions/runs/48102586058/artifacts/16186782318) |
+| Touch + Xfce preset | [Desktop CI](https://github.com/JstexKU/OpiArch/actions/runs/48102586058) | [Артефакт](https://github.com/JstexKU/OpiArch/actions/runs/48102586058/artifacts/16185649297) |
 
 Артефакты GitHub Actions имеют ограниченный срок хранения; для скачивания может понадобиться вход в GitHub. Таблица фиксирует проверенные этапы разработки, а не релизы или гарантированно последние ночные сборки. Новые результаты интеграции доступны в [списке запусков CI](https://github.com/JstexKU/OpiArch/actions). Публичные релизы появятся в разделе [Releases](https://github.com/JstexKU/OpiArch/releases) после выполнения всех требований приёмки.
 

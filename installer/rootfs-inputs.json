@@ -1,21 +1,23 @@
 {
   "schema": 1,
-  "stage": "accepted Control Center rootfs; Desktop preset still Plasma in these archives; replace with accepted Xfce preset overlay before disk image builds",
+  "stage": "accepted rootfs inputs with Xfce Desktop preset; unsigned engineering candidates",
   "repository": "JstexKU/OpiArch",
-  "run_id": 48101260889,
-  "commit": "93cb20f1a701061dbe3cb5924cce93caac80a62c",
+  "run_id": 48102586058,
+  "commit": "bd759bdc75521ba03028e9726cf98689872d203a",
   "variants": {
     "base": {
-      "artifact_id": 16184019627,
-      "zip_sha256": "7dc0b5e4a34aa97c5a38a7bb2d54446c44f58d37aa1dc6cf866bc3ac09c65621",
+      "artifact_id": 16186782318,
+      "zip_sha256": "266e47bdfcdaf265b0de2922576b51b73bf3d73c7a944b524e961a35043a9130",
       "rootfs": "opiarch-base-aarch64.rootfs.tar.zst",
-      "default_profile": "cli"
+      "default_profile": "cli",
+      "image_gib": 8
     },
     "touch": {
-      "artifact_id": 16184879619,
-      "zip_sha256": "39d7096c970d268ed2895ffb7fc1ffb7250e9d390673d06835f990e62aeeafa7",
+      "artifact_id": 16185649297,
+      "zip_sha256": "98a0b005455613197cf7e04c35f24796420c5607f2941dc8f690681032ff3c7a",
       "rootfs": "opiarch-touch-aarch64.rootfs.tar.zst",
-      "default_profile": "phosh"
+      "default_profile": "phosh",
+      "image_gib": 12
     }
   }
 }
