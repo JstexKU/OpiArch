@@ -33,6 +33,8 @@ jobs:
         env:
           VARIANT: ${{ matrix.variant }}
         run: |
+          set -o pipefail
+          mkdir -p ux-logs
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends gdisk dosfstools btrfs-progs zstd
           python3 tests/test_desktop.py
@@ -41,7 +43,9 @@ jobs:
           bash -n desktop/install-control-center.sh scripts/update-ux-image.sh
           if [[ "$VARIANT" == touch ]]; then
             sudo apt-get install -y --no-install-recommends python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 xvfb xauth dbus-x11
-            dbus-run-session -- xvfb-run -a /usr/bin/python3 tests/test_control_center_gtk.py
+            for language in en ru; do
+              OPIARCH_TEST_LANGUAGE="$language" dbus-run-session -- xvfb-run -a /usr/bin/python3 tests/test_control_center_gtk.py 2>&1 | tee "ux-logs/gtk-$language.log"
+            done
           fi
       - name: Download exact accepted SD candidate
         env:

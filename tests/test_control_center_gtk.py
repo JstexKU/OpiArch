@@ -2,6 +2,7 @@
 """Real GTK widget smoke under Xvfb; fake backend, never authorizes or installs."""
 import importlib.util
 import json
+import os
 from pathlib import Path
 import tempfile
 import unittest
@@ -29,44 +30,48 @@ class GtkSmoke(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             manifest = Path(tmp) / "packages.json"
             manifest.write_text(json.dumps({"groups": {"console": ["fish"], "touch": ["squeekboard"]}}))
-            for lang in ("en", "ru"):
-                app = ui.App(lang)
-                app.set_flags(ui.Gio.ApplicationFlags.NON_UNIQUE)
-                self.assertTrue(app.register(None))
-                with patch.object(ui, "Path", return_value=manifest), \
-                     patch.object(app, "query", side_effect=lambda args, cb: cb(fake[args[0]], "")), \
-                     patch.object(app, "authorized_apply") as apply:
-                    app.activate()
-                    while GLib.MainContext.default().pending():
-                        GLib.MainContext.default().iteration(False)
-                    self.assertEqual(app.window.get_title(), ui.translator(lang)("OpiArch Control Center"))
-                    self.assertEqual(app.choice.get_selected(), 1)
-                    self.assertEqual(app.stack.get_pages().get_n_items(), 2)
-                    app.window.set_default_size(360, 600)
-                    app.plan(False)
-                    self.assertIn("fish", app.summary.get_text())
-                    self.assertFalse(app.busy)
-                    app.plan(True)
-                    self.assertTrue(app.busy)
-                    app.confirmation.response("cancel")
-                    apply.assert_not_called()
-                    self.assertFalse(app.busy)
-                    app.plan(True)
-                    app.confirmation.response("apply")
-                    apply.assert_called_once_with(["--profile", "phosh"], True)
-                    app.set_busy(False)
-                    fake["plan"]["missing_packages"] = []
-                    apply.reset_mock()
-                    app.plan(True)
-                    app.confirmation.response("apply")
-                    apply.assert_called_once_with(["--profile", "phosh"], False)
-                    fake["plan"]["missing_packages"] = ["fish"]
-                    app.set_busy(False)
-                    app.window.set_default_size(900, 700)
-                    app.stack.set_visible_child_name("system")
-                    self.assertIsNotNone(app.system_info.get_first_child())
-                    app.window.destroy()
-                app.quit()
+            # One application registration per process. GApplication keeps
+            # its D-Bus object exported until process shutdown.
+            lang = os.environ.get("OPIARCH_TEST_LANGUAGE", "en")
+            self.assertIn(lang, ("en", "ru"))
+            print(f"Testing GTK interface: {lang}", flush=True)
+            app = ui.App(lang)
+            app.set_flags(ui.Gio.ApplicationFlags.NON_UNIQUE)
+            self.assertTrue(app.register(None))
+            with patch.object(ui, "Path", return_value=manifest), \
+                 patch.object(app, "query", side_effect=lambda args, cb: cb(fake[args[0]], "")), \
+                 patch.object(app, "authorized_apply") as apply:
+                app.activate()
+                while GLib.MainContext.default().pending():
+                    GLib.MainContext.default().iteration(False)
+                self.assertEqual(app.window.get_title(), ui.translator(lang)("OpiArch Control Center"))
+                self.assertEqual(app.choice.get_selected(), 1)
+                self.assertEqual(app.stack.get_pages().get_n_items(), 2)
+                app.window.set_default_size(360, 600)
+                app.plan(False)
+                self.assertIn("fish", app.summary.get_text())
+                self.assertFalse(app.busy)
+                app.plan(True)
+                self.assertTrue(app.busy)
+                app.confirmation.response("cancel")
+                apply.assert_not_called()
+                self.assertFalse(app.busy)
+                app.plan(True)
+                app.confirmation.response("apply")
+                apply.assert_called_once_with(["--profile", "phosh"], True)
+                app.set_busy(False)
+                fake["plan"]["missing_packages"] = []
+                apply.reset_mock()
+                app.plan(True)
+                app.confirmation.response("apply")
+                apply.assert_called_once_with(["--profile", "phosh"], False)
+                fake["plan"]["missing_packages"] = ["fish"]
+                app.set_busy(False)
+                app.window.set_default_size(900, 700)
+                app.stack.set_visible_child_name("system")
+                self.assertIsNotNone(app.system_info.get_first_child())
+                app.window.destroy()
+            app.quit()
 
 
 if __name__ == "__main__":
