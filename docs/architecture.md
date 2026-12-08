@@ -11,3 +11,5 @@ Repository directories describe intended components, not implemented builds.
 Proposed kernel update, package trust and boot recovery lifecycle: [EN](kernel-lifecycle.md) / [RU](kernel-lifecycle.ru.md). The design does not change the current boot chain or package ABI.
 
 Installation follows the [SD-first workflow](../installer/README.md): configure Base/Touch on microSD, check/update U-Boot explicitly if needed, then remain on SD or migrate the configured system to a supported NVMe/eMMC target. Preserve a recovery SD and generate distinct storage identifiers.
+
+Base is the shared minimal foundation, with CLI, Phosh, KDE Plasma, GNOME and Xfce as selectable environment profiles subject to availability and acceptance. Keep Base and Touch as the initial image variants; other desktops install on demand through the shared first-boot selector. Optional package groups are separate from mandatory system and profile dependencies. See [installer](../installer/README.md).
