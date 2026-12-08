@@ -38,6 +38,18 @@
       "revision": "924fde7d1f0613d796e4512ac44ac33e4b91c4e3",
       "license_evidence": "debian/copyright",
       "scope": "Cypress binary distribution terms; different HCD; board acceptance and applicability pending."
+    },
+    "netbsd": {
+      "repository": "NetBSD/src",
+      "revision": "84b4ddbf65e85937ffd3b28c91750d42be7245da",
+      "license_evidence": "external/broadcom/bwfm/README",
+      "scope": "Import from third-party Tobias Schramm pinebook-firmware; adjacent Broadcom license does not independently establish a grant for this exact externally sourced file."
+    },
+    "libreelec": {
+      "repository": "LibreELEC/brcmfmac_sdio-firmware",
+      "revision": "cd0502653db3739843b0a41a560b66dcf245567b",
+      "license_evidence": "README.md",
+      "scope": "No per-file grant established; exact Wi-Fi binary and NVRAM blob matches."
     }
   },
   "files": [
@@ -59,6 +71,32 @@
           "size": 593869,
           "sha256": "dc4429f13b59f8c271e940c28b2a197455a8e02270fcc7a2f9036aa1e4c739fb",
           "git_blob": "cddec2d9470079f79f29c52555e0252a7e509a2d"
+        },
+        {
+          "source": "netbsd",
+          "path": "external/broadcom/bwfm/dist/brcmfmac43456-sdio.bin",
+          "size": 482927,
+          "sha256": "3167956a7b2cffc4cfcaf6a282b95728c529eebef18a5d9e6d9ff32de32cc67c",
+          "git_blob": "cd91afc315aa1dfea70e0f9c21a2efc11b9d638e"
+        },
+        {
+          "source": "libreelec",
+          "path": "brcmfmac43456-sdio.bin",
+          "size": 482927,
+          "sha256": "3167956a7b2cffc4cfcaf6a282b95728c529eebef18a5d9e6d9ff32de32cc67c",
+          "git_blob": "cd91afc315aa1dfea70e0f9c21a2efc11b9d638e"
+        }
+      ],
+      "history": [
+        {
+          "revision": "30d86fc98f1bac54d4be7046c828a14e588f6fff",
+          "repository": "armbian/firmware",
+          "note": "Exact Git blob; commit attributes import to LibreELEC, 2022-11-11."
+        },
+        {
+          "revision": "84b4ddbf65e85937ffd3b28c91750d42be7245da",
+          "repository": "NetBSD/src",
+          "note": "Exact Git blob; 2020-03-22 import attributed to Tobias Schramm pinebook-firmware."
         }
       ]
     },
@@ -81,6 +119,13 @@
           "sha256": "2dbd7d22fc9af0eb560ceab45b19646d211bc7b34a1dd00c6bfac5dd6ba25e8a",
           "git_blob": "36b8652655e5bf1704cc3471eba91f7e836d9b05"
         }
+      ],
+      "history": [
+        {
+          "revision": "61757c0ff94bc3653a166e29e5022a8af0c7b3fe",
+          "repository": "armbian/firmware",
+          "note": "Exact Git blob; 2022-02-10 commit identifies Raspberry Pi firmware-brcm80211_20210315-3+rpt5_all.deb."
+        }
       ]
     },
     {
@@ -101,6 +146,27 @@
           "size": 2053,
           "sha256": "44e0bb322dc1f39a4b0a89f30ffdd28bc93f7d7aaf534d06d229fe56f6198194",
           "git_blob": "a34c69167165f3b3ba28c79bf820536b770d6eb4"
+        },
+        {
+          "source": "libreelec",
+          "path": "brcmfmac43456-sdio.txt",
+          "size": 2099,
+          "sha256": "66c71eb53b47c49d42386b66735134578640b0946f3f46e44f384fef5aacfd9e",
+          "git_blob": "0916af537640a3f21ccd622c8e6ef72623a0a4fd"
+        },
+        {
+          "source": "libreelec",
+          "path": "brcmfmac43456-sdio.xunlong,orangepi-3.txt",
+          "size": 2099,
+          "sha256": "66c71eb53b47c49d42386b66735134578640b0946f3f46e44f384fef5aacfd9e",
+          "git_blob": "0916af537640a3f21ccd622c8e6ef72623a0a4fd"
+        }
+      ],
+      "history": [
+        {
+          "revision": "cd0502653db3739843b0a41a560b66dcf245567b",
+          "repository": "LibreELEC/brcmfmac_sdio-firmware",
+          "note": "Generic and Orange Pi 3-specific NVRAM share exact Armbian blob. The Orange Pi 3B v2.1 board-specific entry is a separate link-like blob; this does not establish calibration suitability or licensing."
         }
       ]
     },
@@ -122,6 +188,18 @@
           "size": 55676,
           "sha256": "fb9f4ec2df5301bd35f416384e103c012c5983024c49aa72fbbaf90177512caa",
           "git_blob": "762359d31ddbcfdb9d722fcc3b8af12b262435e7"
+        }
+      ],
+      "history": [
+        {
+          "revision": "1623da77ad4793759a17cc52e8f07068527311d7",
+          "repository": "armbian/firmware",
+          "note": "Exact HCD Git blob in 2020-09-20 alignment of root and brcm copies."
+        },
+        {
+          "revision": "1ab230d88ed3dcd871b31810b68fb5eb960801e9",
+          "repository": "RPi-Distro/bluez-firmware",
+          "note": "Earlier inspected Cypress-licensed HCD has different blob 22aff1c69d6acc06c2ece9a74f6e4e57ca56d31f; not the Armbian HCD."
         }
       ]
     }

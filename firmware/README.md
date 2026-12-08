@@ -67,3 +67,7 @@ CLM совпадает с файлом Raspberry Pi, остальные три �
 Для сравнения на плате используйте команду sha256sum выше; передавайте
 только четыре хеша, а не содержимое NVRAM. Сканирование Wi-Fi и загрузка
 Bluetooth подтверждены локально, подключение и сопряжение ещё предстоят.
+
+## Follow-up 2026-12-09
+
+[Version-specific history and licensing findings](ap6256-license-followup.md) and [draft vendor inquiry](ap6256-vendor-request.md). Additional exact blob matches are pinned in the manifest. No public release approval; the CLM has a stronger Raspberry Pi chain, but the full four-file set is not cleared. The vendor inquiry has not been sent.
