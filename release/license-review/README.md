@@ -32,3 +32,5 @@ ARM package catalog confirms matching version and origin Arch Linux, but the Sou
 6. Match source and notice bundles to exact release checksums; preserve durable access before signing or publishing. Do not redistribute collected third-party evidence beyond the rights granted by its licenses.
 
 The workflow exports metadata and package notices for review, not a finished source distribution. It does not copy entire archives or publish releases. CI green means evidence generation, never public release authorization.
+
+Outcome CI 48124207291: 611 package identities, 40 package/CVE rows, 18 signed archives verified, zero exact recipe matches. [Evidence](https://github.com/JstexKU/OpiArch/actions/runs/48124207291/artifacts/16196646573). Preserve the register; do not repeat broad recipe collection automatically. Owner chose lean Alpha qualification with private hardware tests in parallel; actual required source/notices and redistribution rights remain public-release conditions, not waived. Focus follow-up on demonstrated blockers.

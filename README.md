@@ -179,3 +179,5 @@ OpiArch is an independent project, not an official Arch Linux ARM or Orange Pi d
 Pre-alpha security/privacy/license audit: [OPI-009 status and evidence](security/README.md). Audit CI 48120209207 passed both images (215/611 packages). [Candidate review](docs/alpha-security-review.md): 7/15 distinct advisory groups, preliminary applicability and license review; exact ARM fixes, recent advisories, corresponding source and firmware/codec rights remain open. Public release remains blocked pending audit and physical acceptance.
 
 OPI-009 follow-up: [source/license preparation kit](release/license-review/README.md) and [independent Codex review specification](docs/codex-alpha-review.md) prepared. Exact ARM fix verification and license clearance remain open; evidence-only CI does not rebuild images.
+
+**OPI-010: private hardware qualification started.** [Practical spare-SD test plan](docs/physical-acceptance.md), Touch first. Existing accepted candidates only; automated audit evidence preserved, no repetitive broad scans. No physical PASS yet. Public release remains blocked by actual security/source/redistribution and recovery gates.

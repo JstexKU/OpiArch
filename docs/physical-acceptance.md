@@ -1,0 +1,59 @@
+# OPI-010 — практическая приёмка Orange Pi 3B v2.1 / physical acceptance
+
+Status: ready for owner-controlled private testing; no physical results yet. Public release remains NO-GO. Use the already accepted compact engineering candidates, not a new build.
+
+## 1. Prepare spare media
+
+- [Touch, 8 GiB raw](https://github.com/JstexKU/OpiArch/actions/runs/48108903343/artifacts/16188958077), ZIP SHA256 `8c3bfa3971fe74b7653ef48917843ffc0114f5bd08907f122b0fb6e78b17884a`; inner compressed image SHA256 `b3195fff7201963b9417f11adce381c6b713a0c1534d301a241b9e12d20f31df`.
+- [Base, 5 GiB raw](https://github.com/JstexKU/OpiArch/actions/runs/48108903343/artifacts/16190371012), ZIP SHA256 `9fe77827afab9b578a8660bec029c9db2eca69f3727f38a7a4b87c147af5a022`; inner compressed image SHA256 `07f00e43bf1f1755d738eba435a94d8aa58417414d2fcce6de0e0449530f419f`.
+- Artifacts were available on 2026-12-08, scheduled to expire 2026-12-15. Preserve local copies. They are unsigned engineering inputs, not production-signed releases; compare both hashes against the repository/CI evidence. No test-key trust enrollment.
+- Recommend Touch first, spare microSD 16 GB or larger, local HDMI/keyboard and Ethernet on an isolated trusted LAN. Use an unconfigured test system; no personal credentials, data, or sensitive accounts. No Internet exposure, no optional package installation or system upgrade in the first pass, owing to unresolved dependency advisories.
+- Verify ZIP SHA256 before extraction; run `sha256sum -c SHA256SUMS` from extracted directory, `zstd -t opiarch-touch-aarch64.img.zst`, then decompress to a regular .img file. Substitute base for Touch when needed. Write only to an explicitly identified spare SD using the owner's selected imager; this erases that SD. Verify capacity and device identity before writing. No automated flash command in this plan. Keep current working boot media, and with power disconnected isolate the reference NVMe if owner approves and it is practical. Do not write to SPI/eMMC/NVMe. Existing SPI/eMMC boot priority may prevent SD boot: stop if wrong root or uncertain boot chain, capture local screen/UART evidence, do not erase firmware.
+
+## 2. First boot and setup
+
+1. Confirm SD boot on Orange Pi 3B v2.1, patched kernel 7.3.8-opiarch-pciefix. Local tty1 should launch the administrator wizard. Root SSH is locked by default; do not enable shared-password bootstrap for this initial test.
+2. Create temporary test administrator via local console, log in, run `sudo opiarch-firstboot configure`. Choose default phosh for Touch, cli for Base, and no optional groups. Confirm APPLY. Test locale/timezone/keymap and reboot. Test SSH as administrator over isolated LAN and password-protected sudo; root login must remain refused. Never send passwords, host keys, or password hashes as evidence.
+3. Check expansion, Btrfs mounts, boot volume, boot target, and required services. Use the following read-only commands after setup, on the **test system only**:
+
+```sh
+tr -d '\000' < /proc/device-tree/model; echo
+uname -r
+findmnt -no SOURCE,FSTYPE,FSROOT /
+findmnt -no SOURCE,FSTYPE /boot
+lsblk -o NAME,SIZE,TYPE,FSTYPE,MOUNTPOINTS
+df -h / /boot
+sudo btrfs filesystem usage /
+systemctl --failed --no-pager
+systemctl is-active NetworkManager sshd
+systemctl get-default
+sudo test -f /var/lib/opiarch/sd-expanded && echo "SD expansion marker present"
+sudo test -f /var/lib/opiarch/setup-complete && echo "Setup completed"
+opiarch-desktop status
+opiarch-desktop presets
+```
+
+If expansion fails, inspect `sudo journalctl -b -u opiarch-expand.service --no-pager` locally and share only relevant sanitized errors. Do not manually repartition. If root is not the expected test SD, stop. A successful Linux boot does not prove which firmware executed; inspect boot menu or UART separately.
+
+4. Touch: GDM login, select Phosh session, test touch/keyboard, display, networking, audio if available, Control Center and its installed-profile authorization. Test CLI fallback with `sudo opiarch-desktop apply --profile cli --confirm` and reboot, then restore phosh with the same command using phosh. This changes only the test installation. Base: confirm CLI without graphics. Optional Xfce/Plasma/GNOME installation can follow a coherent signed upgrade on test media after resolving security concerns; only advertise profiles actually accepted.
+5. On spare SD, test restart/cold boot and stock kernel fallback via actual available boot menu. If fallback lacks NVMe, record limitation rather than assuming it works. Keep SSH/console recovery.
+
+## 3. Second block, only after SD PASS
+
+Use `opiarch-boot status`, `opiarch-boot check --medium spi`, and `sudo opiarch-install plan` locally (read-only; sanitize serials/IDs before sharing). Check bootloader layout, independent recovery and target availability. Current live SPI updater/restorer and physical migration writes remain disabled. Their implementation/approval and actual NVMe/eMMC target tests are a subsequent functional block, not completed by a successful SD test. Never erase a reference drive or use it for recovery experiments. Upgrade/rollback tests use spare media and authenticated artifacts; actual kernel version upgrade remains untested.
+
+## Record only what matters
+
+| Check | Touch | Base |
+| --- | --- | --- |
+| Correct board, SD root, patched kernel | NOT RUN | NOT RUN |
+| Expansion + first-boot admin/SSH/sudo | NOT RUN | NOT RUN |
+| Desktop/default, Control Center or CLI | NOT RUN | NOT RUN |
+| Cold boot, stock fallback, recovery | NOT RUN | NOT RUN |
+| Network, display/touch/audio as applicable | NOT RUN | NOT RUN |
+
+Record PASS/FAIL/SKIP with a short error or observation; no massive report required. Physical results must come from the owner/test device. The reference installation remains untouched. Next step after first SD boot is fixing actual functional blockers, not more speculative audits.
+
+## Release minimum
+
+OPI-009 evidence collection accepted; stop repeated broad scans. Keep the existing audit artifacts and GPL-3.0-only project license. Prioritize demonstrated severe relevant security faults (including unresolved wget/libxml2 fix applicability), matching source/notices and actual redistribution restrictions (firmware/FDK), and a focused independent Codex review before public distribution. These gates do not block isolated private hardware testing. They are not waived by Alpha labeling or a green CI. No public binary release until required source/notice and redistribution obligations are met and security/physical gates are resolved or explicitly assessed with defensible evidence. No changes to candidate bytes in this block.
