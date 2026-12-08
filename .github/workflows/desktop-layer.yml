@@ -3,10 +3,16 @@ on:
   push:
     branches: [main]
     paths:
+      # Documentation alone must not rebuild rootfs layers.
       - 'desktop/**'
+      - '!desktop/**/*.md'
+      - '!desktop/**/*.rst'
+      - '!desktop/**/*.txt'
+      - '!desktop/**/README*'
+      - '!desktop/**/docs/**'
       - 'tests/test_desktop.py'
       - 'tests/test_inventory.py'
-      - '.github/workflows/desktop-layer.yml'
+      # Workflow-only edits: validate via Repository checks and workflow_dispatch.
   workflow_dispatch:
 permissions:
   contents: read

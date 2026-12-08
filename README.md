@@ -176,4 +176,4 @@ OpiArch is an independent project, not an official Arch Linux ARM or Orange Pi d
 
 </div>
 
-Pre-alpha security/privacy/license audit: [OPI-009 status and evidence](security/README.md). Audit CI 48119009217 passed Base and found a desktop-package policy mismatch in Touch: GNOME Shell/session are required Phosh dependencies. Dependency-aware audit correction pending CI; CVE and license applicability review remains open. Public release remains blocked pending audit and physical acceptance.
+Pre-alpha security/privacy/license audit: [OPI-009 status and evidence](security/README.md). Audit CI 48120209207 passed both images (215/611 packages). [Candidate review](docs/alpha-security-review.md): 7/15 distinct advisory groups, preliminary applicability and license review; exact ARM fixes, recent advisories, corresponding source and firmware/codec rights remain open. Public release remains blocked pending audit and physical acceptance.

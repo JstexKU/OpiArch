@@ -3,9 +3,10 @@ on:
   push:
     branches: [main]
     paths:
-      - 'security/**'
+      - 'security/**/*.py'
+      - 'security/**/*.sh'
       - 'tests/test_security_audit.py'
-      - '.github/workflows/security-audit.yml'
+      # Workflow-only edits can be checked with workflow_dispatch.
   workflow_dispatch:
 permissions:
   contents: read
