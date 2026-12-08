@@ -68,3 +68,6 @@ jobs:
           bash -n release/test-channels.sh
           python3 tests/test_release_images.py
           bash -n release/test-image-release.sh
+          python3 tests/test_security_audit.py
+          python3 security/audit-source.py
+          bash -n security/audit-mounted-image.sh
