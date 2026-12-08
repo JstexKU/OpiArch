@@ -2,6 +2,8 @@
 
 **English** | [Русский](physical-acceptance.ru.md)
 
+[Full installation instructions for Linux and Windows](installation.md).
+
 Status: ready for owner-controlled private testing; no physical results yet. Public release remains NO-GO. Use the already accepted compact engineering candidates, not a new build.
 
 ## 1. Prepare spare media

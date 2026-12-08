@@ -107,7 +107,7 @@ The release installer is being designed around a microSD-first workflow:
 5. Keep using microSD or migrate the configured system to an accepted NVMe/eMMC target.
 6. Verify the actual boot device and retain the microSD recovery system.
 
-This is the planned flow, **not an installation guide for current CI artifacts**. See the [installer design](installer/README.md) and [bootloader recovery requirements](bootloader/README.md).
+[Detailed installation guide (Linux and Windows)](docs/installation.md) covers the current private SD candidates, first boot and migration preparation. Physical target writes remain blocked; the flow above is the intended final installation. See the [installer design](installer/README.md) and [bootloader recovery requirements](bootloader/README.md).
 
 ## Development builds
 
