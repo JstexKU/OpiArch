@@ -28,3 +28,8 @@ jobs:
           bash -n scripts/test-kernel-install-arm64.sh
           bash -n tests/kernel-install-in-container.sh
           bash -n packaging/opiarch-kernel-hooks/PKGBUILD
+
+      - name: Validate bootloader utility
+        run: |
+          bash -n scripts/build-uboot.sh
+          python3 tests/test_bootloader.py

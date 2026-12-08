@@ -21,3 +21,5 @@ Fix: a separate architecture-independent opiarch-kernel-hooks package, installed
 ## Transition to OPI-004
 
 Once the installation CI passes, proceed to U-Boot source/config provenance, board-specific SPI and SD/eMMC artifacts, read-only inventory and update tooling. Physical kernel boot and recovery remain open until OPI-010; no claim that the current artifact is release-ready. See [bootloader scope](../bootloader/README.md).
+
+Container acceptance passed in CI 48078796647 at 8e12e6ce23c6403c990ba1cab82f9ab6114080ec. Verified paired artifact 16176655793 (ZIP SHA256 d2501d4c42c50d37c4306a963e1c563c5f65b538aadcf4b342e1589013956c60). Physical boot and FAT /boot remain untested. https://github.com/JstexKU/OpiArch/actions/runs/48078796647
