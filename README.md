@@ -1,13 +1,164 @@
-# OpiArch
+<div align="center">
 
-Independent Arch Linux ARM-based system for Orange Pi boards. [Русский](README.ru.md)
+# 🍊 OpiArch
 
-**Status:** development prototype; no installable release yet. First target: Orange Pi 3B v2.1 (RK3566, AArch64). The reference device has booted directly from NVMe using its existing SPI U-Boot and a patched Linux 7.3.8 kernel. This is not a guarantee for other boards, drives or bootloaders.
+**An independent Arch Linux ARM-based system for Orange Pi**
 
-## Profiles
-- **Base:** command-line system, mandatory networking and SSH tools, Btrfs.
-- **Touch:** Base plus Phosh/Phoc, touch keyboard, graphics, audio and mobile-friendly applications. Display-specific overrides are opt-in.
+[![License](https://img.shields.io/badge/license-GPL--3.0--only-blue)](LICENSE)
+[![Target](https://img.shields.io/badge/target-Orange%20Pi%203B%20v2.1-orange)](boards/orangepi-3b/README.md)
+[![Architecture](https://img.shields.io/badge/architecture-AArch64-lightgrey)](docs/architecture.md)
+[![Release](https://img.shields.io/badge/release-v0.1.0--alpha.1%20planned-orange)](ROADMAP.md)
 
-See [architecture](docs/architecture.md), [roadmap](ROADMAP.md), [licensing](docs/licensing.md) and [security](SECURITY.md). No installation instructions until a clean installation has been validated. Do not flash SPI or overwrite a working disk using this repository.
+[![Repository checks](https://github.com/JstexKU/OpiArch/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/JstexKU/OpiArch/actions/workflows/ci.yml)
+[![Kernel ARM64](https://github.com/JstexKU/OpiArch/actions/workflows/kernel-arm64.yml/badge.svg?branch=main)](https://github.com/JstexKU/OpiArch/actions/workflows/kernel-arm64.yml)
+[![Desktop layer](https://github.com/JstexKU/OpiArch/actions/workflows/desktop-layer.yml/badge.svg?branch=main)](https://github.com/JstexKU/OpiArch/actions/workflows/desktop-layer.yml)
 
-OpiArch is independent of Arch Linux ARM and Orange Pi. Own scripts and documentation are GPL-3.0-only; third-party components retain their licenses.
+**English** | [Русский](README.ru.md)
+
+[Roadmap](ROADMAP.md) · [Architecture](docs/architecture.md) · [Builds](https://github.com/JstexKU/OpiArch/actions) · [Issues](https://github.com/JstexKU/OpiArch/issues)
+
+</div>
+
+---
+
+## What is OpiArch?
+
+OpiArch is a community project built on Arch Linux ARM for small Orange Pi computers. The goal is to combine the flexibility of a rolling-release Linux system with board-specific boot support, convenient initial setup and a choice between a lightweight server/terminal system and a touch-friendly graphical system.
+
+The first target is **Orange Pi 3B v2.1**, based on Rockchip RK3566 (64-bit ARM). The working reference system boots directly from NVMe using its existing SPI U-Boot and a patched Linux kernel. The independent clean-install system is still being developed; the reference installation alone does not establish support for arbitrary hardware or storage devices.
+
+> [!IMPORTANT]
+> OpiArch is in development. There is no public installable release yet. CI rootfs archives and packages are engineering artifacts, not ready-to-flash disk images. Do not overwrite your working disk or flash SPI using these candidates.
+
+## Two editions, one foundation
+
+| | **OpiArch Base** | **OpiArch Touch** |
+| --- | --- | --- |
+| Default environment | Minimal CLI | Phosh (target default after setup) |
+| Use cases | Headless server, development, administration | Touchscreen, tablet-style desktop, general use |
+| Kernel and boot tools | Shared OpiArch packages | Same as Base |
+| Networking | Ethernet, Wi-Fi, SSH, Bluetooth tools | Same as Base |
+| Graphics and input | Optional | Phosh/Phoc, Mesa, Squeekboard |
+| Audio | Optional package group | PipeWire, WirePlumber, ALSA |
+| Configuration | CLI/TUI | CLI/TUI and GTK4/Libadwaita GUI under development |
+
+Other desktop environments are selectable in the experimental profile backend. Plasma, GNOME and Xfce require package availability and physical session validation before being advertised as supported. They are intended as optional installations rather than separate disk images.
+
+## Features and development status
+
+| Component | State |
+| --- | --- |
+| Linux 7.3.8 with Rockchip PCIe fix | Native ARM64 build and Pacman installation checks passed |
+| Stock kernel fallback and dedicated initramfs | Container-validated |
+| Board-specific U-Boot 2026.01 | SPI and SD/eMMC candidate images built; package lifecycle tested |
+| Bootloader backup and update preflight | Implemented; live flash/restore still disabled |
+| Shared Base rootfs | Built successfully |
+| Restricted first-boot SSH and administrator setup | Real SSH/sudo lifecycle tested in isolated ARM64 container |
+| Phosh Touch rootfs | Graphics, keyboard and audio packages installed and verified |
+| Desktop switching and Control Center | Initial CLI/GTK4 backend and GUI implemented; integration under test |
+| SD installer and NVMe/eMMC migration | Planned |
+| Signed OpiArch package repository | Planned |
+| Physical clean-install, upgrade and recovery | Release gates outstanding |
+
+### System and storage
+
+- Arch Linux ARM with Pacman and systemd; a native AArch64 build pipeline.
+- Patched board-specific kernel alongside the stock kernel, with separate boot artifacts and initramfs.
+- Btrfs as the intended root filesystem, with subvolumes for root, home, logs, cache and snapshots.
+- Candidate ZRAM configuration: 50% of RAM, lzo-rle compression.
+- NetworkManager, OpenSSH, rsync, Wi-Fi and Bluetooth utilities in both editions.
+- Opt-in display profiles: display-specific EDID and scaling settings must never be imposed globally.
+
+### Initial setup and administration
+
+- Unique SSH host keys and machine identity on the device.
+- Restricted temporary root setup on explicitly provisioned devices; local console setup by default.
+- Administrator creation, root SSH lockout, hostname, locale, timezone and keyboard setup.
+- Optional package groups: audio, console utilities, development, browser, multimedia, office and touch.
+- One shared configuration backend with CLI/TUI and an adaptive unprivileged graphical frontend.
+- Explicit authorization for privileged changes; no unattended bootloader flashing.
+
+The initial SSH account lifecycle has passed integration tests; systemd boot, console setup, settings application, graphical login and the complete first-boot profile selector still require further acceptance.
+
+## Target hardware
+
+| Item | First target / intended configuration |
+| --- | --- |
+| Board | Orange Pi 3B v2.1 |
+| SoC | Rockchip RK3566 |
+| Architecture | AArch64 |
+| Bootloader | Board-specific U-Boot; SPI and SD/eMMC candidates |
+| Storage | microSD, NVMe and eMMC (target-specific validation required) |
+| Boot configuration | FAT boot partition, extlinux, kernel, DTB, initramfs |
+| Root filesystem | Btrfs |
+| Graphics | Mesa/Panfrost target; physical graphics acceptance pending |
+| Touch display | Optional hardware-specific profiles |
+
+Other Orange Pi 3B revisions and other board models are not supported claims for the first alpha.
+
+## Intended installation flow
+
+The release installer is being designed around a microSD-first workflow:
+
+1. Verify and write the appropriate signed Base or Touch image to microSD.
+2. Boot the system and complete initial administrator, locale and network setup.
+3. Choose an environment and optional package groups.
+4. Check the existing bootloader; update only if necessary, explicitly authorized and recovery-tested.
+5. Keep using microSD or migrate the configured system to an accepted NVMe/eMMC target.
+6. Verify the actual boot device and retain the microSD recovery system.
+
+This is the planned flow, **not an installation guide for current CI artifacts**. See the [installer design](installer/README.md) and [bootloader recovery requirements](bootloader/README.md).
+
+## Development builds
+
+| Artifact | Verified CI | Candidate |
+| --- | --- | --- |
+| Kernel + companion hook | [Installation checks](https://github.com/JstexKU/OpiArch/actions/runs/48078796647) | [Artifact](https://github.com/JstexKU/OpiArch/actions/runs/48078796647/artifacts/16176655793) |
+| U-Boot package | [Pacman checks](https://github.com/JstexKU/OpiArch/actions/runs/48083793919) | [Artifact](https://github.com/JstexKU/OpiArch/actions/runs/48083793919/artifacts/16179375482) |
+| Base rootfs | [Base CI](https://github.com/JstexKU/OpiArch/actions/runs/48091749810) | [Artifact](https://github.com/JstexKU/OpiArch/actions/runs/48091749810/artifacts/16182861797) |
+| Touch rootfs | [SSH + Touch CI](https://github.com/JstexKU/OpiArch/actions/runs/48096061401) | [Artifact](https://github.com/JstexKU/OpiArch/actions/runs/48096061401/artifacts/16184156350) |
+
+GitHub Actions artifacts expire and may require signing in. The table records accepted development stages, not release downloads or guaranteed current nightly builds. [All workflow runs](https://github.com/JstexKU/OpiArch/actions) show newer integration results. Public releases will be available from [Releases](https://github.com/JstexKU/OpiArch/releases) once the release gates pass.
+
+## Project structure
+
+| Directory | Purpose |
+| --- | --- |
+| [kernel/](kernel/) | Kernel recipe, configuration, upstream PCIe patch |
+| [bootloader/](bootloader/) | Board U-Boot candidate and boot/recovery utility |
+| [packaging/](packaging/) | Pacman packages and companion hooks |
+| [profiles/](profiles/) | Base and Touch package definitions |
+| [config/](config/) | Initial setup and shared configuration core |
+| [desktop/](desktop/) | Desktop profiles, login configuration and Control Center |
+| [overlays/](overlays/) | System configuration templates |
+| [installer/](installer/) | SD-first installation and migration design |
+| [scripts/](scripts/) · [tests/](tests/) | Build automation and acceptance tests |
+| [docs/](docs/) | Architecture, lifecycle, licensing and integration notes |
+
+## Road to the first alpha
+
+**Target: v0.1.0-alpha.1**
+
+The first public alpha is intended to provide a usable Base/Touch installation for the target board, not only a collection of packages. Follow the [English roadmap](ROADMAP.md) or [Russian roadmap](ROADMAP.ru.md) for all OPI milestones, completed checks and remaining release gates.
+
+## Contributing and support
+
+Bug reports, hardware feedback and contributions are welcome. Use [Issues](https://github.com/JstexKU/OpiArch/issues) and describe the board revision, storage type, relevant versions and steps to reproduce. Remove passwords, private keys and personal details from logs. Read [development instructions](AGENTS.md) and [security guidance](SECURITY.md) before submitting changes.
+
+Supporting the project through testing, feedback and contributions is welcome. No donation link has been configured.
+
+## License and independence
+
+OpiArch's own code and documentation are licensed under [GPL-3.0-only](LICENSE). Linux, U-Boot, Arch Linux ARM packages and other third-party components retain their respective licenses. See [licensing notes](docs/licensing.md).
+
+OpiArch is an independent project, not an official Arch Linux ARM or Orange Pi distribution.
+
+---
+
+<div align="center">
+
+**🍊 OpiArch — Arch Linux ARM for Orange Pi**
+
+[Back to top](#-opiarch) · [Русский](README.ru.md)
+
+</div>

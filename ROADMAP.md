@@ -1,5 +1,7 @@
 # Roadmap — v0.1.0-alpha.1
 
+**English** | [Русский](ROADMAP.ru.md) · [README](README.md)
+
 | ID | Scope | Status |
 | --- | --- | --- |
 | OPI-000 | Working reference prototype | Done (one physical board) |
