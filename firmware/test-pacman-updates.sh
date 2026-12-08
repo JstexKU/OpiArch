@@ -62,7 +62,37 @@ EOF
 }
 publish() {
     rm -f "$repo"/fixtures.db* "$repo"/fixtures.files*
-    (cd "$repo"; repo-add --sign --key "$fingerprint" --include-sigs fixtures.db.tar.gz ./*.pkg.tar.zst)
+    # Pacman 6.0 embeds available signatures by default. Newer repo-add
+    # requires --include-sigs explicitly; feature-detect instead of assuming.
+    local help
+    local -a flags=()
+    help=$(repo-add --help 2>&1 || true)
+    if [[ "$help" == *--include-sigs* ]]; then
+        flags+=(--include-sigs)
+    fi
+    (cd "$repo"; repo-add --sign --key "$fingerprint" "${flags[@]}" fixtures.db.tar.gz ./*.pkg.tar.zst)
+    test -s "$repo/fixtures.db.tar.gz.sig"
+    gpg --batch --verify "$repo/fixtures.db.tar.gz.sig" "$repo/fixtures.db.tar.gz"
+    # Prove signatures are present in the generated metadata independently
+    # of the repo-add version. Pacman still enforces Required TrustedOnly.
+    python3 - "$repo/fixtures.db.tar.gz" "$repo" <<'PY'
+import base64
+from pathlib import Path
+import sys
+import tarfile
+with tarfile.open(sys.argv[1]) as db:
+    count = 0
+    for member in db:
+        if not member.isfile() or not member.name.endswith("/desc"):
+            continue
+        lines = db.extractfile(member).read().decode().splitlines()
+        name = lines[lines.index("%FILENAME%") + 1]
+        sig = base64.b64decode(lines[lines.index("%PGPSIG%") + 1], validate=True)
+        assert sig == (Path(sys.argv[2]) / (name + ".sig")).read_bytes(), name
+        count += 1
+    assert count == 2, count
+PY
+    echo "PASS: signed database and embedded package signatures verified"
 }
 prefix=usr/lib/firmware/brcm
 names=(brcmfmac43456-sdio.bin brcmfmac43456-sdio.clm_blob brcmfmac43456-sdio.txt BCM4345C5.hcd)
