@@ -64,3 +64,5 @@ jobs:
           bash -n installer/rebuild-migrated-initramfs.sh
           bash -n release/stage-pacman-repo.sh
           bash -n release/test-signed-repo.sh
+          python3 -m py_compile release/channels.py
+          bash -n release/test-channels.sh
