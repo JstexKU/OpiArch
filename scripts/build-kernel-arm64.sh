@@ -51,8 +51,26 @@ xz -dc "$work/recipe/$archive" | gpg --batch --status-fd 1 --verify "$work/linux
 verify_status "$work/out/linux-signature.txt" "$kernel_key" "$sasha_key"
 cp "$work/linux.tar.sign" "$work/out/linux-$version.tar.sign"
 rootfs=ArchLinuxARM-aarch64-latest.tar.gz
-fetch "https://os.archlinuxarm.org/os/$rootfs" "$work/$rootfs"
-fetch "https://os.archlinuxarm.org/os/$rootfs.sig" "$work/$rootfs.sig"
+# The upstream download hostname has a TLS name mismatch. Use HTTPS
+# mirrors with the same signed generic rootfs, never disable TLS checks.
+rootfs_mirrors=(
+    'https://mirror.math.princeton.edu/pub/archlinuxarm/os'
+    'https://mirror.ufscar.br/archlinux-arm/os'
+)
+rootfs_source=
+for mirror in "${rootfs_mirrors[@]}"; do
+    echo "Downloading signed rootfs from $mirror"
+    rm -f -- "$work/$rootfs" "$work/$rootfs.sig"
+    if fetch "$mirror/$rootfs.sig" "$work/$rootfs.sig" &&
+       fetch "$mirror/$rootfs" "$work/$rootfs"; then
+        rootfs_source="$mirror/$rootfs"
+        break
+    fi
+    echo "Rootfs mirror unavailable: $mirror" >&2
+done
+test -n "$rootfs_source" || { echo "All HTTPS rootfs mirrors failed" >&2; exit 1; }
+printf '%s\n' "$rootfs_source" > "$work/out/rootfs-source.txt"
+# Signature failures are fatal, not a reason to bypass verification.
 gpg --batch --status-fd 1 --verify "$work/$rootfs.sig" "$work/$rootfs" > "$work/out/rootfs-signature.txt"
 verify_status "$work/out/rootfs-signature.txt" "$alarm_key"
 (cd "$work"; sha256sum "$rootfs" > out/rootfs.sha256)
