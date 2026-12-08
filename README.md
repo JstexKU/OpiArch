@@ -57,7 +57,7 @@ Other desktop environments are selectable in the experimental profile backend. P
 | Phosh Touch rootfs | Graphics, keyboard and audio packages installed and verified |
 | Desktop switching and Control Center | First-boot selector, inventory, Xfce preset and all five offline profile checks accepted |
 | SD installer and NVMe/eMMC migration | Compact 5/8 GiB microSD images and loop expansion passed; occupied Base 2.03 GiB / Touch 3.54 GiB including boot; full offline migration to loop targets passed; reusable image migration/initramfs regeneration accepted; real writes pending |
-| Signed OpiArch package repository | Signed staging and native Pacman update/reinstallation verified; remaining signature-negative checks pending; public repository not enabled |
+| Signed OpiArch package repository | Signed staging and native Pacman update/reinstallation verified; database signature/size rejection verified; same-size tampering and missing/wrong package signatures under test; public repository not enabled |
 | Physical clean-install, upgrade and recovery | Release gates outstanding |
 
 ### System and storage

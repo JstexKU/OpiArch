@@ -57,6 +57,10 @@ reject() {
         echo "FAIL: $label: unexpected rejection diagnostic" >&2
         return 1
     fi
+    if [[ -f "$work/installed.before" ]]; then
+        installed_snapshot > "$work/installed.after"
+        cmp "$work/installed.before" "$work/installed.after"
+    fi
     echo "PASS: rejected $label"
 }
 # timeout calls an executable, not shell functions; all client options explicit.
@@ -128,11 +132,44 @@ rm -rf "$bad"; cp -a "$repo" "$bad"
 printf 'tamper' >> "$bad/opiarch.db.tar.gz"
 config "$bad"; reset_downloads
 reject "tampered database" 'signature|invalid|corrupt|PGP' "${client_cmd[@]}" -Syy
+# Separate the transport size limit from content integrity.
+pkg=opiarch-kernel-hooks-1-1-any.pkg.tar.zst
 rm -rf "$bad"; cp -a "$repo" "$bad"
-printf 'tamper' >> "$bad/opiarch-kernel-hooks-1-1-any.pkg.tar.zst"
+printf 'tamper' >> "$bad/$pkg"
+test "$(stat -c %s "$bad/$pkg")" -gt "$(stat -c %s "$repo/$pkg")"
 config "$bad"; reset_downloads
 p -Syy
-reject "tampered package" 'signature|invalid|corrupt|checksum|PGP' "${client_cmd[@]}" -S opiarch-kernel-hooks
+reject "oversized package" 'Exceeded the maximum allowed file size' "${client_cmd[@]}" -S opiarch-kernel-hooks
+rm -rf "$bad"; cp -a "$repo" "$bad"
+# Flip an existing byte, preserving size; retain the genuine DB and signature.
+python3 - "$bad/$pkg" <<'PY'
+import sys
+from pathlib import Path
+p = Path(sys.argv[1])
+data = bytearray(p.read_bytes())
+assert len(data) > 0
+data[len(data) // 2] ^= 1
+p.write_bytes(data)
+PY
+test "$(stat -c %s "$bad/$pkg")" = "$(stat -c %s "$repo/$pkg")"
+if cmp -s "$bad/$pkg" "$repo/$pkg"; then exit 1; fi
+# Verify independently that the original detached signature rejects the changed bytes.
+if gpg --batch --verify "$repo/$pkg.sig" "$bad/$pkg"; then
+    echo "FAIL: altered package signature accepted" >&2; exit 1
+fi
+config "$bad"; reset_downloads
+p -Syy
+reject "same-size tampered package" 'signature|invalid|corrupt|checksum|PGP' "${client_cmd[@]}" -S opiarch-kernel-hooks
+# Keep the package bytes intact but replace its signature with one for another
+# package. Re-sign the DB to embed the wrong signature; do not let the DB
+# signature itself be the reason for rejection.
+rm -rf "$bad"; mkdir "$bad"
+cp "$repo/$pkg" "$bad/"
+cp "$repo/uboot-opiarch-2026.01-1-aarch64.pkg.tar.zst.sig" "$bad/$pkg.sig"
+(cd "$bad"; repo-add --sign --key "$fingerprint" --include-sigs opiarch.db.tar.gz ./*.pkg.tar.zst)
+config "$bad"; reset_downloads
+p -Syy
+reject "wrong package signature in signed database" 'signature|invalid|corrupt|PGP' "${client_cmd[@]}" -S opiarch-kernel-hooks
 # Regenerate a signed database with a package for which no signature exists.
 # This exercises package signature policy independently of database policy.
 rm -rf "$bad"; mkdir "$bad"
