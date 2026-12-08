@@ -6,7 +6,7 @@
 | OPI-001 | Inventory and reference materials backup | Done (selective backup, not full disk image) |
 | OPI-002 | Repository foundation | Done (CI 48047803751) |
 | OPI-003 | Kernel package, verified sources, patch provenance, initramfs | In progress: OPI-003a/b complete (static checks); OPI-003c native ARM64 workflow added, signature and package build results pending; OPI-003d installation and boot tests pending; OPI-003e upstream tracking and patch classification planned (design only) |
-| OPI-004 | Bootloader, recovery, versioned kernel boot and SD/NVMe boot | Planned (design only) |
+| OPI-004 | Board-specific U-Boot package, explicit update utility, boot menu, recovery and SD/NVMe boot | Planned; see [bootloader scope](bootloader/README.md) |
 | OPI-005 | Base package manifest and rootfs | Planned |
 | OPI-006 | Touch profile and optional display presets | Planned |
 | OPI-007 | Installer and images with generated identifiers | Planned |
@@ -18,3 +18,7 @@
 Release gates: source provenance, package ownership, working upgrade and rollback, clean install on spare media, verified artifacts and license compliance. Reference hardware is not a substitute for clean-install testing.
 
 Kernel update and recovery design: [EN](docs/kernel-lifecycle.md) / [RU](docs/kernel-lifecycle.ru.md). No scheduled updater, package repository or automatic rollback is implemented yet.
+
+## Alpha execution policy (owner direction, 2026-12-08)
+
+Retain the original functional roadmap, including kernel maintenance, signed package distribution, and U-Boot build/update tooling. Prefer cohesive implementation blocks, one commit and targeted CI per block. Reuse the physically working v2.1 reference and accepted artifacts; no duplicate comparison of manual and CI kernel binaries, repeated architecture audits, or rebuilds for documentation/unrelated changes. Combine Base/Touch and final physical acceptance where practical. Run full regression only at integration/release gates or when a relevant change requires it. Do not waive source/signature checks, package install/boot acceptance, privacy/license checks, clean installation, or recovery before bootloader writes. Advanced automatic rollback and touch boot menu must not delay alpha unless needed for safe operation; do not advertise unverified features.
