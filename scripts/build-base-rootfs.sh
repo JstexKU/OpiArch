@@ -19,22 +19,25 @@ export GNUPGHOME="$work/gnupg"
 mkdir -m 700 "$GNUPGHOME"
 trap 'rm -rf -- "$work"' EXIT
 fetch() {
-    curl --fail --show-error --silent --location --retry 3 \
+    curl --fail --show-error --silent --location --connect-timeout 15 \
+      --retry 1 --retry-connrefused --retry-delay 2 --speed-limit 1024 --speed-time 60 \
       --proto '=https' --proto-redir '=https' -o "$2" "$1"
 }
 key=68B3537F39A313B3E574D06777193F152BDBE6A6
 gpg --batch --keyserver hkps://keyserver.ubuntu.com --recv-keys "$key"
 rootfs=ArchLinuxARM-aarch64-latest.tar.gz
 source_url=
-for mirror in https://mirror.math.princeton.edu/pub/archlinuxarm/os https://mirror.ufscar.br/archlinux-arm/os; do
+for mirror in https://mirror.ufscar.br/archlinux-arm/os https://mirror.math.princeton.edu/pub/archlinuxarm/os; do
+    echo "Downloading signed rootfs from $mirror"
     rm -f "$work/$rootfs" "$work/$rootfs.sig"
     if fetch "$mirror/$rootfs.sig" "$work/$rootfs.sig" &&
        fetch "$mirror/$rootfs" "$work/$rootfs"; then
         source_url="$mirror/$rootfs"
         break
     fi
+    echo "Rootfs mirror unavailable: $mirror" >&2
 done
-test -n "$source_url"
+test -n "$source_url" || { echo "All HTTPS rootfs mirrors failed" >&2; exit 1; }
 gpg --batch --status-fd 1 --verify "$work/$rootfs.sig" "$work/$rootfs" > "$out/rootfs-signature.txt"
 awk -v fp="$key" '$1=="[GNUPG:]" && $2=="VALIDSIG" && ($3==fp || $NF==fp) {ok=1} END {exit !ok}' "$out/rootfs-signature.txt"
 printf '%s\n' "$source_url" > "$out/rootfs-source.txt"

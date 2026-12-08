@@ -9,3 +9,5 @@ Build-only rootfs has locked root, no generic alarm account, no SSH host keys, n
 Inputs: kernel install acceptance CI 48078796647 artifact 16176655793; U-Boot package CI 48083793919 artifact 16179375482. No recompilation and no physical devices.
 
 First Base assembly passed CI 48086184590 (artifact 16180715896). Nonfatal stock Pacman hooks attempted systemd operations in the container; no services were tested live in that run.
+
+Rootfs downloads prefer UFSCar (successful in CI 48083793919), with Princeton as fallback. CI 48086184590 spent about nine minutes retrying Princeton before successful assembly; CI 48089560277 also exhibited connection timeouts. Connect timeout 15 seconds, one retry after 2 seconds, stalled transfer detection at 1 KiB/s for 60 seconds. TLS and pinned GPG signature validation are unchanged; signature failure remains fatal. Mirror reachability is checked by the actual new runner, not guaranteed by historical success. Base workflow concurrency cancels superseded future runs in the same ref group; older runs without the concurrency group may continue.

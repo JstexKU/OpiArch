@@ -12,6 +12,9 @@ on:
       - 'tests/test_firstboot_ssh.sh'
       - '.github/workflows/base-rootfs.yml'
   workflow_dispatch:
+concurrency:
+  group: opiarch-base-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
   actions: read
