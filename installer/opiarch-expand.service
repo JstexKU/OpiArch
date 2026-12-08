@@ -1,0 +1,12 @@
+[Unit]
+Description=Expand the original OpiArch microSD root partition
+After=local-fs.target
+Before=opiarch-bootstrap.service getty@tty1.service
+ConditionPathExists=/usr/share/opiarch/sd-layout-v1
+ConditionPathExists=!/var/lib/opiarch/sd-expanded
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/opiarch-storage expand
+TimeoutStartSec=90
+[Install]
+WantedBy=multi-user.target
