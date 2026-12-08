@@ -5,7 +5,7 @@
 | OPI-000 | Working reference prototype | Done (one physical board) |
 | OPI-001 | Inventory and reference materials backup | Done (selective backup, not full disk image) |
 | OPI-002 | Repository foundation | Done (CI 48047803751) |
-| OPI-003 | Kernel package, verified sources, patch provenance, initramfs | In progress: OPI-003a/b complete (static checks); OPI-003c native ARM64 workflow added, signature and package build results pending; OPI-003d installation and boot tests pending; OPI-003e upstream tracking and patch classification planned (design only) |
+| OPI-003 | Kernel package, verified sources, patch provenance, initramfs | In progress: OPI-003a/b complete (static checks); OPI-003c complete (CI 48067473636, validated artifact 16174579356); OPI-003d installation CI and migration procedure added, acceptance pending; OPI-003e upstream tracking and patch classification planned (design only) |
 | OPI-004 | Board-specific U-Boot package, explicit update utility, boot menu, recovery and SD/NVMe boot | Planned; see [bootloader scope](bootloader/README.md) |
 | OPI-005 | Shared Base foundation, mandatory networking/SSH, configuration core and CLI/TUI | Planned |
 | OPI-006 | Phosh Touch, optional desktop profiles and adaptive Control Center GUI | Planned |
@@ -24,3 +24,5 @@ Kernel update and recovery design: [EN](docs/kernel-lifecycle.md) / [RU](docs/ke
 Retain the original functional roadmap, including kernel maintenance, signed package distribution, and U-Boot build/update tooling. Prefer cohesive implementation blocks, one commit and targeted CI per block. Reuse the physically working v2.1 reference and accepted artifacts; no duplicate comparison of manual and CI kernel binaries, repeated architecture audits, or rebuilds for documentation/unrelated changes. Combine Base/Touch and final physical acceptance where practical. Run full regression only at integration/release gates or when a relevant change requires it. Do not waive source/signature checks, package install/boot acceptance, privacy/license checks, clean installation, or recovery before bootloader writes. Advanced automatic rollback and touch boot menu must not delay alpha unless needed for safe operation; do not advertise unverified features.
 
 Control Center architecture and acceptance: [docs/control-center.md](docs/control-center.md).
+
+Kernel installation evidence and migration procedure: [docs/kernel-installation.md](docs/kernel-installation.md).

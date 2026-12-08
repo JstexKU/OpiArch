@@ -22,3 +22,6 @@ jobs:
           bash -n scripts/build-kernel-arm64.sh
           python3 -m py_compile tests/check_kernel_package.py
           python3 tests/check_kernel_recipe.py
+
+      - name: Validate installation test script syntax
+        run: bash -n scripts/test-kernel-install-arm64.sh tests/kernel-install-in-container.sh

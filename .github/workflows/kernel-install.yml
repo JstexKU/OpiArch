@@ -1,0 +1,61 @@
+name: ARM64 kernel installation
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/test-kernel-install-arm64.sh'
+      - 'tests/kernel-install-in-container.sh'
+      - '.github/workflows/kernel-install.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  install:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Fetch exact validated candidate (no rebuild)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p install-candidate install-logs
+          curl --fail --silent --show-error --location --retry 3 \
+            --proto '=https' --proto-redir '=https' \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H 'Accept: application/vnd.github+json' \
+            -o /tmp/opiarch-candidate.zip \
+            https://api.github.com/repos/JstexKU/OpiArch/actions/artifacts/16174579356/zip
+          echo '146dbcfcd8b881ea1073af8578b9ea9cfeb7af1b5a0d8b01c9bf12f079ee0593  /tmp/opiarch-candidate.zip' | sha256sum -c -
+          unzip -q /tmp/opiarch-candidate.zip -d install-candidate
+          rm /tmp/opiarch-candidate.zip
+          (cd install-candidate; sha256sum -c SHA256SUMS)
+      - name: Install, regenerate initramfs and remove in native ARM64 container
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p install-logs
+          bash scripts/test-kernel-install-arm64.sh 2>&1 | tee install-logs/install.log
+      - name: Preserve exact accepted candidate
+        if: success()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: linux-opiarch-install-tested-${{ github.sha }}
+          path: install-candidate/
+          if-no-files-found: error
+          retention-days: 30
+          compression-level: 0
+      - name: Upload installation evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: kernel-install-logs-${{ github.run_id }}
+          path: install-logs/
+          if-no-files-found: warn
+          retention-days: 30
