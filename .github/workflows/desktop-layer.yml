@@ -1,0 +1,94 @@
+name: Desktop profile and Control Center layer
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'desktop/**'
+      - 'tests/test_desktop.py'
+      - '.github/workflows/desktop-layer.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  layer:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - variant: base
+            profile: cli
+            artifact: 16182861797
+            sha: 4d9d7e78e27c83e75dd7cf049e7e047c4197fbc27d735d41948ce33877c31e0e
+            commit: 67913c001f8dc7c11418aa5a89a4cd437118369b
+          - variant: touch
+            profile: phosh
+            artifact: 16184156350
+            sha: f4b3860930372b274ce240020e1606987f482a7fa6b4ec20f6d5efb8564de4c9
+            commit: 1afdefc3278b1ee39a481fbbe14e19f113414323
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Validate shared desktop policy
+        run: |
+          python3 tests/test_desktop.py
+          bash -n desktop/install-layer.sh desktop/apply-desktop
+      - name: Reuse exact accepted rootfs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT: ${{ matrix.artifact }}
+          DIGEST: ${{ matrix.sha }}
+          COMMIT: ${{ matrix.commit }}
+          VARIANT: ${{ matrix.variant }}
+        run: |
+          set -euo pipefail
+          mkdir -p layer-input layer-output layer-logs
+          curl --fail --silent --show-error --location --connect-timeout 15 --retry 1 \
+            --proto '=https' --proto-redir '=https' \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H 'Accept: application/vnd.github+json' \
+            -o /tmp/layer.zip "https://api.github.com/repos/JstexKU/OpiArch/actions/artifacts/$ARTIFACT/zip"
+          echo "$DIGEST  /tmp/layer.zip" | sha256sum -c -
+          unzip -q /tmp/layer.zip -d layer-input
+          rm /tmp/layer.zip
+          (cd layer-input; sha256sum -c SHA256SUMS)
+          test "$(cat layer-input/git-commit.txt)" = "$COMMIT"
+          zstd -dc "layer-input/opiarch-$VARIANT-aarch64.rootfs.tar.zst" | docker import --platform linux/arm64 - opiarch-layer:ci
+      - name: Install and verify desktop layer
+        env:
+          PROFILE: ${{ matrix.profile }}
+          VARIANT: ${{ matrix.variant }}
+          ARTIFACT: ${{ matrix.artifact }}
+          DIGEST: ${{ matrix.sha }}
+        run: |
+          set -euo pipefail
+          net=()
+          if [[ "$PROFILE" == cli ]]; then net=(--network none); fi
+          docker run --name opiarch-desktop-layer --platform linux/arm64 "${net[@]}" \
+            --mount "type=bind,src=$PWD/desktop,dst=/layer,readonly" \
+            opiarch-layer:ci bash /layer/install-layer.sh "$PROFILE" 2>&1 | tee layer-logs/install.log
+          docker export opiarch-desktop-layer | zstd -T2 -6 -o "layer-output/opiarch-$VARIANT-aarch64.rootfs.tar.zst"
+          docker rm opiarch-desktop-layer
+          git rev-parse HEAD > layer-output/git-commit.txt
+          printf '%s %s\n' "$ARTIFACT" "$DIGEST" > layer-output/input-artifact.txt
+          printf '%s\n' 'Intermediate rootfs with desktop layer; physical login/boot not yet verified.' > layer-output/STATUS.txt
+          (cd layer-output; sha256sum -- * > SHA256SUMS; sha256sum -c SHA256SUMS)
+      - name: Preserve layered rootfs
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: opiarch-${{ matrix.variant }}-desktop-${{ github.sha }}
+          path: layer-output/
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+      - name: Preserve logs
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: desktop-layer-${{ matrix.variant }}-logs-${{ github.run_id }}
+          path: layer-logs/
+          if-no-files-found: warn

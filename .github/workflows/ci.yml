@@ -44,3 +44,6 @@ jobs:
           bash -n overlays/base/usr/lib/opiarch/console-login
           python3 -m py_compile tests/firstboot-ssh-integration.py
           bash -n scripts/build-touch-rootfs.sh
+          python3 tests/test_desktop.py
+          python3 -m py_compile desktop/opiarch-control-center.py
+          bash -n desktop/install-layer.sh desktop/apply-desktop

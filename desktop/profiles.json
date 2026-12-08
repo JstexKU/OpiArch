@@ -1,0 +1,70 @@
+{
+  "cli": {
+    "packages": [],
+    "manager": null,
+    "sessions": []
+  },
+  "phosh": {
+    "packages": [
+      "phosh",
+      "phoc",
+      "squeekboard",
+      "mesa",
+      "pipewire",
+      "pipewire-pulse",
+      "wireplumber",
+      "alsa-utils",
+      "gdm"
+    ],
+    "manager": "gdm.service",
+    "sessions": [
+      "/usr/share/wayland-sessions/phosh.desktop"
+    ]
+  },
+  "plasma": {
+    "packages": [
+      "plasma-meta",
+      "sddm",
+      "mesa",
+      "pipewire",
+      "wireplumber"
+    ],
+    "manager": "sddm.service",
+    "sessions": [
+      "/usr/share/wayland-sessions/plasma.desktop",
+      "/usr/share/xsessions/plasma.desktop"
+    ]
+  },
+  "gnome": {
+    "packages": [
+      "gnome-shell",
+      "gnome-session",
+      "gdm",
+      "mesa",
+      "pipewire",
+      "wireplumber"
+    ],
+    "manager": "gdm.service",
+    "sessions": [
+      "/usr/share/wayland-sessions/gnome.desktop",
+      "/usr/share/wayland-sessions/gnome-wayland.desktop"
+    ]
+  },
+  "xfce": {
+    "packages": [
+      "xfce4-session",
+      "xfce4-panel",
+      "xfwm4",
+      "xfdesktop",
+      "thunar",
+      "lightdm",
+      "lightdm-gtk-greeter",
+      "mesa",
+      "xorg-server"
+    ],
+    "manager": "lightdm.service",
+    "sessions": [
+      "/usr/share/xsessions/xfce.desktop"
+    ]
+  }
+}

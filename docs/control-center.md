@@ -26,3 +26,5 @@ OPI-005/006/007: shared core, CLI/TUI, first-boot/profile integration, then GUI.
 Related: [Installer](../installer/README.md), [U-Boot](../bootloader/README.md), [Kernel lifecycle](kernel-lifecycle.md).
 
 OPI-005 implementation started: shared package manifest and Python CLI/TUI preview (`opiarch-config status`, `profiles`, `plan`, `menu`). First-boot administrator configuration supports hostname, locale, timezone, console keymap and optional package groups through sudo opiarch-firstboot configure. Desktop activation, full recurring settings UI and Polkit GUI remain pending. See [Base](../profiles/base/README.md).
+
+OPI-006: initial unprivileged GTK4/Libadwaita profile GUI and shared `opiarch-desktop` backend added in desktop/. CLI installs optional packages only after explicit confirmation; graphical frontend uses a fixed Polkit-authorized installed-profile operation. First-boot default activates after settings completion, on next reboot. Full first-boot selector, richer sections, translations, native core/GUI Pacman packages and physical smoke tests remain open. See [desktop layer](../desktop/README.md).

@@ -1,0 +1,48 @@
+# SPDX-License-Identifier: GPL-3.0-only
+import importlib.util
+import json
+from pathlib import Path
+import unittest
+from unittest.mock import patch
+
+root = Path(__file__).resolve().parents[1]
+spec = importlib.util.spec_from_file_location("desktop", root / "desktop/opiarch-desktop.py")
+desktop = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(desktop)
+
+
+class DesktopTests(unittest.TestCase):
+    def setUp(self):
+        self.profiles = json.loads((root / "desktop/profiles.json").read_text())
+        self.manifest = json.loads((root / "profiles/base/packages.json").read_text())
+
+    def test_profiles(self):
+        for name in self.profiles:
+            result = desktop.profile_plan(self.profiles, self.manifest, name, ["console"])
+            self.assertIn("fish", result["packages"])
+            self.assertEqual(len(result["packages"]), len(set(result["packages"])))
+            self.assertEqual(result["activation"], "next boot")
+            self.assertFalse(set(result["packages"]) & set(self.manifest["local"]))
+        self.assertIsNone(self.profiles["cli"]["manager"])
+        self.assertEqual(self.profiles["phosh"]["manager"], "gdm.service")
+
+    def test_invalid_inputs(self):
+        for name, groups in [("bad", []), ("cli", ["--noconfirm"])]:
+            with self.assertRaises(ValueError):
+                desktop.profile_plan(self.profiles, self.manifest, name, groups)
+        self.profiles["phosh"]["manager"] = "sshd.service"
+        with self.assertRaises(ValueError):
+            desktop.profile_plan(self.profiles, self.manifest, "phosh", [])
+
+    def test_unauthorized(self):
+        with patch.object(desktop.os, "geteuid", return_value=1000):
+            with self.assertRaisesRegex(ValueError, "root authorization"):
+                desktop.apply("cli")
+        with patch.object(desktop.os, "geteuid", return_value=0), \
+             patch.object(desktop, "ADMIN", Path("/nonexistent/opiarch-admin")):
+            with self.assertRaisesRegex(ValueError, "first-boot"):
+                desktop.apply("cli")
+
+
+if __name__ == "__main__":
+    unittest.main()

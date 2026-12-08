@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=OpiArch Control Center
+Comment=Configure OpiArch desktop profiles
+Exec=/usr/bin/opiarch-control-center
+Icon=preferences-system
+Terminal=false
+Categories=Settings;System;

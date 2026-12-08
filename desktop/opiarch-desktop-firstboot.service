@@ -1,0 +1,8 @@
+[Unit]
+Description=Select the default desktop after initial account setup
+ConditionPathExists=/var/lib/opiarch/setup-complete
+ConditionPathExists=!/var/lib/opiarch/desktop.json
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/opiarch-desktop firstboot
+RemainAfterExit=yes

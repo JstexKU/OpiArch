@@ -1,0 +1,8 @@
+[Unit]
+Description=Watch for completed OpiArch first-boot settings
+ConditionPathExists=!/var/lib/opiarch/desktop.json
+[Path]
+PathExists=/var/lib/opiarch/setup-complete
+Unit=opiarch-desktop-firstboot.service
+[Install]
+WantedBy=multi-user.target
