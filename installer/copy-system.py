@@ -26,6 +26,15 @@ def copy_system(source, destination, source_boot, dest_boot):
     for path in paths:
         if not os.path.ismount(path):
             raise ValueError("expected distinct mounts")
+    for path in (source, destination):
+        if run("findmnt", "-n", "-o", "FSTYPE", "--mountpoint", str(path)) != "btrfs":
+            raise ValueError("expected Btrfs source and destination")
+        if run("findmnt", "-n", "-o", "FSROOT", "--mountpoint", str(path)) != "/":
+            raise ValueError("expected top-level Btrfs mount")
+    for path in (destination, dest_boot):
+        opts = run("findmnt", "-n", "-o", "OPTIONS", "--mountpoint", str(path)).split(",")
+        if "rw" not in opts:
+            raise ValueError("destination must be writable")
     src_uuid = run("findmnt", "-n", "-o", "UUID", "--mountpoint", str(source))
     dst_uuid = run("findmnt", "-n", "-o", "UUID", "--mountpoint", str(destination))
     if not src_uuid or not dst_uuid or src_uuid == dst_uuid:

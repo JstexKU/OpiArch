@@ -24,6 +24,7 @@ cleanup() {
     exit "$rc"
 }
 trap cleanup EXIT
+uname -r
 for n in src dst sb db; do
     size=512M
     [[ "$n" == sb || "$n" == db ]] && size=96M
@@ -55,8 +56,23 @@ printf 'boot data\n' > "$sb/Image"
 sync
 umount "$sb"
 umount "$src"
-mount -o ro,nologreplay "${loops[0]}" "$src"
-mount -o ro "${loops[2]}" "$sb"
+# Linux 6.16 removed the standalone nologreplay option. The unified
+# rescue=nologreplay syntax is supported since 5.9. Only disable log
+# replay, never ignore corrupt roots or checksums.
+btrfs check --readonly "${loops[0]}"
+blockdev --setro "${loops[0]}"
+blockdev --setro "${loops[2]}"
+test "$(blockdev --getro "${loops[0]}")" = 1
+test "$(blockdev --getro "${loops[2]}")" = 1
+sha256sum "$work/src.img" "$work/sb.img" > "$work/source.sha256"
+if ! mount -t btrfs -o ro,subvolid=5,rescue=nologreplay "${loops[0]}" "$src"; then
+    echo "Read-only source mount failed; kernel diagnostics:" >&2
+    dmesg | tail -n 100 >&2 || true
+    exit 32
+fi
+mount -t vfat -o ro "${loops[2]}" "$sb"
+findmnt --mountpoint "$src"
+findmnt --mountpoint "$sb"
 python3 - "$src" "$dst" "$sb" "$db" <<'PY'
 import importlib.util
 import sys
@@ -83,4 +99,9 @@ cp "$work/config/extlinux.conf" "$db/extlinux/extlinux.conf"
 grep -q "root=UUID=$ru" "$db/extlinux/extlinux.conf"
 test "$(blkid -s UUID -o value "${loops[0]}")" != "$ru"
 test "$(blkid -s UUID -o value "${loops[2]}")" != "$bu"
+sync
+umount "$sb"
+umount "$src"
+sha256sum -c "$work/source.sha256"
+echo "PASS: source images unchanged byte-for-byte"
 echo "PASS: offline migration fixture preserves metadata, accounts/identity files, boot data, subvolumes and distinct UUIDs"

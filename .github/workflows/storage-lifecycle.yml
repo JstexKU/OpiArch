@@ -1,4 +1,4 @@
-name: SD expansion and migration acceptance
+name: SD expansion acceptance
 on:
   push:
     branches: [main]
@@ -7,11 +7,8 @@ on:
       - 'installer/opiarch-storage.py'
       - 'installer/opiarch-expand.service'
       - 'installer/opiarch-install'
-      - 'installer/copy-system.py'
       - 'installer/update-sd-image.sh'
-      - 'installer/test-migration.sh'
       - 'tests/test_storage.py'
-      - '.github/workflows/storage-lifecycle.yml'
   workflow_dispatch:
 permissions:
   contents: read
@@ -57,11 +54,6 @@ jobs:
         run: |
           set -o pipefail
           sudo env GITHUB_ACTIONS=true bash installer/update-sd-image.sh "$VARIANT" 2>&1 | tee storage-logs/expand.log
-      - name: Exercise offline copy and migration metadata
-        if: matrix.variant == 'base'
-        run: |
-          set -o pipefail
-          sudo env GITHUB_ACTIONS=true bash installer/test-migration.sh 2>&1 | tee storage-logs/migration.log
       - name: Preserve candidate and measured usage
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:

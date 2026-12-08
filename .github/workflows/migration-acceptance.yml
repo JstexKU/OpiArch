@@ -1,0 +1,38 @@
+name: Offline migration acceptance
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'installer/copy-system.py'
+      - 'installer/test-migration.sh'
+      - 'installer/image-layout.py'
+      - '.github/workflows/migration-acceptance.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  migration:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Install host storage tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends btrfs-progs dosfstools rsync acl attr
+          uname -r
+      - name: Exercise offline copy and migration metadata
+        run: |
+          set -o pipefail
+          mkdir -p migration-logs
+          sudo env GITHUB_ACTIONS=true bash installer/test-migration.sh 2>&1 | tee migration-logs/migration.log
+      - name: Preserve logs
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: offline-migration-logs-${{ github.run_id }}
+          path: migration-logs/
+          if-no-files-found: warn

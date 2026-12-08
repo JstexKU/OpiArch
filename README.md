@@ -56,7 +56,7 @@ Other desktop environments are selectable in the experimental profile backend. P
 | Restricted first-boot SSH and administrator setup | Real SSH/sudo lifecycle tested in isolated ARM64 container |
 | Phosh Touch rootfs | Graphics, keyboard and audio packages installed and verified |
 | Desktop switching and Control Center | First-boot selector, inventory, Xfce preset and all five offline profile checks accepted |
-| SD installer and NVMe/eMMC migration | microSD image candidates passed CI; guarded expansion and offline migration copy under test; physical writes/boot pending |
+| SD installer and NVMe/eMMC migration | microSD image candidates and loop expansion passed; measured Base 3.17 GiB / Touch 5.76 GiB occupied including boot; offline migration acceptance pending |
 | Signed OpiArch package repository | Planned |
 | Physical clean-install, upgrade and recovery | Release gates outstanding |
 
