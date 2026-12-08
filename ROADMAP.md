@@ -5,7 +5,7 @@
 | OPI-000 | Working reference prototype | Done (one physical board) |
 | OPI-001 | Inventory and reference materials backup | Done (selective backup, not full disk image) |
 | OPI-002 | Repository foundation | Done (CI 48047803751) |
-| OPI-003 | Kernel package, verified sources, patch provenance, initramfs | In progress: OPI-003a/b complete (static checks); OPI-003c complete (CI 48067473636, validated artifact 16174579356); OPI-003d installation CI and migration procedure added, acceptance pending; OPI-003e upstream tracking and patch classification planned (design only) |
+| OPI-003 | Kernel package, verified sources, patch provenance, initramfs | In progress: OPI-003a/b complete (static checks); OPI-003c complete (CI 48067473636, validated artifact 16174579356); OPI-003d install/reinstall passed in CI 48077738553; generated initramfs cleanup fix and retest pending; OPI-003e upstream tracking and patch classification planned (design only) |
 | OPI-004 | Board-specific U-Boot package, explicit update utility, boot menu, recovery and SD/NVMe boot | Planned; see [bootloader scope](bootloader/README.md) |
 | OPI-005 | Shared Base foundation, mandatory networking/SSH, configuration core and CLI/TUI | Planned |
 | OPI-006 | Phosh Touch, optional desktop profiles and adaptive Control Center GUI | Planned |

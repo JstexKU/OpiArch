@@ -3,6 +3,7 @@ on:
   push:
     branches: [main]
     paths:
+      - 'packaging/opiarch-kernel-hooks/**'
       - 'scripts/test-kernel-install-arm64.sh'
       - 'tests/kernel-install-in-container.sh'
       - '.github/workflows/kernel-install.yml'

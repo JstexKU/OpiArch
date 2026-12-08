@@ -1,0 +1,49 @@
+# SPDX-License-Identifier: GPL-3.0-only
+pkgname=opiarch-kernel-hooks
+pkgver=1
+pkgrel=1
+pkgdesc='OpiArch kernel generated initramfs lifecycle integration'
+arch=('any')
+url='https://github.com/JstexKU/OpiArch'
+license=('GPL-3.0-only')
+depends=('pacman' 'bash' 'coreutils' 'util-linux')
+package() {
+    install -d "$pkgdir/usr/share/libalpm/hooks" "$pkgdir/usr/lib/opiarch"
+    cat > "$pkgdir/usr/share/libalpm/hooks/95-opiarch-initramfs-remove.hook" <<'HOOK'
+[Trigger]
+Operation = Remove
+Type = Package
+Target = linux-opiarch
+
+[Action]
+Description = Removing generated OpiArch initramfs...
+When = PostTransaction
+Exec = /usr/lib/opiarch/remove-kernel-initramfs
+HOOK
+    chmod 644 "$pkgdir/usr/share/libalpm/hooks/95-opiarch-initramfs-remove.hook"
+    cat > "$pkgdir/usr/lib/opiarch/remove-kernel-initramfs" <<'SCRIPT'
+#!/usr/bin/bash
+# SPDX-License-Identifier: GPL-3.0-only
+set -euo pipefail
+# Only a completed removal of the package may clean this generated file.
+if pacman -Q linux-opiarch >/dev/null 2>&1; then exit 0; fi
+image=/boot/Image-opiarch-pciefix
+initrd=/boot/initramfs-opiarch-pciefix.img
+if [[ -e "$image" || -L "$image" ]]; then
+    echo "OpiArch Image still exists; retaining initramfs" >&2
+    exit 1
+fi
+if [[ ! -e "$initrd" && ! -L "$initrd" ]]; then exit 0; fi
+if findmnt --fstab --mountpoint /boot >/dev/null 2>&1 && ! mountpoint -q /boot; then
+    echo "Expected /boot mount absent; refusing initramfs cleanup" >&2
+    exit 1
+fi
+if [[ ! -f "$initrd" || -L "$initrd" ]] || pacman -Qqo "$initrd" >/dev/null 2>&1; then
+    echo "Unexpected initramfs type or package ownership; retaining file" >&2
+    exit 1
+fi
+rm -- "$initrd"
+echo "Removed generated OpiArch initramfs"
+SCRIPT
+    chmod 755 "$pkgdir/usr/lib/opiarch/remove-kernel-initramfs"
+}

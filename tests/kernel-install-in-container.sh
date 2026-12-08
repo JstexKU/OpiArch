@@ -38,6 +38,13 @@ awk '
   {print}
   /^\[options\][[:space:]]*$/ {print "LocalFileSigLevel = Optional TrustedOnly"}
 ' /etc/pacman.conf > /tmp/opiarch-ci-pacman.conf
+# Install the companion first. It intentionally survives removal of the
+# kernel; never remove both in one transaction (post-hook must remain).
+pacman --config /tmp/opiarch-ci-pacman.conf -U --noconfirm \
+    /candidate/opiarch-kernel-hooks-1-1-any.pkg.tar.zst
+pacman -Qk opiarch-kernel-hooks
+test "$(pacman -Qqo /usr/share/libalpm/hooks/95-opiarch-initramfs-remove.hook)" = opiarch-kernel-hooks
+test "$(pacman -Qqo /usr/lib/opiarch/remove-kernel-initramfs)" = opiarch-kernel-hooks
 # Avoid autodetect from the runner hardware; require the board PCIe PHY module.
 # NVMe, Btrfs and the Rockchip PCIe host are built in to this candidate.
 cat > /etc/mkinitcpio.conf <<'EOF'
@@ -85,6 +92,10 @@ test -s "$initrd"
 test "$(pacman -Q linux-aarch64)" = "$stock_version"
 sha256sum -c --quiet /tmp/stock.sha256
 echo "PASS: package ownership, automatic initramfs, preset and stock coexistence"
+# A direct invocation while installed must leave the initramfs unchanged.
+sha256sum "$initrd" > /tmp/opiarch-initramfs.sha256
+/usr/lib/opiarch/remove-kernel-initramfs
+sha256sum -c /tmp/opiarch-initramfs.sha256
 # Reinstallation exercises the package transaction / hooks without a rebuild.
 pacman --config /tmp/opiarch-ci-pacman.conf -U --noconfirm "$pkg"
 test -s "$initrd"
@@ -92,13 +103,19 @@ pacman -Qk linux-opiarch
 sha256sum -c --quiet /tmp/stock.sha256
 # Uninstall must leave the stock kernel intact. Inspect generated files too.
 pacman -R --noconfirm linux-opiarch
+pacman -Qk opiarch-kernel-hooks
 if pacman -Q linux-opiarch; then exit 1; fi
 test ! -e "$image"
 test ! -e "$dtb"
 test ! -e "$modules/pkgbase"
-test ! -e "$initrd" || { echo "Stale generated OpiArch initramfs after uninstall" >&2; exit 1; }
+test ! -e "$initrd" && test ! -L "$initrd" || { echo "Stale generated OpiArch initramfs after uninstall" >&2; exit 1; }
 test "$(pacman -Q linux-aarch64)" = "$stock_version"
 pacman -Qk linux-aarch64
+test -s /boot/initramfs-linux.img
+# Repeated cleanup is harmless and does not touch the official initramfs.
+sha256sum /boot/initramfs-linux.img > /tmp/stock-initramfs.sha256
+/usr/lib/opiarch/remove-kernel-initramfs
+sha256sum -c /tmp/stock-initramfs.sha256
 sha256sum -c --quiet /tmp/stock.sha256
 echo "PASS: reinstall, uninstall and stock kernel preservation"
 echo "OPI-003d container checks PASS; physical boot, FAT /boot and migration remain untested"

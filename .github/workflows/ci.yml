@@ -24,4 +24,7 @@ jobs:
           python3 tests/check_kernel_recipe.py
 
       - name: Validate installation test script syntax
-        run: bash -n scripts/test-kernel-install-arm64.sh tests/kernel-install-in-container.sh
+        run: |
+          bash -n scripts/test-kernel-install-arm64.sh
+          bash -n tests/kernel-install-in-container.sh
+          bash -n packaging/opiarch-kernel-hooks/PKGBUILD
