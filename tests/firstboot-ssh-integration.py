@@ -26,6 +26,29 @@ def run(*args, **kwargs):
     return subprocess.run(args, check=True, **kwargs)
 
 
+def terminal_text(output):
+    """Remove OSC (BEL/ST terminated) and CSI controls, not command output."""
+    output = re.sub(r"\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)", "", output)
+    output = re.sub(r"\x1b\[[0-?]*[ -/]*[@-~]", "", output)
+    return output.replace("\r\n", "\n")
+
+
+def root_uid_reported(output):
+    return any(line == "0" for line in terminal_text(output).splitlines())
+
+
+def test_terminal_parser():
+    # Reproduce the exact failure shape from CI 48093571649: systemd's
+    # OSC 3008 session start/end sequences wrap sudo's actual UID output.
+    wrapped = "\x1b]3008;start=abc;targetuser=root;type=session\x1b\\0\r\n\x1b]3008;end=abc\x1b\\"
+    assert root_uid_reported(wrapped)
+    assert root_uid_reported("\x1b]3008;start=abc\x07\x1b[32m0\x1b[0m\r\n")
+    assert not root_uid_reported("\x1b]3008;start=0\x1b\\1000\r\n")
+    assert not root_uid_reported("sudo: password required\r\n")
+    assert not root_uid_reported("1000\r\n")
+    print("PASS: terminal parser handles OSC-wrapped UID without accepting non-root output", flush=True)
+
+
 def session(args, prompts=(), timeout=45):
     """Match prompts in sequence through a local PTY; never echo test passwords."""
     pid, fd = pty.fork()
@@ -99,6 +122,7 @@ def ready():
 
 
 def main():
+    test_terminal_parser()
     assert Path("/.dockerenv").exists()
     assert os.geteuid() == 0
     assert not (STATE / "admin-ready").exists()
@@ -159,9 +183,13 @@ def main():
             ready()
             code, output = ssh(ADMIN, "id -un", prompts=[(rb"password:", PASSWORD)])
             assert code == 0 and ADMIN in output, output
+            code, output = ssh(ADMIN, "sudo -k -n /usr/bin/id -u",
+                               prompts=[(rb"password:", PASSWORD)])
+            assert code != 0 and not root_uid_reported(output), (code, terminal_text(output))
+            print("PASS: sudo without authentication denied", flush=True)
             code, output = ssh(ADMIN, "sudo -k /usr/bin/id -u", mode="-tt", prompts=[
                 (rb"password:", PASSWORD), (rb"\[sudo\] password for .*:", PASSWORD)])
-            assert code == 0 and re.search(r"(?m)^0\r?$", output), output
+            assert code == 0 and root_uid_reported(output), (code, terminal_text(output))
             print("PASS: real administrator SSH login and password-protected sudo", flush=True)
             expect_failure(ssh("root", "printf BYPASS_MARKER", prompts=auth),
                            "old root password denied after creation")
