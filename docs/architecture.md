@@ -7,3 +7,5 @@ Base owns networking, core packages and storage policy. Touch extends Base with 
 Reference Btrfs subvolumes: @, @home, @log, @cache, @snapshots. Reference zram: half RAM, lzo-rle. These are candidate defaults pending clean installation tests. Keep stock kernel fallback until recovery is validated. Package custom kernel with root-owned files and its own initramfs integration.
 
 Repository directories describe intended components, not implemented builds.
+
+Proposed kernel update, package trust and boot recovery lifecycle: [EN](kernel-lifecycle.md) / [RU](kernel-lifecycle.ru.md). The design does not change the current boot chain or package ABI.
