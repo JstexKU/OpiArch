@@ -28,7 +28,9 @@ jobs:
       - name: Prepare tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends btrfs-progs zstd gnupg pacman-package-manager makepkg
+          sudo apt-get install -y --no-install-recommends btrfs-progs zstd gnupg pacman-package-manager makepkg libarchive-tools
+          command -v bsdtar
+          bsdtar --version
       - name: Verify signed synthetic upgrade and collision rejection
         if: matrix.variant == 'base'
         run: |

@@ -5,6 +5,10 @@ set -euo pipefail
 export LC_ALL=C
 test "${GITHUB_ACTIONS:-}" = true
 test "$(id -u)" = 0
+command -v bsdtar
+bsdtar --version
+pacman --version
+repo-add --version
 work=$(mktemp -d)
 export GNUPGHOME="$work/signing"
 mkdir -m700 "$GNUPGHOME"
@@ -57,7 +61,14 @@ arch = any
 license = GPL-3.0-only
 EOF
     (cd "$tree"; tar -cf - .PKGINFO usr) | zstd -q -o "$repo/$name-$version-any.pkg.tar.zst"
-    gpg --batch --local-user "$fingerprint" --detach-sign "$repo/$name-$version-any.pkg.tar.zst"
+    local archive="$repo/$name-$version-any.pkg.tar.zst"
+    # repo-add uses bsdtar; assert its exact metadata lookup works before
+    # proceeding, and retain diagnostics for any archive/tool failure.
+    zstd -t "$archive"
+    bsdtar -tf "$archive"
+    bsdtar -xOf "$archive" .PKGINFO > "$work/package-info"
+    cmp "$tree/.PKGINFO" "$work/package-info"
+    gpg --batch --local-user "$fingerprint" --detach-sign "$archive"
     rm -rf "$tree"
 }
 publish() {
@@ -105,6 +116,7 @@ for name in "${names[@]}"; do printf 'synthetic local %s\n' "$name" > "$target/$
 (cd "$target/$prefix"; sha256sum "${names[@]}") > "$work/local.sha256"
 snapshot() { (cd "$target/$prefix"; sha256sum -c "$work/local.sha256"); }
 make_fixture linux-firmware-broadcom 2-1 "$prefix/unrelated.bin" "$prefix/new-unrelated.bin"
+rm "$repo"/linux-firmware-broadcom-1-1-any.pkg.tar.zst{,.sig}
 publish
 p -Syyu
 test "$(p -Q linux-firmware-broadcom)" = "linux-firmware-broadcom 2-1"
@@ -112,6 +124,7 @@ snapshot
 echo "PASS: normal signed upgrade preserves all four unowned firmware files"
 # A future upstream package owning one of the same paths must fail, not overwrite.
 make_fixture linux-firmware-broadcom 3-1 "$prefix/unrelated.bin" "$prefix/${names[0]}"
+rm "$repo"/linux-firmware-broadcom-2-1-any.pkg.tar.zst{,.sig}
 publish
 set +e
 p -Syyu > "$work/rejected.log" 2>&1
