@@ -20,3 +20,7 @@ References:
 - https://docs.u-boot.org/en/stable/board/rockchip/rockchip.html
 - https://docs.armbian.com/build-framework/switches/kernel-uboot/
 - [Kernel lifecycle and recovery](../docs/kernel-lifecycle.md)
+
+## Installer integration
+
+The SD image is the initial working system. First-boot configuration precedes the optional explicit U-Boot update and storage migration. Verify SD boot override/recovery when existing SPI or eMMC firmware is incompatible; the updater inside Linux cannot fix firmware that prevents Linux from booting. For each target, validate the boot chain before exposing migration. See [SD-first installer](../installer/README.md).

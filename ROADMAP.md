@@ -9,7 +9,7 @@
 | OPI-004 | Board-specific U-Boot package, explicit update utility, boot menu, recovery and SD/NVMe boot | Planned; see [bootloader scope](bootloader/README.md) |
 | OPI-005 | Base package manifest and rootfs | Planned |
 | OPI-006 | Touch profile and optional display presets | Planned |
-| OPI-007 | Installer and images with generated identifiers | Planned |
+| OPI-007 | SD-first Base/Touch images, first-boot setup and migration to NVMe/eMMC | Planned; see [installer](installer/README.md) |
 | OPI-008 | Build CI, signed package repository, checksums and release provenance | Planned (design only) |
 | OPI-009 | Security, privacy and license audit | Planned |
 | OPI-010 | Clean installation, upgrade, rollback, recovery and physical tests | Planned |

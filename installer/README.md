@@ -1,5 +1,19 @@
-# installer
+# Installer — OPI-007
 
-Installation and image generation. OPI-007.
+Owner-approved direction, 2026-12-08: SD-first installation for Orange Pi 3B v2.1. Base and Touch are bootable, usable images, not a separate disposable installer OS.
 
-Implementation pending.
+## User flow
+
+1. Download the matching Base or Touch disk image and verify its release checksum/signature. Write it to microSD from another computer. The image must contain a board-compatible SD bootloader and boot configuration. Existing incompatible SPI/eMMC firmware may prevent first SD boot; document the verified board-specific recovery/boot override procedure.
+2. First boot on microSD: expand storage safely, create a local administrator and password, set locale, time zone, keyboard and networking; configure the selected environment. Generate machine identity and SSH host keys on-device; no shared default passwords or private reference files. Console setup for Base and an accessible console or graphical setup for Touch. First-boot state must be resumable and not reset completed setup.
+3. Check installed U-Boot using opiarch-boot. Offer a verified board-specific update if necessary, with backup, recovery prerequisites, target identification, explicit consent and readback verification. Compatible firmware can be retained; SPI flashing is never a mandatory unattended first-boot operation. Follow OPI-004.
+4. Choose: remain on microSD; migrate configured system to NVMe; migrate configured system to eMMC. Only show supported available targets. A compatible boot path is required for the selected target. NVMe normally uses SPI U-Boot; eMMC uses the validated eMMC or SPI boot chain. Verify actual boot order on v2.1; do not assume SD always wins.
+5. The migration utility (proposed name opiarch-install) defaults to moving the configured system, including accounts, package state, home and settings, rather than flashing the pristine image and losing first-boot configuration. Use a consistent snapshot or quiesced copy, preserving ownership, ACLs, xattrs, links and Btrfs subvolume structure. Exclude runtime virtual filesystems, temporary mounts and destination itself. Generate distinct partition/filesystem identifiers and correct fstab, extlinux and initramfs on destination. Preserve identity for the migrated primary system, avoid simultaneously running two copies with the same network/SSH identity. A fresh install option can be considered separately.
+6. Verify source/target identities and sizes, mounted status, free space and boot artifacts. Show destructive target plan and require explicit confirmation before partitioning/formatting. Never overwrite the running SD or mounted unrelated disks. Do not copy raw disk identifiers, blindly dd the running root, or assume fixed device names. Keep the SD bootable and unchanged by the transfer itself; backups and logs stay local.
+7. Shut down/reboot according to the proven boot procedure, remove SD if required, and confirm actual root device, NVMe/eMMC access and basic system health. Keep SD for recovery; document how to boot it again even if SPI has become incompatible. A configured SD contains user data and is not a distributable image.
+
+## Implementation and lean acceptance
+
+One shared installer core for Base and Touch; console menu first, optional graphical frontend later. Generate the same storage layout and configuration from templates with per-device identifiers. Include read-only dry-run and clearly mark unsupported targets. Test partition/copy logic with disposable loop devices or fixtures, then consolidate physical SD first boot, NVMe migration and eMMC migration (if hardware available) with OPI-010. Do not claim a target supported until its boot/recovery path has been physically verified. No changes to the owner's physical device are authorized by this design.
+
+See [U-Boot scope](../bootloader/README.md) and [kernel lifecycle](../docs/kernel-lifecycle.md). Implementation pending.
