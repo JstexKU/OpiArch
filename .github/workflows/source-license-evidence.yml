@@ -1,0 +1,53 @@
+name: Exact source and license evidence
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'release/license-review/collect.py'
+      - 'release/license-review/inputs.json'
+      - '.github/workflows/source-license-evidence.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  evidence:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Fetch exact audit reports
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p review-input
+          for variant in base touch; do
+            read -r id digest < <(python3 -c 'import json,sys; d=json.load(open("release/license-review/inputs.json"))["reports"][sys.argv[1]]; print(d["id"],d["sha256"])' "$variant")
+            curl --fail --silent --show-error --location --connect-timeout 15 --retry 1 \
+              --proto '=https' --proto-redir '=https' \
+              -H "Authorization: Bearer $GH_TOKEN" \
+              -H 'Accept: application/vnd.github+json' \
+              -o "review-input/$variant.zip" "https://api.github.com/repos/JstexKU/OpiArch/actions/artifacts/$id/zip"
+            echo "$digest  review-input/$variant.zip" | sha256sum -c -
+          done
+      - name: Collect signed ARM package metadata and exact recipe matches
+        run: |
+          set -euo pipefail
+          export GNUPGHOME="$(mktemp -d)"
+          trap 'gpgconf --kill all || true; rm -rf "$GNUPGHOME"' EXIT
+          chmod 700 "$GNUPGHOME"
+          key=68B3537F39A313B3E574D06777193F152BDBE6A6
+          gpg --batch --keyserver hkps://keyserver.ubuntu.com --recv-keys "$key"
+          python3 release/license-review/collect.py review-input review-output --gnupghome "$GNUPGHOME"
+      - name: Preserve evidence only
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: source-license-evidence-${{ github.sha }}
+          path: review-output/
+          if-no-files-found: warn
+          retention-days: 30

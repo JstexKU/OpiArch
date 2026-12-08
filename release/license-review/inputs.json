@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "audit_run": 48120209207,
+  "candidate_commit": "a18d0cbac7a2d441cb135e2efddad6a0348d7aed",
+  "reports": {
+    "base": {
+      "id": 16193129122,
+      "sha256": "74248d84f37ff56a2b20e1235b743b451bd3c744002dbace2324cd3ffed9becb",
+      "count": 215
+    },
+    "touch": {
+      "id": 16195421141,
+      "sha256": "26ab4e6f6038379bdcf472ca71a9c1f4badcd841385930aa3bf7e937814a9c77",
+      "count": 611
+    }
+  },
+  "alarm_fingerprint": "68B3537F39A313B3E574D06777193F152BDBE6A6",
+  "priority": [
+    "wget",
+    "libxml2",
+    "libtiff",
+    "perl",
+    "coreutils",
+    "pam",
+    "systemd",
+    "openssl",
+    "giflib",
+    "libheif",
+    "openjpeg2",
+    "libfdk-aac",
+    "ghostscript",
+    "ijs",
+    "gsfonts",
+    "libraw",
+    "linux-firmware",
+    "linux-aarch64"
+  ],
+  "status": "review inputs only; no release approval"
+}

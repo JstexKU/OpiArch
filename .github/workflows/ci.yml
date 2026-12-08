@@ -71,3 +71,4 @@ jobs:
           python3 tests/test_security_audit.py
           python3 security/audit-source.py
           bash -n security/audit-mounted-image.sh
+          python3 -m py_compile release/license-review/collect.py
