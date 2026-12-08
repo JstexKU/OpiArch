@@ -203,3 +203,6 @@ The intended final flow is: verify the independent recovery path and bootloader 
 Report short PASS/FAIL/SKIP for the [physical acceptance checklist](physical-acceptance.md). Sanitize logs (no passwords, keys, private files, serials or raw backups). The current guide does not change release gates.
 
 External tool references: [Etcher](https://etcher.balena.io/), [7-Zip](https://www.7-zip.org/), [PowerShell Get-FileHash](https://learn.microsoft.com/powershell/module/microsoft.powershell.utility/get-filehash).
+
+### OPI-010-FIX-01 (source revision, not the linked old images)
+The next candidate accepts a minimum four-character admin password (12+ recommended), whole-hour UTC offsets such as UTC+3, seeds Phosh at first login, and includes GNOME Console and wireless-regdb. Board-specific firmware redistribution remains blocked; see [firmware review](../firmware/README.md). Old artifact instructions above still describe the original images.

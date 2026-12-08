@@ -205,3 +205,6 @@ sudo bash installer/migrate-offline-image.sh nvme /path/to/configured-sd.img /pa
 Передайте короткие результаты PASS/FAIL/SKIP по [плану физической приёмки](physical-acceptance.ru.md). Удаляйте из отчётов личные сведения (пароли, ключи, частные файлы, серийные номера, сырые резервные копии). Инструкция не меняет условия допуска к релизу.
 
 Справочные ссылки: [Etcher](https://etcher.balena.io/), [7-Zip](https://www.7-zip.org/), [PowerShell Get-FileHash](https://learn.microsoft.com/ru-ru/powershell/module/microsoft.powershell.utility/get-filehash).
+
+### OPI-010-FIX-01 (исходники, не старые образы по ссылкам)
+В следующем кандидате минимальный пароль администратора — 4 символа (рекомендуется 12+), поддерживаются целочасовые смещения UTC+3, начальный выбор Phosh, GNOME Console и wireless-regdb. Распространение дополнительных прошивок платы заблокировано до проверки [лицензий](../firmware/README.md). Инструкция выше относится к исходным образам.

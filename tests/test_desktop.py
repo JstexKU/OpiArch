@@ -56,6 +56,35 @@ class DesktopTests(unittest.TestCase):
                     desktop.set_login({"manager": None})
                 run.assert_not_called()
 
+    def test_gdm_session_seed_and_manual_choice(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            admin = directory / "admin-ready"
+            admin.write_text("tester\n")
+            selected = directory / "desktop.json"
+            session = directory / "phosh.desktop"
+            session.touch()
+            accounts = directory / "accounts"
+            result = {"manager": "gdm.service", "profile": "phosh", "sessions": [str(session)]}
+            with patch.multiple(desktop, ADMIN=admin, SELECTED=selected, ACCOUNTS=accounts):
+                desktop.seed_gdm_session(result)
+                path = accounts / "tester"
+                self.assertIn("Session=phosh", path.read_text())
+                self.assertIn("SessionType=wayland", path.read_text())
+                self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+                selected.write_text('{"profile":"phosh"}')
+                path.write_text("[User]\nSession=gnome\n")
+                desktop.seed_gdm_session(result)
+                self.assertIn("Session=gnome", path.read_text())
+                selected.write_text('{"profile":"cli"}')
+                desktop.seed_gdm_session(result)
+                self.assertIn("Session=phosh", path.read_text())
+
+    def test_required_packages(self):
+        self.assertIn("wireless-regdb", self.manifest["required"])
+        self.assertIn("gnome-console", self.profiles["phosh"]["packages"])
+        self.assertIn("gnome-console", (root / "profiles/touch/packages.txt").read_text().splitlines())
+
     def test_unauthorized(self):
         with patch.object(desktop.os, "geteuid", return_value=1000):
             with self.assertRaisesRegex(ValueError, "root authorization"):

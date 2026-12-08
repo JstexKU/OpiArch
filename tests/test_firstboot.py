@@ -22,6 +22,22 @@ class FirstBootTests(unittest.TestCase):
                 fb.hostname(value)
         self.assertEqual(fb.hostname("OpiArch"), "opiarch")
 
+    def test_password_policy(self):
+        for secret in ("", "123", "a:bcd", "abcd\n", "abcd\r", "abcd\x00", "opiarch"):
+            with self.assertRaises(ValueError):
+                fb.validate_password(secret)
+        fb.validate_password("1234")
+        fb.validate_password("unique-long-password")
+
+    def test_timezone_offsets(self):
+        for source, expected in (("UTC+3", "Etc/GMT-3"), ("UTC-5", "Etc/GMT+5"),
+                                 ("UTC+0", "UTC"), ("UTC+14", "Etc/GMT-14"),
+                                 ("Europe/Moscow", "Europe/Moscow")):
+            self.assertEqual(fb.normalize_timezone(source), expected)
+        for source in ("UTC+15", "UTC-13"):
+            with self.assertRaises(ValueError):
+                fb.normalize_timezone(source)
+
     def test_ssh_modes(self):
         bootstrap = fb.ssh_config(True)
         self.assertIn("ForceCommand /usr/bin/opiarch-firstboot ssh", bootstrap)

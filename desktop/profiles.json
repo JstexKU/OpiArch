@@ -9,6 +9,7 @@
       "phosh",
       "phoc",
       "squeekboard",
+      "gnome-console",
       "mesa",
       "pipewire",
       "pipewire-pulse",

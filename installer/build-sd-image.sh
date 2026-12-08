@@ -73,6 +73,7 @@ mount -o subvol=@snapshots,compress=zstd:3 "$rootpart" "$root/.snapshots"
 # Export itself is not proof of original package xattrs/ACLs; audit remains required.
 zstd -dc "$archive" | tar --extract --file=- --directory="$root" \
     --numeric-owner --same-owner --same-permissions --acls --xattrs --xattrs-include='*'
+bash scripts/clean-rootfs.sh "$root"
 test -d "$root/boot" && test ! -L "$root/boot"
 test -d "$root/usr/share/opiarch/uboot"
 uboot="$root/usr/share/opiarch/uboot"

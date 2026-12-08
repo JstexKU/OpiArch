@@ -13,6 +13,7 @@
     "gptfdisk",
     "networkmanager",
     "wpa_supplicant",
+    "wireless-regdb",
     "openssh",
     "rsync",
     "iproute2",
@@ -46,6 +47,7 @@
         "phosh",
         "phoc",
         "squeekboard",
+        "gnome-console",
         "mesa",
         "pipewire",
         "wireplumber"

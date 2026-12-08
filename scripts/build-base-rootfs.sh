@@ -126,7 +126,7 @@ docker run --name opiarch-base-final --platform linux/arm64 --network none \
     echo "PASS: Base dependencies, kernel/initramfs, U-Boot and offline configuration"
   '
 docker cp opiarch-base-final:/var/lib/opiarch-build-packages.txt "$out/packages.txt"
-docker export opiarch-base-final | zstd -T2 -6 -o "$out/opiarch-base-aarch64.rootfs.tar.zst"
+bash scripts/export-rootfs.sh opiarch-base-final "$out/opiarch-base-aarch64.rootfs.tar.zst"
 docker rm opiarch-base-final
 git rev-parse HEAD > "$out/git-commit.txt"
 cp profiles/base/packages.json "$out/"

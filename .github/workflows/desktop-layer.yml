@@ -79,7 +79,7 @@ jobs:
             --mount "type=bind,src=$PWD/desktop,dst=/layer,readonly" \
             opiarch-layer:ci bash /layer/refresh-control-center.sh 2>&1 | tee layer-logs/install.log
           docker commit opiarch-desktop-layer opiarch-desktop-updated:ci
-          docker export opiarch-desktop-layer | zstd -T2 -6 -o "layer-output/opiarch-$VARIANT-aarch64.rootfs.tar.zst"
+          bash scripts/export-rootfs.sh opiarch-desktop-layer "layer-output/opiarch-$VARIANT-aarch64.rootfs.tar.zst"
           docker rm opiarch-desktop-layer
           docker run --rm --platform linux/arm64 --network none \
             --mount "type=bind,src=$PWD/desktop,dst=/layer,readonly" \

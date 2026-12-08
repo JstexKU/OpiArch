@@ -28,7 +28,7 @@ def configure(base, desktop):
             return
         host = input("Hostname [opiarch]: ").strip() or "opiarch"
         locale = input("Locale [en_US.UTF-8]: ").strip() or "en_US.UTF-8"
-        zone = input("Timezone [UTC]: ").strip() or "UTC"
+        zone = base.normalize_timezone(input("Timezone (IANA or UTC+3) [UTC]: ").strip() or "UTC")
         keymap = input("Console keymap [us]: ").strip() or "us"
         default = desktop.DEFAULT.read_text().strip()
         print("Profiles: cli, phosh, plasma, gnome, xfce.")

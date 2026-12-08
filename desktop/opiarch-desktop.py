@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """Shared desktop profile planner and explicit privileged backend."""
 import argparse
+import configparser
 import fcntl
 import json
 import os
@@ -21,6 +22,7 @@ PUBLIC = Path("/var/lib/opiarch-desktop/status.json")
 DEFAULT = Path("/usr/share/opiarch/default-desktop")
 UNIT_DIR = Path("/usr/lib/systemd/system")
 ALIAS = Path("/etc/systemd/system/display-manager.service")
+ACCOUNTS = Path("/var/lib/AccountsService/users")
 MANAGERS = ("gdm.service", "sddm.service", "lightdm.service")
 GUI_PACKAGES = ("python-gobject", "gtk4", "libadwaita", "polkit")
 PRESETS = {"server": ("cli", ["console"]), "tablet": ("phosh", ["sound", "touch"]),
@@ -93,6 +95,42 @@ def verify_session(result):
         raise ValueError("package session descriptor missing")
 
 
+def seed_gdm_session(result):
+    # Seed only on a profile transition; retain later manual GDM selections.
+    if result["manager"] != "gdm.service":
+        return
+    if SELECTED.is_file() and read(SELECTED)["profile"] == result["profile"]:
+        return
+    name = ADMIN.read_text().strip()
+    if not re.fullmatch(r"[a-z_][a-z0-9_-]{0,31}", name):
+        raise ValueError("invalid administrator marker")
+    session = next(Path(path).stem for path in result["sessions"] if Path(path).is_file())
+    if not re.fullmatch(r"[a-zA-Z0-9_-]+", session):
+        raise ValueError("invalid session name")
+    ACCOUNTS.mkdir(parents=True, exist_ok=True, mode=0o700)
+    path = ACCOUNTS / name
+    config = configparser.ConfigParser(interpolation=None)
+    config.optionxform = str
+    if path.exists():
+        config.read(path)
+    if not config.has_section("User"):
+        config.add_section("User")
+    config["User"]["Session"] = session
+    config["User"]["XSession"] = session
+    config["User"]["SessionType"] = "wayland"
+    fd, temp = tempfile.mkstemp(dir=ACCOUNTS, prefix=".opiarch-")
+    try:
+        with os.fdopen(fd, "w") as stream:
+            os.fchmod(stream.fileno(), 0o600)
+            config.write(stream, space_around_delimiters=False)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temp, path)
+    finally:
+        if os.path.exists(temp):
+            os.unlink(temp)
+
+
 def set_login(result):
     # Reject foreign managers before changing any existing boot configuration.
     verify_session(result)
@@ -108,6 +146,7 @@ def set_login(result):
     if ALIAS.exists() or ALIAS.is_symlink():
         raise ValueError("display-manager alias remains after disable")
     if result["manager"]:
+        seed_gdm_session(result)
         run("systemctl", "--root=/", "enable", result["manager"])
         if not ALIAS.is_symlink() or ALIAS.resolve() != (UNIT_DIR / result["manager"]).resolve():
             raise ValueError("unexpected display-manager alias after enable")
