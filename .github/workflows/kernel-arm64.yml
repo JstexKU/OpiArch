@@ -19,18 +19,18 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - name: Validate inputs, build and inspect ARM64 package
+      - name: Verify inputs and build ARM64 package
         shell: bash
         run: |
           set -o pipefail
           mkdir -p build-logs
           bash scripts/build-kernel-arm64.sh 2>&1 | tee build-logs/build.log
-      - name: Upload validated package and provenance
+      - name: Preserve unvalidated candidate
         if: success()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: linux-opiarch-arm64-${{ github.sha }}
-          path: kernel-artifacts/
+          name: unvalidated-kernel-${{ github.sha }}
+          path: kernel-candidate/
           if-no-files-found: error
           retention-days: 7
           compression-level: 0
@@ -42,3 +42,38 @@ jobs:
           path: build-logs/
           if-no-files-found: warn
           retention-days: 7
+  validate:
+    needs: package
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Download unvalidated candidate
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: unvalidated-kernel-${{ github.sha }}
+          path: kernel-artifacts/
+      - name: Verify provenance and package contents
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd kernel-artifacts
+          sha256sum -c SHA256SUMS
+          test "$(cat git-commit.txt)" = "$GITHUB_SHA"
+          test "$(cat kernelrelease.txt)" = 7.3.8-opiarch-pciefix
+          shopt -s nullglob
+          packages=(linux-opiarch-*.pkg.tar.zst)
+          test "${#packages[@]}" -eq 1
+          python3 ../tests/check_kernel_package.py "${packages[0]}" | tee package-validation.txt
+          sha256sum package-validation.txt >> SHA256SUMS
+          sha256sum -c SHA256SUMS
+      - name: Upload validated package and provenance
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: linux-opiarch-arm64-${{ github.sha }}
+          path: kernel-artifacts/
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0

@@ -18,4 +18,7 @@ jobs:
       - name: Validate repository foundation
         run: python3 tests/check_foundation.py
       - name: Validate kernel recipe
-        run: python3 tests/check_kernel_recipe.py
+        run: |
+          bash -n scripts/build-kernel-arm64.sh
+          python3 -m py_compile tests/check_kernel_package.py
+          python3 tests/check_kernel_recipe.py

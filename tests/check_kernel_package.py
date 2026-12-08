@@ -56,6 +56,9 @@ with subprocess.Popen(["zstd", "-dc", sys.argv[1]], stdout=subprocess.PIPE) as p
                     check(entry.size > 0, f"empty dependency index: {name}")
                 if name in required:
                     check(entry.mode & 0o777 == 0o644, f"unexpected file mode: {name}")
+        # Drain trailing tar padding before waiting for the producer.
+        while proc.stdout.read(1024 * 1024):
+            pass
         check(proc.wait() == 0, "zstd decompression failed")
     except BaseException:
         proc.kill()
