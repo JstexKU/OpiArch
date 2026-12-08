@@ -70,8 +70,8 @@ class App(Adw.Application):
         group = Adw.PreferencesGroup(title="Environment")
         body.append(group)
         self.choice = Adw.ComboRow(title="Choose desktop",
-                                   model=Gtk.StringList.new(["CLI", "Phosh (experimental)", "Plasma (experimental)",
-                                                            "GNOME (experimental)", "Xfce (experimental)"]))
+                                   model=Gtk.StringList.new(["CLI", "Phosh (experimental)", "Plasma (optional, experimental)",
+                                                            "GNOME (optional, experimental)", "Xfce (recommended desktop, experimental)"]))
         self.choice.set_selected(PROFILES.index(data.get("profile", "cli")) if data.get("profile") in PROFILES else 0)
         group.add(self.choice)
         optional = Adw.PreferencesGroup(title="Optional packages")

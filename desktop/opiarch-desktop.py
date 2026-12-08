@@ -24,7 +24,7 @@ ALIAS = Path("/etc/systemd/system/display-manager.service")
 MANAGERS = ("gdm.service", "sddm.service", "lightdm.service")
 GUI_PACKAGES = ("python-gobject", "gtk4", "libadwaita", "polkit")
 PRESETS = {"server": ("cli", ["console"]), "tablet": ("phosh", ["sound", "touch"]),
-           "desktop": ("plasma", ["sound", "console", "browser"])}
+           "desktop": ("xfce", ["sound", "console", "browser"])}
 
 
 def run(*args, check=True, **kwargs):

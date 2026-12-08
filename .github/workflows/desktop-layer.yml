@@ -22,14 +22,14 @@ jobs:
         include:
           - variant: base
             profile: cli
-            artifact: 16184817401
-            sha: 27976af3ea71c6fb02745b09dca541a338ebecef9309325583499cefe206fded
-            commit: 311d5edb27eb11e7591d0b3277f178bec068e0e4
+            artifact: 16184019627
+            sha: 7dc0b5e4a34aa97c5a38a7bb2d54446c44f58d37aa1dc6cf866bc3ac09c65621
+            commit: 93cb20f1a701061dbe3cb5924cce93caac80a62c
           - variant: touch
             profile: phosh
-            artifact: 16185372292
-            sha: 5bebddaf296c76ba4d3b10c57c43cc5be7a97c7e2579bbc501d4b89948c05848
-            commit: 311d5edb27eb11e7591d0b3277f178bec068e0e4
+            artifact: 16184879619
+            sha: 39d7096c970d268ed2895ffb7fc1ffb7250e9d390673d06835f990e62aeeafa7
+            commit: 93cb20f1a701061dbe3cb5924cce93caac80a62c
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:

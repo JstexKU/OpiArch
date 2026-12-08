@@ -42,7 +42,7 @@ OpiArch — независимый проект на базе Arch Linux ARM д�
 | Звук | Дополнительная группа пакетов | PipeWire, WirePlumber, ALSA |
 | Настройка | CLI/TUI | CLI/TUI и разрабатываемый GUI GTK4/Libadwaita |
 
-Другие графические окружения доступны в экспериментальном механизме выбора профилей. Разрешение зависимостей Plasma, GNOME и Xfce прошло нативный ARM64 CI; до заявления поддержки необходимы проверки установки, активации и физических сессий. Их планируется устанавливать по желанию, без выпуска отдельных образов.
+Другие графические окружения доступны в экспериментальном механизме выбора профилей. Plasma, GNOME и Xfce прошли нативную установку ARM64 и проверку активации дисплейного менеджера без запуска сессии (CI 48101260788); физические сессии ещё не приняты. Server выбирает CLI, Tablet — Phosh, Desktop — Xfce. Plasma и GNOME остаются явно выбираемыми опциями и не предустановлены в Base или Touch. Их планируется устанавливать по желанию, без выпуска отдельных образов.
 
 ## Возможности и состояние разработки
 
@@ -55,7 +55,7 @@ OpiArch — независимый проект на базе Arch Linux ARM д�
 | Общая система Base rootfs | Успешно собрана |
 | Ограниченный SSH при первом запуске и создание администратора | Реальный SSH/sudo проверен в изолированном ARM64-контейнере |
 | Phosh Touch rootfs | Графические пакеты, клавиатура и звук установлены и проверены |
-| Переключение окружений и Control Center | Выбор при первом запуске и переключение CLI/Phosh приняты; диагностика, пресеты и установка дополнительных профилей тестируются |
+| Переключение окружений и Control Center | Выбор при первом запуске, диагностика и проверки всех пяти профилей приняты; изменение пресета Desktop на Xfce тестируется |
 | SD-установщик и миграция на NVMe/eMMC | Запланированы |
 | Подписанный репозиторий пакетов OpiArch | Запланирован |
 | Чистая установка, обновление и восстановление на плате | Обязательные этапы перед релизом |
@@ -121,6 +121,8 @@ OpiArch — независимый проект на базе Arch Linux ARM д�
 | Touch + слой Control Center | [Desktop CI](https://github.com/JstexKU/OpiArch/actions/runs/48097867054) | [Артефакт](https://github.com/JstexKU/OpiArch/actions/runs/48097867054/artifacts/16185215716) |
 | Base + профили первого запуска | [Desktop CI](https://github.com/JstexKU/OpiArch/actions/runs/48099924051) | [Артефакт](https://github.com/JstexKU/OpiArch/actions/runs/48099924051/artifacts/16184817401) |
 | Touch + профили первого запуска | [Desktop CI](https://github.com/JstexKU/OpiArch/actions/runs/48099924051) | [Артефакт](https://github.com/JstexKU/OpiArch/actions/runs/48099924051/artifacts/16185372292) |
+| Base + Control Center | [Desktop CI](https://github.com/JstexKU/OpiArch/actions/runs/48101260889) | [Артефакт](https://github.com/JstexKU/OpiArch/actions/runs/48101260889/artifacts/16184019627) |
+| Touch + Control Center | [Desktop CI](https://github.com/JstexKU/OpiArch/actions/runs/48101260889) | [Артефакт](https://github.com/JstexKU/OpiArch/actions/runs/48101260889/artifacts/16184879619) |
 
 Артефакты GitHub Actions имеют ограниченный срок хранения; для скачивания может понадобиться вход в GitHub. Таблица фиксирует проверенные этапы разработки, а не релизы или гарантированно последние ночные сборки. Новые результаты интеграции доступны в [списке запусков CI](https://github.com/JstexKU/OpiArch/actions). Публичные релизы появятся в разделе [Releases](https://github.com/JstexKU/OpiArch/releases) после выполнения всех требований приёмки.
 

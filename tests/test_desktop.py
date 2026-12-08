@@ -27,6 +27,16 @@ class DesktopTests(unittest.TestCase):
         self.assertIsNone(self.profiles["cli"]["manager"])
         self.assertEqual(self.profiles["phosh"]["manager"], "gdm.service")
 
+    def test_presets_and_optional_desktops(self):
+        self.assertEqual(desktop.PRESETS["server"][0], "cli")
+        self.assertEqual(desktop.PRESETS["tablet"][0], "phosh")
+        self.assertEqual(desktop.PRESETS["desktop"][0], "xfce")
+        self.assertEqual(desktop.PRESETS["desktop"][1], ["sound", "console", "browser"])
+        for profile in ("plasma", "gnome"):
+            self.assertIn(profile, self.profiles)
+            self.assertNotIn(profile, [p[0] for p in desktop.PRESETS.values()])
+            self.assertEqual(desktop.profile_plan(self.profiles, self.manifest, profile, [])["profile"], profile)
+
     def test_invalid_inputs(self):
         for name, groups in [("bad", []), ("cli", ["--noconfirm"])]:
             with self.assertRaises(ValueError):
