@@ -80,7 +80,7 @@ def main():
     if os.geteuid() != 0:
         raise SystemExit("Root privileges required.")
     base = module("opiarch_firstboot_base", "/usr/lib/opiarch/firstboot-core.py")
-    if sys.argv[1:] not in (["configure"], ["console"]):
+    if sys.argv[1:] not in (["configure"], ["configure", "--text"], ["console"]):
         # Restricted SSH bootstrap remains a separate authenticated path.
         base.main()
         return
@@ -103,10 +103,14 @@ def main():
                 else:
                     configure(base, desktop, local_new_admin=name, wizard=wizard)
         else:
-            wizard = local_wizard()
+            wizard = None if sys.argv[1:] == ["configure", "--text"] else local_wizard()
             if wizard is None:
                 configure(base, desktop)
             else:
+                # Authenticate before displaying the resumed local setup.
+                base.admin_identity()
+                if not wizard.select_language():
+                    return
                 configure(base, desktop, wizard=wizard)
     except (OSError, ValueError, KeyError, subprocess.CalledProcessError,
             EOFError, KeyboardInterrupt) as exc:

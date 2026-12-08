@@ -1,10 +1,13 @@
-name: OPI-010-FIX-02 physical fixes
+name: OPI-010 combined FIX-02/FIX-03 candidate
 on:
   pull_request:
     paths:
       - 'desktop/**'
       - 'tests/test_control_center*'
       - 'tests/test_desktop.py'
+      - 'tests/test_setup_tui.py'
+      - 'tests/dialog-smoke.py'
+      - 'config/opiarch-firstboot.py'
       - 'scripts/update-ux-image.sh'
       - 'installer/ux-inputs.json'
       - '.github/workflows/physical-fixes.yml'
@@ -36,9 +39,11 @@ jobs:
           set -o pipefail
           mkdir -p ux-logs
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends gdisk dosfstools btrfs-progs zstd
+          sudo apt-get install -y --no-install-recommends gdisk dosfstools btrfs-progs zstd dialog
           python3 tests/test_firstboot.py
           python3 tests/test_fix02.py
+          python3 tests/test_setup_tui.py
+          python3 tests/dialog-smoke.py
           python3 tests/test_desktop.py
           python3 tests/test_control_center_policy.py
           python3 -m py_compile desktop/opiarch-control-center.py tests/test_control_center_gtk.py
@@ -66,7 +71,7 @@ jobs:
           rm /tmp/opiarch-ux.zip
           (cd ux-input; sha256sum -c SHA256SUMS)
           test "$(cat ux-input/git-commit.txt)" = "$commit"
-      - name: Apply FIX-02 and verify image
+      - name: Overlay FIX-03 on verified FIX-02
         env:
           VARIANT: ${{ matrix.variant }}
         run: |
@@ -75,7 +80,7 @@ jobs:
       - name: Preserve engineering candidate
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: opiarch-${{ matrix.variant }}-fix02-${{ github.run_id }}
+          name: opiarch-${{ matrix.variant }}-fix03-${{ github.run_id }}
           path: ux-output/
           if-no-files-found: error
           retention-days: 7

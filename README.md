@@ -44,6 +44,8 @@ The first target is **Orange Pi 3B v2.1**, based on Rockchip RK3566 (64-bit ARM)
 
 Other desktop environments are selectable in the experimental profile backend. Plasma, GNOME and Xfce passed native ARM64 package installation and offline display-manager activation checks (CI 48101260788); physical session acceptance remains open. Server selects CLI, Tablet selects Phosh, and Desktop selects Xfce. Plasma and GNOME remain explicit optional profile choices, not separate disk images. Touch includes GNOME Shell/session as required Phosh dependencies; GNOME session descriptors may already be available, but Phosh remains the default. Plasma is not preinstalled. Base remains CLI-only.
 
+**Physical acceptance candidate:** FIX-02 Base and Touch passed native image checks (CI 48188568976); the FIX-03 dialog wizard passed frontend regression checks (CI 48189338179). The combined candidate reuses those images without rebuilding the kernel. Physical retest and migration remain pending. See [FIX-02](docs/fix02.md) and [FIX-03](docs/fix03.md).
+
 ## Features and development status
 
 | Component | State |

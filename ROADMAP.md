@@ -28,3 +28,7 @@ Retain the original functional roadmap, including kernel maintenance, signed pac
 Control Center architecture and acceptance: [docs/control-center.md](docs/control-center.md).
 
 Kernel installation evidence and migration procedure: [docs/kernel-installation.md](docs/kernel-installation.md).
+
+### OPI-010 — FIX-02/FIX-03 checkpoint
+
+FIX-02: native Base and Touch image checks passed (CI 48188568976; artifacts 16230816489 and 16229914579). FIX-03: EN/RU wizard regression passed (CI 48189338179). Combined images use a TUI-only overlay, no package installation or kernel rebuild. Physical retest and NVMe/eMMC remain open.

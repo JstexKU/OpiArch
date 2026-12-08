@@ -129,10 +129,17 @@ class Wizard:
                              "ru" if self.ru else "en")
         self.ru = choice == "ru"
 
+    def select_language(self):
+        try:
+            self.language()
+            return True
+        except Back:
+            return False
+
     def ask_name(self, base):
         while True:
             name = self.dialog("--inputbox", self.tr("Administrator login (Latin letters, digits, _ or -)",
-                               "Имя администратора (латиница, цифры, _ или -)"), "0", "0", "andrew").strip()
+                               "Имя администратора (латиница, цифры, _ или -)"), "0", "0", "").strip()
             try:
                 return base.username(name)
             except ValueError:

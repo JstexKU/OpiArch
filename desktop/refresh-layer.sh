@@ -9,6 +9,7 @@ test -f /usr/bin/opiarch-firstboot
 cmp /usr/bin/opiarch-firstboot /base-config/opiarch-firstboot.py
 install -Dm755 /base-config/opiarch-firstboot.py /usr/lib/opiarch/firstboot-core.py
 install -Dm755 /layer/firstboot-entry.py /usr/bin/opiarch-firstboot
+install -Dm644 /layer/setup-tui.py /usr/lib/opiarch/setup-tui.py
 install -Dm755 /layer/opiarch-desktop.py /usr/bin/opiarch-desktop
 bash /layer/install-control-center.sh /
 install -Dm644 /layer/profiles.json /usr/share/opiarch/desktop-profiles.json
