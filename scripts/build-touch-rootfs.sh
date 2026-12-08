@@ -25,9 +25,32 @@ docker run --name opiarch-touch --platform linux/arm64 \
     test -s /boot/initramfs-opiarch-pciefix.img
     opiarch-boot check --medium spi
     opiarch-boot check --medium sd-emmc
-    command -v phosh
-    command -v phoc
-    command -v squeekboard
+    # Arch packages may install session executables under /usr/lib or
+    # /usr/libexec rather than expose them on PATH. Require the actual
+    # package-owned executable, not simply a successful pacman -Q.
+    verify_program() {
+        local package="$1" program="$2" path listing found=0
+        listing=$(pacman -Qlq "$package")
+        while IFS= read -r path; do
+            case "$path" in
+                /usr/bin/*|/usr/lib/*|/usr/libexec/*) ;;
+                *) continue ;;
+            esac
+            if [[ "${path##*/}" == "$program" && -f "$path" && -x "$path" ]]; then
+                test "$(pacman -Qqo "$path")" = "$package"
+                printf "PASS: %s executable owned by %s: %s\n" "$program" "$package" "$path"
+                found=1
+            fi
+        done <<< "$listing"
+        if [[ "$found" != 1 ]]; then
+            echo "Missing executable $program in package $package" >&2
+            pacman -Ql "$package" >&2
+            return 1
+        fi
+    }
+    verify_program phosh phosh
+    verify_program phoc phoc
+    verify_program squeekboard squeekboard
     # Do not start a graphical login before the first-boot wizard is ready.
     # Display-manager integration and hardware smoke tests are follow-up.
     systemctl --root=/ set-default multi-user.target
