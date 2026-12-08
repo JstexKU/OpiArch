@@ -60,3 +60,5 @@ jobs:
           python3 tests/test_image_space.py
           python3 tests/test_migration_target.py
           bash -n installer/test-full-migration.sh
+          bash -n installer/migrate-offline-image.sh
+          bash -n installer/rebuild-migrated-initramfs.sh

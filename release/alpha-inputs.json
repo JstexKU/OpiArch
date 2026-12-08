@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "release": "v0.1.0-alpha.1",
+  "status": "engineering inputs only; not signed or authorized for release",
+  "packages": [
+    {
+      "run_id": 48078796647,
+      "artifact_id": 16176655793,
+      "zip_sha256": "d2501d4c42c50d37c4306a963e1c563c5f65b538aadcf4b342e1589013956c60",
+      "names": [
+        "linux-opiarch",
+        "opiarch-kernel-hooks"
+      ]
+    },
+    {
+      "run_id": 48083793919,
+      "artifact_id": 16179375482,
+      "zip_sha256": "e8cd3b4f3414e3e192589ab9abdfdb95001ba555062c899cf16f09c20e59a2a5",
+      "names": [
+        "uboot-opiarch"
+      ]
+    }
+  ],
+  "images": [
+    {
+      "variant": "base",
+      "run_id": 48108903343,
+      "artifact_id": 16190371012,
+      "zip_sha256": "9fe77827afab9b578a8660bec029c9db2eca69f3727f38a7a4b87c147af5a022"
+    },
+    {
+      "variant": "touch",
+      "run_id": 48108903343,
+      "artifact_id": 16188958077,
+      "zip_sha256": "8c3bfa3971fe74b7653ef48917843ffc0114f5bd08907f122b0fb6e78b17884a"
+    }
+  ],
+  "gates": {
+    "release_signing": false,
+    "physical_acceptance": false,
+    "publication": false
+  },
+  "notes": "ZIP digests, not inner package digests. Check expiry, inner SHA256SUMS, licensing, provenance and physical acceptance before promotion. Reuse exact accepted bytes."
+}

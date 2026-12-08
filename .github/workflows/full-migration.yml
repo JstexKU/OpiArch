@@ -5,6 +5,8 @@ on:
     paths:
       - 'installer/compact-inputs.json'
       - 'installer/migration-target.py'
+      - 'installer/migrate-offline-image.sh'
+      - 'installer/rebuild-migrated-initramfs.sh'
       - 'installer/test-full-migration.sh'
       - 'tests/test_migration_target.py'
       - 'installer/copy-system.py'

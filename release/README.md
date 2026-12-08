@@ -1,0 +1,7 @@
+# OPI-008 — release staging and signed package distribution
+
+The [alpha-inputs.json](alpha-inputs.json) manifest pins the currently accepted engineering artifacts. They are not approved public releases and the installer repository scripts remain separate from the physical gate. Artifact expiry requires preservation or a reviewed replacement, never silently substituting bytes.
+
+Next implementation: fetch exact archives and check ZIP digests, inner SHA256SUMS, package name/version/architecture and source provenance; stage a separate aarch64 Pacman repository containing only OpiArch packages. Native tests use an ephemeral test key, signatures for packages and database, verified client keyring and strict SigLevel, and prove that unsigned or tampered inputs fail. Production signing identity stays offline with the owner; no private key in GitHub or public CI. Separate stable/testing channel indexes. Select and test a durable HTTPS host before enabling clients; publish packages before a signed index, retain previous files, never publish directly from a build run. Release checksums/signatures for disk images and relevant sources/licensing. Physical boot, recovery, upgrade/rollback and security/privacy/licensing acceptance remain required before release promotion.
+
+See [kernel lifecycle](../docs/kernel-lifecycle.md) for the full policy. No actual signing or publication implemented here.
