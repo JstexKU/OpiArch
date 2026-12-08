@@ -7,7 +7,7 @@
 | OPI-002 | Repository foundation | Done (CI 48047803751) |
 | OPI-003 | Kernel package, verified sources, patch provenance, initramfs | In progress: OPI-003a/b complete (static checks); OPI-003c complete (CI 48067473636, validated artifact 16174579356); OPI-003d container acceptance complete (CI 48078796647, artifact 16176655793; physical boot/migration pending OPI-010); OPI-003e upstream tracking and patch classification planned (design only) |
 | OPI-004 | Board-specific U-Boot package, explicit update utility, boot menu, recovery and SD/NVMe boot | In progress: software candidate/packaging acceptance complete (CI 48083793919 and 48083794032, package artifact 16179375482); live flash, boot menu and recovery pending physical gates; see [bootloader scope](bootloader/README.md) |
-| OPI-005 | Shared Base foundation, mandatory networking/SSH, configuration core and CLI/TUI | In progress: manifest, intermediate native rootfs workflow and CLI/TUI planning implemented; CI and secure first boot pending |
+| OPI-005 | Shared Base foundation, mandatory networking/SSH, configuration core and CLI/TUI | In progress: Base rootfs accepted (CI 48086184590, artifact 16180715896); restricted first-boot wizard, administrator setup and CLI/group application added; integration CI pending |
 | OPI-006 | Phosh Touch, optional desktop profiles and adaptive Control Center GUI | Planned |
 | OPI-007 | SD-first Base/Touch images, first-boot profile/package selection and migration to NVMe/eMMC | Planned; see [installer](installer/README.md) |
 | OPI-008 | Build CI, signed package repository, checksums and release provenance | Planned (design only) |

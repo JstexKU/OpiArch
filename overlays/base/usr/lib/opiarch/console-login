@@ -1,0 +1,7 @@
+#!/usr/bin/bash
+# SPDX-License-Identifier: GPL-3.0-only
+if [[ ! -f /var/lib/opiarch/admin-ready ]]; then
+    /usr/bin/opiarch-firstboot console
+    exit $?
+fi
+exec /usr/bin/agetty --noclear tty1 "${TERM:-linux}"

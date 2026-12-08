@@ -40,3 +40,5 @@ jobs:
         run: |
           bash -n scripts/build-base-rootfs.sh
           python3 tests/test_config.py
+          python3 tests/test_firstboot.py
+          bash -n overlays/base/usr/lib/opiarch/console-login

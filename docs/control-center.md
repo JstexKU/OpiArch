@@ -25,4 +25,4 @@ OPI-005/006/007: shared core, CLI/TUI, first-boot/profile integration, then GUI.
 
 Related: [Installer](../installer/README.md), [U-Boot](../bootloader/README.md), [Kernel lifecycle](kernel-lifecycle.md).
 
-OPI-005 implementation started: shared package manifest and Python CLI/TUI preview (`opiarch-config status`, `profiles`, `plan`, `menu`). No apply or privileged changes yet. See [Base](../profiles/base/README.md).
+OPI-005 implementation started: shared package manifest and Python CLI/TUI preview (`opiarch-config status`, `profiles`, `plan`, `menu`). First-boot administrator configuration supports hostname, locale, timezone, console keymap and optional package groups through sudo opiarch-firstboot configure. Desktop activation, full recurring settings UI and Polkit GUI remain pending. See [Base](../profiles/base/README.md).

@@ -1,0 +1,8 @@
+[Unit]
+Description=Prepare OpiArch first-boot SSH and identities
+Before=sshd.service
+After=local-fs.target
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/opiarch-firstboot prepare
+RemainAfterExit=yes

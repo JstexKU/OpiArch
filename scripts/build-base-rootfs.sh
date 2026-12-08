@@ -67,6 +67,12 @@ docker run --name opiarch-base-final --platform linux/arm64 --network none \
     install -Dm644 /overlay/etc/systemd/zram-generator.conf /etc/systemd/zram-generator.conf
     install -Dm644 /profile/packages.json /usr/share/opiarch/packages.json
     install -Dm755 /config/opiarch-config.py /usr/bin/opiarch-config
+    install -Dm755 /config/opiarch-firstboot.py /usr/bin/opiarch-firstboot
+    install -Dm644 /overlay/etc/systemd/system/opiarch-bootstrap.service /etc/systemd/system/opiarch-bootstrap.service
+    install -Dm644 /overlay/etc/systemd/system/sshd.service.d/opiarch.conf /etc/systemd/system/sshd.service.d/opiarch.conf
+    install -Dm644 /overlay/etc/systemd/system/getty@tty1.service.d/opiarch.conf /etc/systemd/system/getty@tty1.service.d/opiarch.conf
+    install -Dm755 /overlay/usr/lib/opiarch/console-login /usr/lib/opiarch/console-login
+    install -d -m700 /var/lib/opiarch
     awk '\''/^[[:space:]]*LocalFileSigLevel[[:space:]]*=/ {next}
       {print}
       /^\[options\][[:space:]]*$/ {print "LocalFileSigLevel = Optional TrustedOnly"}'\'' \
@@ -88,9 +94,10 @@ docker run --name opiarch-base-final --platform linux/arm64 --network none \
     mapfile -t required < <(opiarch-config required)
     test "${#required[@]}" -ge 25
     pacman -Q "${required[@]}"
-    # Enable network only offline. SSH bootstrap is not implemented yet.
+    # SSH starts only after the bootstrap prerequisite creates unique keys and config.
     systemctl --root=/ enable NetworkManager.service systemd-timesyncd.service
-    systemctl --root=/ disable sshd.service
+    systemctl --root=/ enable sshd.service
+    test "$(systemctl --root=/ is-enabled sshd.service)" = enabled
     systemctl --root=/ set-default multi-user.target
     test "$(systemctl --root=/ is-enabled NetworkManager.service)" = enabled
     # Strip generic rootfs login and all build-time identities. No default
@@ -120,5 +127,5 @@ docker export opiarch-base-final | zstd -T2 -6 -o "$out/opiarch-base-aarch64.roo
 docker rm opiarch-base-final
 git rev-parse HEAD > "$out/git-commit.txt"
 cp profiles/base/packages.json "$out/"
-printf '%s\n' 'Intermediate rootfs only: no bootable disk, first-boot accounts/SSH/keyring not provisioned.' > "$out/STATUS.txt"
+printf '%s\n' 'Intermediate rootfs only: no bootable disk, first-boot implementation included; credentials/identity/keyring not provisioned.' > "$out/STATUS.txt"
 (cd "$out"; sha256sum -- * > SHA256SUMS; sha256sum -c SHA256SUMS)

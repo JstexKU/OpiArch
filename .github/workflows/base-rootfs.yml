@@ -8,6 +8,8 @@ on:
       - 'overlays/base/**'
       - 'scripts/build-base-rootfs.sh'
       - 'tests/test_config.py'
+      - 'tests/test_firstboot.py'
+      - 'tests/test_firstboot_ssh.sh'
       - '.github/workflows/base-rootfs.yml'
   workflow_dispatch:
 permissions:
@@ -44,7 +46,9 @@ jobs:
           fetch_artifact 16176655793 d2501d4c42c50d37c4306a963e1c563c5f65b538aadcf4b342e1589013956c60 base-input/kernel
           fetch_artifact 16179375482 e8cd3b4f3414e3e192589ab9abdfdb95001ba555062c899cf16f09c20e59a2a5 base-input/uboot
       - name: Validate configuration core
-        run: python3 tests/test_config.py
+        run: |
+          python3 tests/test_config.py
+          python3 tests/test_firstboot.py
       - name: Assemble native ARM64 Base rootfs
         run: |
           set -o pipefail
