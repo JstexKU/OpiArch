@@ -71,3 +71,7 @@ Bluetooth подтверждены локально, подключение и �
 ## Follow-up 2026-12-09
 
 [Version-specific history and licensing findings](ap6256-license-followup.md) and [draft vendor inquiry](ap6256-vendor-request.md). Additional exact blob matches are pinned in the manifest. No public release approval; the CLM has a stronger Raspberry Pi chain, but the full four-file set is not cleared. The vendor inquiry has not been sent.
+
+## Local package decision
+
+Use the working owner's files for private qualification, with `license=unknown`; see [local package instructions](local-package.md). No public redistribution approval. Manjaro is not selected. No firmware payload in Git or CI artifacts.
