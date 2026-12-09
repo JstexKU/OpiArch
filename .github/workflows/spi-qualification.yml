@@ -5,6 +5,8 @@ on:
       - 'bootloader/**'
       - 'tests/test_bootloader.py'
       - 'tests/test_spi_approval.py'
+      - 'tests/test_spi_readonly_qualification.py'
+      - 'docs/spi-physical-qualification*.md'
       - 'docs/spi-layout-review*.md'
       - 'docs/codex-spi-review.md'
       - 'tests/test_config_tui.py'
@@ -29,6 +31,8 @@ jobs:
         run: |
           python3 tests/test_bootloader.py
           python3 tests/test_spi_approval.py
+          bash -n bootloader/opiarch-spi-readonly-qualification.sh
+          python3 tests/test_spi_readonly_qualification.py
           python3 tests/test_config_tui.py
           python3 tests/test_setup_tui.py
           python3 -m py_compile bootloader/opiarch-boot.py desktop/config-tui.py
@@ -55,9 +59,9 @@ jobs:
       - name: Stage fail-closed local tools (no firmware binaries)
         run: |
           mkdir -p spi-update/{bootloader,desktop,docs}
-          cp bootloader/{opiarch-boot,spi-approval}.py spi-update/bootloader/
+          cp bootloader/{opiarch-boot,spi-approval}.py bootloader/opiarch-spi-readonly-qualification.sh spi-update/bootloader/
           cp desktop/config-tui.py spi-update/desktop/
-          cp docs/{ram-recovery,ram-recovery.ru,spi-write,spi-write.ru,spi-layout-review,spi-layout-review.ru,codex-spi-review}.md spi-update/docs/
+          cp docs/{ram-recovery,ram-recovery.ru,spi-write,spi-write.ru,spi-layout-review,spi-layout-review.ru,spi-physical-qualification,spi-physical-qualification.ru,codex-spi-review}.md spi-update/docs/
           git rev-parse HEAD > spi-update/git-commit.txt
           (cd spi-update; sha256sum bootloader/* desktop/* docs/* git-commit.txt > SHA256SUMS; sha256sum -c SHA256SUMS)
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

@@ -1,157 +1,45 @@
-# OPI-010-SPI — read-only physical qualification procedure
+# OPI-010-SPI read-only qualification session
 
-**Scope:** qualify remaining physical prerequisites on the reference Orange Pi 3B v2.1 without writing SPI or NVMe. This procedure does not authorize SPI writes, restore, signer enrollment, NVMe changes, or an Alpha/kernel/U-Boot rebuild.
+[Русский](spi-physical-qualification.ru.md)
 
-The RAM Recovery access path was owner-reported 11/11 PASS on one board. That proves the tested RAM boot and read-only access path only; it does not qualify SPI mutation, power-loss recovery, or physical restore.
+The collector gathers diagnostics on Orange Pi 3B v2.1 during an existing RAM Recovery session. It produces a sanitized A–G report on stdout. It reads NOR through `/dev/mtd0ro`, queries the system and inspects existing paths. It creates no report file, backup, journal, directory, approval or key. A report cannot qualify SPI writes or key enrollment.
 
-## Hard safety rules
+## Prepare on the workstation
 
-- Use the locally attached HDMI display and keyboard for console checks. Power the display independently if its USB power path is shared with the MaskROM cable.
-- Do not run `opiarch-boot update`, `opiarch-boot restore`, `flash_erase`, `flashcp`, `mtd_debug write`, `fw_setenv`, `saveenv`, Rockchip `wl`, `ef`, `gpt`, `prm` or any command that writes to `/dev/mtd*` or NVMe.
-- Do not run an installer or repartition/repair GPT. Use only `/dev/mtd0ro` for full-chip reads.
-- Do not enrol or generate a production signing key, create an owner approval, or change the write gate.
-- If any expected identity, storage, or recovery check fails or is ambiguous, stop and preserve the evidence. Do not try another device node or guessed offset.
+1. Verify the pinned Recovery ZIP digest, file inventory, loader checksum and CI artifact using the [RAM Recovery instructions](ram-recovery.md). Record the verified artifact ID, CI run and observed MaskROM/DownloadBoot sequence privately.
+2. On the workstation, verify that the private original SPI image is exactly **16,777,216 bytes**, has restricted access, and matches its trusted SHA256. Compare the full second copy, check its permissions and confirm it is on a **physically separate medium**. Two files or partitions on the same drive do not establish independent custody.
+3. Keep the original SHA256 available for hidden keyboard entry. Optionally have the private SHA256 of the **raw DT serial-number property**, including the terminating NUL if present, collected earlier. This is a comparison reference only and differs from a normalized serial or a hardware attestation.
+4. Obtain `opiarch-spi-readonly-qualification.sh` from the exact reviewed commit or the verified `opiarch-spi-local-tools` CI artifact. Check the artifact's `SHA256SUMS` on the workstation. Make the script available on the board through an existing read-only source or RAM-backed location. No package installation or internet access is required on the board.
 
-## A. Confirm the board and the exact RAM Recovery session
+## Run one command on the Orange Pi
 
-Run on the Orange Pi itself, at its local virtual terminal:
-
-```sh
-set -eu
-printf 'MODEL: '; tr -d '\000' < /proc/device-tree/model; echo
-printf 'COMPATIBLE:\n'; tr '\000' '\n' < /proc/device-tree/compatible
-actual=$(tr -d '\000' < /proc/device-tree/chosen/u-boot,version)
-printf 'U-BOOT: %s\n' "$actual"
-test "$actual" = '2026.01-opiarch-ram-recovery-1c4495317d5c+'
-root_src=$(findmnt -rn -o SOURCE --mountpoint /)
-boot_src=$(findmnt -rn -o SOURCE --mountpoint /boot)
-printf 'ROOT: %s\nBOOT: %s\n' "$root_src" "$boot_src"
-test "$root_src" = '/dev/mmcblk1p2[/@]'
-test "$boot_src" = '/dev/mmcblk1p1'
-sudo opiarch-boot status
-```
-
-Expected: Orange Pi 3B v2.1 / RK3566; the exact Recovery version above; root on the microSD Btrfs subvolume and `/boot` on its FAT partition. The exact device names are those observed on the reference board. If names or mounts differ, do not relax the checks: record the difference and stop.
-
-The DT version string is a useful runtime marker, not cryptographic attestation of the loaded image. Preserve the exact Recovery ZIP digest and CI run separately.
-
-Before starting the session, verify the Recovery artifact on the workstation using the exact ZIP digest, validated file inventory and loader checksum in [RAM Recovery](ram-recovery.md). After the session, retain privately the loader verification, MaskROM/DownloadBoot operator record and the matching runtime marker. A matching DT marker alone is **NOT PROVEN** for provenance. Read-only evidence may confirm the observed boot route; cryptographic attestation of the running chain remains a separate requirement.
-
-## B. Inspect NVMe and MTD consumers in the Recovery session
+From an existing **root session on the local HDMI Linux VT** in RAM Recovery, run the following command. The first path is where the verified script is available. Replace the two example data paths with the actual intended existing snapshot parent and actual snapshot path. An option can be omitted when its path is unknown. Missing objects are never created.
 
 ```sh
-lsblk -e7 -o NAME,PATH,TYPE,SIZE,RO,TRAN,FSTYPE,MOUNTPOINTS,PKNAME,MAJ:MIN
-cat /proc/swaps
-readlink /proc/self/ns/mnt /proc/1/ns/mnt
-sudo lsns -t mnt -o NS,PID
+/bin/bash -p /run/opiarch-spi-readonly-qualification.sh \
+  --snapshot-parent /var/lib/opiarch/spi-snapshots \
+  --snapshot /var/lib/opiarch/spi-snapshots/reference
 ```
 
-For each distinct namespace, enter it read-only using a numeric representative PID from the inventory. Compare mount major/minor numbers and their device ancestors against the complete NVMe inventory, including mapper devices and bind mounts:
+The two prompts accept hashes with echo disabled. Press Enter to skip either. Keep digests out of command arguments and shell history. Keep stdout on the terminal. The report omits raw command output, source paths supplied as arguments, serials, digests and approval/journal contents.
 
-```sh
-sudo nsenter --target PID --mount -- findmnt -rn -o MAJ:MIN,SOURCE,TARGET,FSTYPE
-```
+## Interpret the report
 
-For each exact NVMe device or partition identified above, substitute its kernel name for `KERNEL_NAME` and its path for `DEVICE_PATH`:
-
-```sh
-find /sys/class/block/KERNEL_NAME/holders -mindepth 1 -maxdepth 1 -print
-sudo fuser -v -- DEVICE_PATH /dev/mtd0 /dev/mtd0ro
-```
-
-PASS for the observed session requires no NVMe-backed mount or swap, no holders and no unexpected consumers, and a complete inventory without inspection errors. Distinguish an empty result from an unavailable tool, inaccessible namespace, disappearing PID or device; such gaps are **NOT PROVEN**. The backend checks only the mount view of its calling process. This inspection is point-in-time evidence. Exclusive writer isolation remains **NOT PROVEN**.
-
-## C. Verify MTD identity and read-only stability
-
-```sh
-cat /proc/mtd
-for f in name type size erasesize offset dev; do
-    p="/sys/class/mtd/mtd0/$f"
-    if [ -r "$p" ]; then printf '%s: ' "$f"; cat "$p"; fi
-done
-readlink -f /sys/class/mtd/mtd0
-ls -l /dev/mtd0 /dev/mtd0ro
-stat -c '%F %t:%T %a %n' /dev/mtd0 /dev/mtd0ro
-h1=$(sudo sha256sum /dev/mtd0ro) || exit 1
-h2=$(sudo sha256sum /dev/mtd0ro) || exit 1
-test -n "$h1" && test -n "$h2" || exit 1
-test "$h1" = "$h2"
-echo 'Two full read-only MTD reads match; digest intentionally not printed.'
-```
-
-Expected reference topology: exactly one whole NOR `mtd0`, name `spi4.0`, size 16777216, erase size 4096, offset attribute absent, as required by the current backend, sysfs path `/sys/devices/platform/fe300000.spi/spi_master/spi4/spi4.0/mtd/mtd0`. Use `/dev/mtd0ro` for reads. Do not open `/dev/mtd0` for writing.
-
-Compare the two-read digest locally with the independently retained original 16 MiB backup. Keep the digest private; do not paste it into public issues or PRs. If the hashes differ, stop. A matching hash proves equality to that backup, not that the backup itself is a correct or independently recoverable backup.
-
-## D. Check board-identity evidence without publishing its value
-
-```sh
-if [ -r /proc/device-tree/serial-number ]; then
-    sha256sum /proc/device-tree/serial-number
-else
-    echo 'DT serial-number missing'
-fi
-```
-
-Record the hash privately and compare it after a cold boot. Do not publish the serial or its hash. This only tests repeatability of a DT-provided value; it does not establish that the value is unique, immutable, sourced from a trusted eFuse, or bound to the physical board. Verify the source against the exact board/SoC documentation and, if possible, an independent hardware identity. Until that is established and independently reviewed, keep `QUALIFIED_SPI_BOARD_IDS = ()`.
-
-## E. Inspect snapshot, journal and approval-receipt storage
-
-Set `snapshot_parent` to the intended existing snapshot parent on the qualified SD. The journal lives inside the snapshot directory. Inspect the existing parent and receipt directory without creating anything:
-
-```sh
-snapshot_parent=/path/to/existing/snapshot-parent
-receipt=/var/lib/opiarch/spi-used-approvals
-findmnt -rn -T / -o SOURCE,FSTYPE,MAJ:MIN,TARGET
-for directory in "$snapshot_parent" "$receipt"; do
-    if [ ! -d "$directory" ] || [ -L "$directory" ]; then
-        printf 'NOT PROVEN: %s\n' "$directory"
-        continue
-    fi
-    namei -l -- "$directory"
-    stat -c '%u:%g %a %F %n' -- "$directory"
-    findmnt -rn -T "$directory" -o SOURCE,FSTYPE,MAJ:MIN,TARGET
-done
-```
-
-Storage location PASS requires each existing directory to resolve through root-owned, non-writable-to-others, non-symlink ancestors to the intended persistent SD filesystem. The receipt directory must be root-owned and private (0700). Confirm the underlying physical device using the complete inventory from B. A missing directory, ambiguous mapping, tmpfs, multi-device filesystem with uncertain backing, overlay or NVMe is **NOT PROVEN**. Mount and ownership checks establish location only. Journal and receipt survival after interruption or loss of power remains **NOT PROVEN**.
-
-## F. Check remaining original SPI layout questions offline
-
-The exact modern Armbian package config matched to the original prefix has `CONFIG_ENV_IS_NOWHERE=y` and no persistent SPI/MMC environment. See the [binary comparison](spi-binary-comparison.md). Keep this finding scoped to that build. Legacy FIT environment settings and other unclassified bytes remain open. The local heuristic scan below reports candidates without publishing environment values. An empty result cannot establish that historical environment or metadata is absent.
-
-```sh
-python3 bootloader/spi-approval.py scan /path/to/private/spi-original.bin
-```
-
-PASS for the matched modern config requires the package-to-prefix match and exact packaged configuration. Mark legacy dependencies **NOT PROVEN** where evidence is incomplete. Keep the candidate payload `[0,0x1B1600)` and the erase cap `[0,0x1B2000)`. Preserve unknown data and both legacy slots outside the cap.
-
-## G. Local-console and backup readiness
-
-At the physical keyboard/display session:
-
-```sh
-tty
-ps -o pgid= -p $$
-ps -o tpgid= -p $$
-```
-
-The backend accepts a foreground local Linux virtual terminal (`/dev/tty1`, etc.), not SSH or a serial console. Confirm the process group equals the terminal foreground group. Do not test this by starting a write command.
-
-On the workstation, verify that the private original backup is exactly 16777216 bytes, root/user access is restricted as appropriate, its SHA256 matches the retained record, and a second copy exists on a physically separate medium. Do not upload the raw dump or its private digest to GitHub. No new backup needs to be written to the board for this procedure.
-
-## Acceptance record and stop conditions
-
-| Check | PASS condition for the observed session |
+| Stage | What the report assesses |
 | --- | --- |
-| A · Recovery | Exact files and launch record checked. Version and root/boot sources match. |
-| B · NVMe and MTD | Complete inventory with no unexpected consumers. |
-| C · NOR | One whole NOR with the expected geometry and both read hashes matching the private original. |
-| D · Board | Hardware identity source established and linked to this unit. |
-| E · Storage | Snapshot, journal and approval receipts resolve to qualified SD storage. |
-| F · Layout | Evidence applies to the exact installed build. Unknown historical dependencies are recorded separately. |
-| G · Console and backup | Local foreground virtual terminal and verified copy on a separate physical medium. |
+| A · Recovery | Exact runtime marker, board model and compatibility, SD root/boot and closed backend gates. The runtime marker is not cryptographic attestation. |
+| B · Isolation | Block inventory, swap, visible mount namespaces, bind and device-mapper backing, Btrfs members, holders and NVMe/MTD consumers. Missing or inaccessible observations are **NOT PROVEN**. This is point-in-time evidence for the visible system, not an exclusive writer lock. |
+| C · NOR | Exact whole-chip identity and geometry, verified read-only character device and two complete 16 MiB reads. Comparison to the original requires a valid privately entered SHA256. |
+| D · Board | Private DT reference comparison, when supplied. A match still leaves hardware source and instance binding **NOT PROVEN**. |
+| E · Storage | Independently reports the intended snapshot parent, an existing snapshot, existing backend journal phase records and approval-receipt directory. It checks path ownership/permissions, symlinks and actual single-device microSD backing. Missing snapshot or journal remains **NOT PROVEN**. Power-loss durability is outside the observation. |
+| F · Console | Foreground local Linux VT. SSH, serial and pseudo-terminal sessions are not suitable. |
+| G · Backup | Workstation evidence required. A matching NOR digest does not independently prove a second off-board copy. |
 
-Record only sanitized results: board model/revision, Recovery marker, root/boot source, MTD geometry/path, whether all mount namespaces were inspected, NVMe swap/holders/consumers, whether two MTD read hashes match the private original, whether the DT identity is repeatable, receipt-directory mount/permissions, exact old U-Boot evidence availability, and local TTY result. Redact serial numbers, raw dumps, private hashes, approval data and network credentials.
+**PASS** means the named observation succeeded, **NOT PROVEN** means evidence is incomplete, and **STOP** means a contradictory or disqualifying condition was observed. The final table preserves all three. Exit codes are 0, 1 and 2 respectively. In this workflow the overall result normally remains **NOT PROVEN** because D and G require external evidence. Missing tools or denied access are not treated as successful observations.
 
-Any missing or ambiguous item is **NOT PROVEN**, not PASS. Passing A–G can qualify prerequisites for a later independent decision; it cannot qualify physical SPI write/restore. Physical erase/program/readback/restore, sudden power-loss behavior and rollback remain untested and are explicitly outside this procedure. Keep `SPI_PHYSICAL_WRITE_QUALIFIED = False`, signer/board allowlists empty, PR #4 Draft, and do not write SPI or NVMe.
+## Send the report and finish the session
+
+- Share only the sanitized A–G table, overall result and open blockers printed by the collector. Keep the hashes, raw dump, approval data, board identifier and full terminal logs private.
+- On the workstation, record the results of the archive/loader and independent backup checks. Keep the [original-layout comparison](spi-binary-comparison.md) scoped to the exact matched Armbian build.
+- After a separately planned cold RAM Recovery boot, repeat the collector and compare the sanitized observations and private references. Confirm independent hardware identity and the exact recovery launch record. Journal and receipt durability after interruption require a separate qualification.
+- Keep the physical write gate closed. The collector issues only diagnostic commands and does not change board state, enroll keys or authorize an update or restore.
