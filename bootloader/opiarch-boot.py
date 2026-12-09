@@ -75,9 +75,27 @@ def digest(path):
         return hashlib.file_digest(f, "sha256").hexdigest()
 
 
-def manifest(directory):
+def read_regular_snapshot(path, limit):
+    """Read one bounded regular file without following a final symlink."""
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC)
+    with os.fdopen(fd, "rb") as stream:
+        before = os.fstat(stream.fileno())
+        if not stat.S_ISREG(before.st_mode) or before.st_size > limit:
+            raise ValueError(f"invalid or oversized input: {path.name}")
+        data = stream.read(limit + 1)
+        after = os.fstat(stream.fileno())
+        if (len(data) != before.st_size or before.st_size != after.st_size
+                or before.st_ctime_ns != after.st_ctime_ns or before.st_mtime_ns != after.st_mtime_ns):
+            raise ValueError(f"input changed during read: {path.name}")
+        return data
+
+
+def manifest(directory, *, spi_payload=None):
     images = {}
     for medium, name in IMAGES.items():
+        if medium == "spi" and spi_payload is not None:
+            images[medium] = {"file": name, "bytes": len(spi_payload), "sha256": sha(spi_payload)}
+            continue
         p = directory / name
         size = p.stat().st_size
         if not size or not p.is_file() or p.is_symlink():
@@ -89,9 +107,9 @@ def manifest(directory):
             "images": images, "physical_acceptance": False}
 
 
-def check(directory, medium):
-    expected = json.loads((directory / "manifest.json").read_text())
-    actual = manifest(directory)
+def check(directory, medium, *, spi_payload=None):
+    expected = unique_json(read_regular_snapshot(directory / "manifest.json", 65536))
+    actual = manifest(directory, spi_payload=spi_payload)
     if expected != actual:
         raise ValueError("candidate manifest mismatch")
     return {"medium": medium, **actual["images"][medium],
@@ -172,6 +190,8 @@ def backup(device, output):
         raise ValueError("MTD identity changed during backup; incomplete backup retained")
     with open_spi_read(target) as src:
         actual = read_exact(src, target["size"])
+    if spi_target(device) != target:
+        raise ValueError("MTD identity changed during backup; incomplete backup retained")
     if actual != expected or digest(image) != expected or image.stat().st_size != target["size"]:
         raise ValueError("backup verification failed; incomplete backup retained")
     info = {"schema": 1, "target": target, "bytes": target["size"],
@@ -188,17 +208,27 @@ def backup(device, output):
     return info
 
 
-def verify_backup(directory, target):
-    metadata = directory / "backup.json"
-    image = directory / "spi-backup.bin"
-    if metadata.is_symlink() or image.is_symlink() or not image.is_file():
-        raise ValueError("invalid backup files")
-    info = json.loads(metadata.read_text())
-    if (info.get("schema") != 1 or info.get("target") != target
-            or info.get("file") != image.name or info.get("bytes") != target["size"]
-            or image.stat().st_size != target["size"]
-            or info.get("sha256") != digest(image)):
+def backup_snapshot(directory, target, *, private=False):
+    if private:
+        directory = trusted_path(directory, directory=True)
+        if directory.stat().st_mode & 0o077:
+            raise ValueError("backup directory is not private")
+        info = unique_json(read_privileged_file(directory / "backup.json", 65536, private=True))
+        data = read_privileged_file(directory / "spi-backup.bin", target["size"], private=True)
+    else:
+        info = unique_json(read_regular_snapshot(directory / "backup.json", 65536))
+        data = read_regular_snapshot(directory / "spi-backup.bin", target["size"])
+    if (not isinstance(info, dict) or type(info.get("schema")) is not int or info["schema"] != 1
+            or json.dumps(info.get("target"), sort_keys=True) != json.dumps(target, sort_keys=True)
+            or info.get("file") != "spi-backup.bin" or type(info.get("bytes")) is not int
+            or info["bytes"] != target["size"] or len(data) != target["size"]
+            or info.get("sha256") != sha(data)):
         raise ValueError("backup integrity or target identity mismatch")
+    return info, data
+
+
+def verify_backup(directory, target):
+    info, _ = backup_snapshot(directory, target)
     return info
 
 
@@ -269,18 +299,18 @@ def validate_spi_sidecars(config, layout):
         raise ValueError("candidate environment is not volatile")
 
 
-def spi_layout(directory):
-    """Check exact build artifact, original binman map and FIT header.
+def spi_layout_snapshot(directory):
+    """Check the pinned artifact and return its report and exact checked bytes.
 
     This verifies candidate structure only; not the existing SPI environment
     layout, authentication, boot success or recovery.
     """
-    info = check(directory, "spi")
-    if info["sha256"] != SPI_SHA256 or info["bytes"] != SPI_BYTES:
+    payload = read_regular_snapshot(directory / IMAGES["spi"], SPI_BYTES)
+    if len(payload) != SPI_BYTES or sha(payload) != SPI_SHA256:
         raise ValueError("SPI candidate differs from pinned engineering image")
-    payload = (directory / info["file"]).read_bytes()
-    config_bytes = (directory / "uboot.config").read_bytes()
-    map_bytes = (directory / (info["file"] + ".layout.txt")).read_bytes()
+    info = check(directory, "spi", spi_payload=payload)
+    config_bytes = read_regular_snapshot(directory / "uboot.config", 1024 * 1024)
+    map_bytes = read_regular_snapshot(directory / (info["file"] + ".layout.txt"), 1024 * 1024)
     validate_spi_sidecars(config_bytes, map_bytes)
     config = config_bytes.decode("utf-8").splitlines()
     for flag in ("CONFIG_TARGET_ORANGEPI_3B_RK3566", "CONFIG_ROCKCHIP_SPI_IMAGE",
@@ -312,9 +342,15 @@ def spi_layout(directory):
         raise ValueError("unexpected pinned FIT geometry")
     if not any(e["name"] == "mkimage" and e["position"] == 0x8000 and e["bytes"] == 0x31000 for e in entries):
         raise ValueError("unexpected pinned DDR/SPL geometry")
-    return {"candidate": info, "binman_entries": entries, "fit": fits,
-            "image_start": 0, "structure": "pass", "physical_acceptance": False,
-            "writes_enabled": False}
+    report = {"candidate": info, "binman_entries": entries, "fit": fits,
+              "image_start": 0, "structure": "pass", "physical_acceptance": False,
+              "writes_enabled": False}
+    return report, payload
+
+
+def spi_layout(directory):
+    report, _ = spi_layout_snapshot(directory)
+    return report
 
 
 def plan_bytes(before, payload, erase_size, *, restore=False):
@@ -352,12 +388,11 @@ def current_bytes(target):
 
 
 def spi_audit(directory, device, backup_dir=None):
-    layout = spi_layout(directory)
+    layout, payload = spi_layout_snapshot(directory)
     target = spi_target(device)
     before = current_bytes(target)
     if current_bytes(target) != before:
         raise ValueError("SPI changed between reads")
-    payload = (directory / IMAGES["spi"]).read_bytes()
     plan, _ = plan_bytes(before, payload, target["erasesize"])
     if backup_dir is not None:
         info = verify_backup(backup_dir, target)
@@ -373,9 +408,10 @@ def spi_audit(directory, device, backup_dir=None):
 
 def restore_plan(device, directory):
     target = spi_target(device)
-    info = verify_backup(directory, target)
+    info, payload = backup_snapshot(directory, target)
     before = current_bytes(target)
-    payload = (directory / info["file"]).read_bytes()
+    if current_bytes(target) != before:
+        raise ValueError("SPI changed between reads")
     plan, _ = plan_bytes(before, payload, target["erasesize"], restore=True)
     return {"target": target, "backup": info, "plan": plan,
             "writes_enabled": False, "blocker": "signed restore authorization and qualified RAM Recovery required"}
@@ -407,21 +443,6 @@ def trusted_path(path, directory=False):
                 not (stat.S_ISDIR(st.st_mode) if is_directory else stat.S_ISREG(st.st_mode))):
             raise ValueError("unsafe privileged path: " + str(component))
     return path
-
-
-def private_backup(directory, target):
-    directory = trusted_path(directory, directory=True)
-    if directory.stat().st_mode & 0o077:
-        raise ValueError("backup directory is not private")
-    info = unique_json(read_privileged_file(directory / "backup.json", 65536, private=True))
-    data = read_privileged_file(directory / "spi-backup.bin", target["size"], private=True)
-    if (not isinstance(info, dict) or type(info.get("schema")) is not int or info["schema"] != 1
-            or json.dumps(info.get("target"), sort_keys=True) != json.dumps(target, sort_keys=True)
-            or info.get("file") != "spi-backup.bin" or type(info.get("bytes")) is not int
-            or info["bytes"] != target["size"] or len(data) != target["size"]
-            or info.get("sha256") != sha(data)):
-        raise ValueError("backup integrity or target identity mismatch")
-    return info, data
 
 
 def qualified_target(target):
@@ -604,15 +625,12 @@ def transaction_plan(operation, device, backup_dir, approval_dir, directory=INST
         raise ValueError("unknown SPI operation")
     target = spi_target(device)
     qualified_target(target)
-    info, original = private_backup(backup_dir, target)
+    info, original = backup_snapshot(backup_dir, target, private=True)
     before = current_bytes(target)
     if current_bytes(target) != before:
         raise ValueError("SPI changed between reads")
     if operation == "update":
-        spi_layout(directory)
-        payload = (directory / IMAGES["spi"]).read_bytes()
-        if len(payload) != SPI_BYTES or sha(payload) != SPI_SHA256:
-            raise ValueError("candidate changed after validation")
+        _, payload = spi_layout_snapshot(directory)
         if before != original:
             raise ValueError("update requires original backup matching current SPI")
     else:

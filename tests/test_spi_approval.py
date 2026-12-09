@@ -8,6 +8,7 @@ import shutil
 import struct
 import subprocess
 import tempfile
+import time
 import unittest
 from unittest.mock import patch
 import zlib
@@ -72,7 +73,8 @@ class Tests(unittest.TestCase):
             listing = subprocess.check_output(cmd + ["--with-colons", "--list-keys"], text=True)
             fp = next(x.split(":")[9] for x in listing.splitlines() if x.startswith("fpr:"))
             key = d / "pub.gpg"
-            key.write_bytes(subprocess.check_output(cmd + ["--export", fp]))
+            public_key = subprocess.check_output(cmd + ["--export", fp])
+            key.write_bytes(public_key)
             payload = d / "approval.json"
             payload.write_text('{"synthetic": true}\n')
             sig = d / "approval.json.sig"
@@ -85,6 +87,24 @@ class Tests(unittest.TestCase):
                     with self.assertRaises(ValueError):
                         b.signed_approval(d)
                     payload.write_text('{"synthetic": true}\n')
+                    run = subprocess.run
+                    after_key_expiry = str(int(time.time()) + 2 * 86400)
+
+                    def verify_with_future_clock(args, **kwargs):
+                        return run([args[0], "--faked-system-time", after_key_expiry, *args[1:]], **kwargs)
+
+                    with patch.object(b.subprocess, "run", side_effect=verify_with_future_clock):
+                        with self.assertRaisesRegex(ValueError, "signature or signer"):
+                            b.signed_approval(d)
+
+                    # GnuPG prefixes the armor header to prevent accidental import.
+                    certificate = (home / "openpgp-revocs.d" / (fp + ".rev")).read_bytes()
+                    armor = certificate[certificate.index(b":-----BEGIN PGP PUBLIC KEY BLOCK-----") + 1:]
+                    subprocess.run(cmd + ["--import"], input=armor, check=True, capture_output=True)
+                    key.write_bytes(subprocess.check_output(cmd + ["--export", fp]))
+                    with self.assertRaisesRegex(ValueError, "signature or signer"):
+                        b.signed_approval(d)
+                key.write_bytes(public_key)
                 with patch.object(b, "TRUSTED_SPI_SIGNERS", ("0"*40,)):
                     with self.assertRaises(ValueError):
                         b.signed_approval(d)

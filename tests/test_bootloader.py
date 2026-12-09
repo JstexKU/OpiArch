@@ -65,6 +65,91 @@ class BootTests(unittest.TestCase):
                     boot.backup("mtd0", d)
             self.assertFalse((d / "backup.json").exists())
 
+    def test_backup_rejects_identity_change_after_second_read(self):
+        target = {"size": 4, "dev": "90:0"}
+        replacement = {"size": 4, "dev": "90:2"}
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp) / "backup"
+            with (
+                patch.object(boot, "spi_target", side_effect=[target, target, replacement]),
+                patch.object(boot, "open_spi_read", side_effect=lambda _: io.BytesIO(b"abcd")),
+            ):
+                with self.assertRaisesRegex(ValueError, "identity changed"):
+                    boot.backup("mtd0", directory)
+            self.assertTrue((directory / "spi-backup.bin").is_file())
+            self.assertFalse((directory / "backup.json").exists())
+
+    def test_restore_plan_uses_verified_backup_snapshot(self):
+        target = {"size": 8, "erasesize": 4}
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            image = directory / "spi-backup.bin"
+            image.write_bytes(b"abcdefgh")
+            (directory / "backup.json").write_text(json.dumps({
+                "schema": 1, "target": target, "file": image.name, "bytes": 8,
+                "sha256": boot.sha(b"abcdefgh"),
+            }))
+
+            def current(_):
+                image.write_bytes(b"tampered")
+                return b"ABCDEFGH"
+
+            with patch.object(boot, "spi_target", return_value=target), patch.object(
+                    boot, "current_bytes", side_effect=current):
+                result = boot.restore_plan("mtd0", directory)
+            self.assertEqual(result["plan"]["desired_sha256"], boot.sha(b"abcdefgh"))
+            self.assertEqual(image.read_bytes(), b"tampered")
+            with patch.object(boot, "spi_target", return_value=target):
+                with self.assertRaisesRegex(ValueError, "backup integrity"):
+                    boot.restore_plan("mtd0", directory)
+
+    def test_audit_hashes_and_parses_one_candidate_snapshot(self):
+        payload = bytearray(boot.SPI_BYTES)
+        boot.struct.pack_into(">II", payload, 0x60000, 0xd00dfeed, 0x1200)
+        config = b"""CONFIG_ENV_IS_NOWHERE=y
+# CONFIG_ENV_IS_IN_SPI_FLASH is not set
+# CONFIG_ENV_REDUNDANT is not set
+CONFIG_TARGET_ORANGEPI_3B_RK3566=y
+CONFIG_ROCKCHIP_SPI_IMAGE=y
+CONFIG_NVME_PCI=y
+CONFIG_PCIE_DW_ROCKCHIP=y
+CONFIG_DEFAULT_DEVICE_TREE="rk3566-orangepi-3b-v2.1"
+"""
+        layout = b"""00000000 00000000 001b1600 root
+00008000 00008000 00031000 mkimage
+00060000 00060000 00151600 fit
+"""
+        original = bytes(0x200000)
+        target = {"size": len(original), "erasesize": 4096}
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            image = directory / boot.IMAGES["spi"]
+            image.write_bytes(payload)
+            (directory / boot.IMAGES["sd-emmc"]).write_bytes(b"sd")
+            (directory / "manifest.json").write_text(json.dumps(boot.manifest(directory)))
+            (directory / "uboot.config").write_bytes(config)
+            (directory / (image.name + ".layout.txt")).write_bytes(layout)
+            check = boot.check
+
+            def check_then_replace(*args, **kwargs):
+                info = check(*args, **kwargs)
+                image.write_bytes(bytes(len(payload)))
+                return info
+
+            with (
+                patch.object(boot, "SPI_SHA256", boot.sha(payload)),
+                patch.object(boot, "SPI_CONFIG_SHA256", boot.sha(config)),
+                patch.object(boot, "SPI_MAP_SHA256", boot.sha(layout)),
+                patch.object(boot, "check", side_effect=check_then_replace),
+                patch.object(boot, "spi_target", return_value=target),
+                patch.object(boot, "current_bytes", return_value=original),
+            ):
+                report = boot.spi_audit(directory, "mtd0")
+                self.assertEqual(report["layout"]["candidate"]["sha256"], boot.sha(payload))
+                self.assertEqual(report["plan"]["desired_sha256"], boot.sha(payload + original[len(payload):]))
+                with self.assertRaisesRegex(ValueError, "pinned"):
+                    boot.spi_layout(directory)
+
     def test_spi_target(self):
         with tempfile.TemporaryDirectory() as tmp:
             d = Path(tmp)
