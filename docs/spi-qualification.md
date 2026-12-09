@@ -1,0 +1,7 @@
+## OPI-010-SPI qualification
+
+Owner reported two matching full 16 MiB SPI reads and an independently transferred matching backup. Installed prefix differs from pinned candidate; actual boot source and independent recovery are not established. Original candidate 16177464299 is reused without rebuilding U-Boot. New spi-layout, spi-audit and restore-plan commands verify exact pinned image/map/config, compare current SPI twice and compute erase-rounded intended bytes and full readback hash; update/restore remain blocked. Tests exercise full restore with an injected NOR backend only. Configurator exposes read-only audit and explicit local verified backup. No live MTD write backend enabled; do not flash until independent recovery and layout/authentication are approved. Frozen Alpha images remain tied to 8f8885a; SPI tooling is a separate qualification overlay, not physically accepted. Keep backups private.
+
+### Board checks after passing CI
+
+Run `sudo opiarch-boot spi-layout`, `sudo opiarch-boot spi-audit --device mtd0`. For a managed backup choose a new directory: `sudo opiarch-boot backup --device mtd0 --output /var/lib/opiarch/spi-backup-qualification`. Copy it to independent storage, verify digest, then run `sudo opiarch-boot restore-plan --device mtd0 --backup /var/lib/opiarch/spi-backup-qualification`. Do not write flash. Prove UART/MaskROM or another independent recovery route and NVMe boot without SD with current SPI first. No automatic writes from Pacman or TUI.

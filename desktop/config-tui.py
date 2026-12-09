@@ -37,6 +37,7 @@ READ = {
     "disks": ("lsblk", "-o", "NAME,SIZE,FSTYPE,TYPE,MOUNTPOINTS"),
     "zram": ("zramctl",),
     "boot": ("opiarch-boot", "status"),
+    "spi-layout": ("opiarch-boot", "spi-layout"),
     "migration": ("opiarch-install", "plan"),
     "failed": ("systemctl", "--failed", "--no-pager"),
     "journal": ("journalctl", "-b", "-p", "err", "-n", "100", "--no-pager"),
@@ -260,15 +261,47 @@ class Center:
             ("storage", self.tr("Storage", "Накопители"), [
                 ("r:disks", self.tr("Disks and partitions", "Диски и разделы")), ("w:expand", self.tr("Guarded SD expansion", "Расширение SD с проверками")),
                 ("r:zram", self.tr("ZRAM status", "Состояние ZRAM")), ("r:migration", self.tr("NVMe/eMMC migration plan (read-only)", "План переноса NVMe/eMMC (без записи)")),
-                ("r:boot", self.tr("Bootloader status (read-only)", "Состояние загрузчика (без записи)"))]),
+                ("r:boot", self.tr("Bootloader status (read-only)", "Состояние загрузчика (без записи)")),
+                ("r:spi-layout", self.tr("SPI candidate layout", "Структура SPI-образа")),
+                ("spi-audit", self.tr("Compare installed SPI (read-only)", "Сравнить установленную SPI (чтение)")),
+                ("spi-backup", self.tr("Create verified SPI backup", "Создать проверенную копию SPI"))]),
             ("diagnostics", self.tr("Diagnostics", "Диагностика"), [
                 ("r:failed", self.tr("Failed services", "Ошибки служб")), ("r:journal", self.tr("Recent errors", "Последние ошибки")),
                 ("r:packages", self.tr("Kernel package integrity", "Целостность пакетов ядра")), ("report", self.tr("Local diagnostic report", "Локальный диагностический отчёт"))]),
             ("power", self.tr("Power", "Питание"), [
                 ("w:reboot", self.tr("Reboot", "Перезагрузка")), ("w:poweroff", self.tr("Power off", "Выключение"))])]
 
+    def spi_action(self, action):
+        import uuid
+        result = subprocess.run(command(("opiarch-boot", "status")), capture_output=True,
+                                text=True, timeout=30, check=True)
+        status = json.loads(result.stdout)
+        if not status.get("v2_1_detected"):
+            raise ValueError("unsupported board")
+        devices = [(d["device"], d["device"] + " — " + d["name"] + " — " + d["size"] + " bytes")
+                   for d in status["mtd"] if d.get("type") == "nor" and re.fullmatch(r"mtd[0-9]+", d["device"])]
+        dev = self.ui.choose(self.tr("Select explicit NOR device", "Выберите NOR-устройство"), devices)
+        if action == "spi-audit":
+            p = subprocess.run(command(("opiarch-boot", "spi-audit", "--device", dev)),
+                               capture_output=True, text=True, errors="replace", timeout=60)
+            self.view("SPI", f"Exit: {p.returncode}\n{p.stdout}\n{p.stderr}")
+            return
+        if not self.ui.confirm(self.tr("Read SPI twice and save private backup? No flash writes.",
+                                       "Дважды прочитать SPI и сохранить приватную копию? Без записи SPI.")):
+            return
+        parent = Path("/var/lib/opiarch/spi-backups")
+        parent.mkdir(mode=0o700, exist_ok=True)
+        if parent.is_symlink() or parent.stat().st_uid != 0 or parent.stat().st_mode & 0o077:
+            raise ValueError("unsafe backup directory")
+        destination = parent / ("backup-" + uuid.uuid4().hex)
+        p = subprocess.run(command(("opiarch-boot", "backup", "--device", dev, "--output", str(destination))),
+                           capture_output=True, text=True, errors="replace", timeout=60)
+        self.view("SPI backup", f"{destination}\nExit: {p.returncode}\n{p.stdout}\n{p.stderr}")
+
     def dispatch(self, action):
-        if action.startswith("r:"):
+        if action in ("spi-audit", "spi-backup"):
+            self.spi_action(action)
+        elif action.startswith("r:"):
             self.read(action[2:])
         elif action.startswith("w:"):
             self.write(action[2:])

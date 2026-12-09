@@ -115,6 +115,41 @@ class BootTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "readback mismatch"):
                 boot.simulate_update(before, b"XYZ", 8, 4, **(opts | {"backend": f}))
 
+    def test_plan_and_restore(self):
+        before = b"abcdefgh"
+        plan, desired = boot.plan_bytes(before, b"XYZ", 4)
+        self.assertEqual(plan["erase_extent"], 4)
+        self.assertEqual(plan["preserved_bytes"], 5)
+        self.assertEqual(desired, b"XYZdefgh")
+        with self.assertRaises(ValueError):
+            boot.plan_bytes(before, b"XYZ", 4, restore=True)
+        class NOR:
+            def __init__(self, value):
+                self.value = value
+            def read(self):
+                return self.value
+            def erase(self, extent):
+                self.value = b"\xff" * extent + self.value[extent:]
+            def write(self, payload):
+                self.value = payload + self.value[len(payload):]
+        device = NOR(desired)
+        opts = dict(confirmed=True, authenticated=True, layout_approved=True,
+                    recovery_verified=True, backend=device)
+        with self.assertRaises(ValueError):
+            boot.simulate_restore(desired, before, 4, **(opts | {"recovery_verified": False}))
+        self.assertEqual(device.value, desired)
+        self.assertEqual(boot.simulate_restore(desired, before, 4, **opts)["readback"], "pass")
+        self.assertEqual(device.value, before)
+
+    def test_layout_wrong_image_refused(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp)
+            for medium, name in boot.IMAGES.items():
+                (d / name).write_bytes(medium.encode())
+            (d / "manifest.json").write_text(json.dumps(boot.manifest(d)))
+            with self.assertRaisesRegex(ValueError, "pinned"):
+                boot.spi_layout(d)
+
     def test_writes_disabled(self):
         for command in ("update", "restore"):
             p = subprocess.run([sys.executable, str(path), command], capture_output=True)

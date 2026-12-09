@@ -10,6 +10,7 @@ import stat
 from pathlib import Path
 import subprocess
 import sys
+import struct
 
 BOARD = "Orange Pi 3B v2.1"
 UBOOT = "127a42c7257a6ffbbd1575ed1cbaa8f5408a44b3"
@@ -19,6 +20,9 @@ INSTALLED = Path("/usr/share/opiarch/uboot")
 CHUNK = 1024 * 1024
 # No physically approved layout or release signing key yet. No CLI override.
 APPROVED_SPI_LAYOUTS = ()
+# Exact engineering candidate, not an authenticated public release.
+SPI_SHA256 = "4bcba12431dbb8ed1c5140e8307b39b68f7e66a494e9f2670cf87107bcf07c12"
+SPI_BYTES = 1775104
 
 
 def read_text(path):
@@ -234,6 +238,116 @@ def simulate_update(before, payload, capacity, erase_size, *, confirmed=False,
     return {"bytes": len(payload), "erase_extent": extent, "readback": "pass"}
 
 
+def spi_layout(directory):
+    """Check exact build artifact, original binman map and FIT header.
+
+    This verifies candidate structure only; not the existing SPI environment
+    layout, authentication, boot success or recovery.
+    """
+    info = check(directory, "spi")
+    if info["sha256"] != SPI_SHA256 or info["bytes"] != SPI_BYTES:
+        raise ValueError("SPI candidate differs from pinned engineering image")
+    payload = (directory / info["file"]).read_bytes()
+    config = (directory / "uboot.config").read_text().splitlines()
+    for flag in ("CONFIG_TARGET_ORANGEPI_3B_RK3566", "CONFIG_ROCKCHIP_SPI_IMAGE",
+                 "CONFIG_NVME_PCI", "CONFIG_PCIE_DW_ROCKCHIP"):
+        if flag + "=y" not in config:
+            raise ValueError("candidate config missing " + flag)
+    if not any("rk3566-orangepi-3b-v2.1" in line for line in config):
+        raise ValueError("v2.1 device tree absent")
+    entries = []
+    for line in (directory / (info["file"] + ".layout.txt")).read_text().splitlines():
+        m = re.match(r"^\s*([0-9a-fA-F]+)\s+([0-9a-fA-F]+)\s+([0-9a-fA-F]+)\s+(.+?)\s*$", line)
+        if m:
+            pos, offset, size = (int(m.group(i), 16) for i in (1, 2, 3))
+            entries.append({"position": pos, "offset": offset, "bytes": size, "name": m.group(4)})
+    if not entries:
+        raise ValueError("no binman map entries")
+    if entries[0]["position"] != 0 or entries[0]["bytes"] != len(payload):
+        raise ValueError("binman root does not match image")
+    fits = []
+    for entry in entries:
+        pos, size = entry["position"], entry["bytes"]
+        if not (0 <= pos <= len(payload) and 0 <= size <= len(payload)-pos):
+            raise ValueError("binman entry outside image")
+        if entry["name"].strip() == "fit" and size >= 40:
+            magic, total = struct.unpack_from(">II", payload, pos)
+            if magic == 0xd00dfeed and 40 <= total <= size:
+                fits.append({"position": pos, "bytes": size, "fdt_bytes": total})
+    if not fits:
+        raise ValueError("no bounded FIT header at binman position")
+    return {"candidate": info, "binman_entries": entries, "fit": fits,
+            "image_start": 0, "structure": "pass", "physical_acceptance": False,
+            "writes_enabled": False}
+
+
+def plan_bytes(before, payload, erase_size, *, restore=False):
+    """Calculate exact intended bytes and erase range, preserving outside data."""
+    capacity = len(before)
+    if not (0 < erase_size <= capacity and capacity % erase_size == 0
+            and 0 < len(payload) <= capacity):
+        raise ValueError("invalid geometry")
+    if restore and len(payload) != capacity:
+        raise ValueError("restore requires entire verified MTD extent")
+    extent = ((len(payload) + erase_size - 1) // erase_size) * erase_size
+    desired = payload + before[len(payload):]
+    return {"capacity": capacity, "payload_bytes": len(payload),
+            "erase_start": 0, "erase_extent": extent,
+            "preserved_bytes": capacity - len(payload),
+            "before_sha256": hashlib.sha256(before).hexdigest(),
+            "desired_sha256": hashlib.sha256(desired).hexdigest(),
+            "writes_enabled": False}, desired
+
+
+def current_bytes(target):
+    with open_spi_read(target) as src:
+        data = src.read(target["size"])
+    if len(data) != target["size"] or spi_target(target["device"]) != target:
+        raise ValueError("short read or changed MTD identity")
+    return data
+
+
+def spi_audit(directory, device, backup_dir=None):
+    layout = spi_layout(directory)
+    target = spi_target(device)
+    before = current_bytes(target)
+    if current_bytes(target) != before:
+        raise ValueError("SPI changed between reads")
+    payload = (directory / IMAGES["spi"]).read_bytes()
+    plan, _ = plan_bytes(before, payload, target["erasesize"])
+    if backup_dir is not None:
+        info = verify_backup(backup_dir, target)
+        if info["sha256"] != plan["before_sha256"]:
+            raise ValueError("backup does not match current SPI")
+    return {"target": target, "layout": layout, "current_prefix_sha256": hashlib.sha256(before[:len(payload)]).hexdigest(),
+            "prefix_matches": before[:len(payload)] == payload, "plan": plan,
+            "backup_matches_current": True if backup_dir is not None else None,
+            "blockers": ["existing SPI environment/layout not approved",
+                         "authenticated release unavailable", "independent recovery unverified"],
+            "writes_enabled": False}
+
+
+def restore_plan(device, directory):
+    target = spi_target(device)
+    info = verify_backup(directory, target)
+    before = current_bytes(target)
+    payload = (directory / info["file"]).read_bytes()
+    plan, _ = plan_bytes(before, payload, target["erasesize"], restore=True)
+    return {"target": target, "backup": info, "plan": plan,
+            "writes_enabled": False, "blocker": "independent recovery not approved"}
+
+
+def simulate_restore(before, payload, erase_size, *, confirmed=False,
+                     authenticated=False, layout_approved=False, recovery_verified=False,
+                     backend=None):
+    """Full-extent restore on an injected test backend only."""
+    plan_bytes(before, payload, erase_size, restore=True)
+    return simulate_update(before, payload, len(before), erase_size,
+                           confirmed=confirmed, authenticated=authenticated,
+                           layout_approved=layout_approved, recovery_verified=recovery_verified,
+                           backend=backend)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -251,6 +365,15 @@ def main():
     b = sub.add_parser("backup", help="read and verify an explicit SPI NOR device locally")
     b.add_argument("--device", required=True)
     b.add_argument("--output", type=Path, required=True)
+    layout = sub.add_parser("spi-layout", help="inspect pinned image and original binman map")
+    layout.add_argument("directory", type=Path, nargs="?", default=INSTALLED)
+    audit = sub.add_parser("spi-audit", help="read twice, compare and calculate write plan; no writes")
+    audit.add_argument("directory", type=Path, nargs="?", default=INSTALLED)
+    audit.add_argument("--device", required=True)
+    audit.add_argument("--backup", type=Path)
+    restore = sub.add_parser("restore-plan", help="verify full backup and calculate restore; no writes")
+    restore.add_argument("--device", required=True)
+    restore.add_argument("--backup", type=Path, required=True)
     for name in ("update", "restore"):
         sub.add_parser(name, help="unavailable until physical recovery acceptance")
     args = parser.parse_args()
@@ -272,6 +395,12 @@ def main():
             result = update_plan(args.directory, args.medium, args.device, args.backup)
         elif args.command == "backup":
             result = backup(args.device, args.output)
+        elif args.command == "spi-layout":
+            result = spi_layout(args.directory)
+        elif args.command == "spi-audit":
+            result = spi_audit(args.directory, args.device, args.backup)
+        elif args.command == "restore-plan":
+            result = restore_plan(args.device, args.backup)
         else:
             parser.exit(2, "Unavailable: no approved physical flash/recovery procedure.\n")
         print(json.dumps(result, indent=2))

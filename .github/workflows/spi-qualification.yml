@@ -1,0 +1,61 @@
+name: OPI-010-SPI qualification
+on:
+  pull_request:
+    paths:
+      - 'bootloader/**'
+      - 'tests/test_bootloader.py'
+      - 'desktop/config-tui.py'
+      - '.github/workflows/spi-qualification.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  qualify:
+    if: github.repository == 'JstexKU/OpiArch' && (github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Validate backend and TUI regressions
+        run: |
+          python3 tests/test_bootloader.py
+          python3 tests/test_config_tui.py
+          python3 tests/test_setup_tui.py
+          python3 -m py_compile bootloader/opiarch-boot.py desktop/config-tui.py
+      - name: Verify exact original build artifact and SPI layout
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p spi-input spi-evidence
+          curl --fail --silent --show-error --location --retry 1 --proto '=https' --proto-redir '=https' -H "Authorization: Bearer $GH_TOKEN" -o /tmp/spi.zip https://api.github.com/repos/JstexKU/OpiArch/actions/artifacts/16177464299/zip
+          echo 'da23a481cb4a577ec7b019e8f8a10a5c742ab22c65981e98b51507d8288cd6b5  /tmp/spi.zip' | sha256sum -c -
+          unzip -q /tmp/spi.zip -d spi-input
+          (cd spi-input; sha256sum -c SHA256SUMS)
+          test "$(cat spi-input/opiarch-commit.txt)" = b6de7104dadb4c4704730a9fa58937b860efccbe
+          python3 bootloader/opiarch-boot.py spi-layout spi-input | tee spi-evidence/layout.json
+          cp spi-input/u-boot-rockchip-spi.bin.layout.txt spi-evidence/
+          git rev-parse HEAD > spi-evidence/git-commit.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: spi-qualification-${{ github.run_id }}
+          path: spi-evidence/
+          if-no-files-found: error
+          retention-days: 7
+      - name: Stage read-only local tools (no firmware binaries)
+        run: |
+          mkdir -p spi-update/{bootloader,desktop}
+          cp bootloader/opiarch-boot.py spi-update/bootloader/
+          cp desktop/config-tui.py spi-update/desktop/
+          git rev-parse HEAD > spi-update/git-commit.txt
+          (cd spi-update; sha256sum bootloader/* desktop/* git-commit.txt > SHA256SUMS; sha256sum -c SHA256SUMS)
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: opiarch-spi-local-tools-${{ github.run_id }}
+          path: spi-update/
+          if-no-files-found: error
+          retention-days: 7
