@@ -172,16 +172,62 @@ nvme_id() {
     [[ -n ${nvme_block[$name]+x} ]]
 }
 
+process_starttime() {
+    local pid=$1 data
+    local -a fields
+    data=$(capture cat "$PROC/$pid/stat") || return $?
+    [[ $data == "$pid ("*") "* ]] || return 1
+    # comm can contain spaces and parentheses. The fields after its last
+    # closing delimiter start at field 3, making starttime (22) index 19.
+    read -ra fields <<< "${data##*) }"
+    [[ ${fields[19]-} =~ ^[0-9]+$ ]] || return 1
+    printf '%s\n' "${fields[19]}"
+}
+
+process_root_view() (
+    local pid=$1 fd owner=$BASHPID root_id field value
+    exec {fd}< "$PROC/$pid/root" || return 1
+    root_id=$(capture stat -Lc '%d:%i' -- "/proc/$owner/fd/$fd") || return $?
+    [[ $root_id =~ ^[0-9]+:[0-9]+$ ]] || return 1
+    while read -r field value; do
+        if [[ $field == mnt_id: && $value =~ ^[1-9][0-9]*$ ]]; then
+            printf '%s:%s\n' "$root_id" "$value"
+            return 0
+        fi
+    done < "/proc/$owner/fdinfo/$fd"
+    return 1
+)
+
+process_view() {
+    local ns=$1 pid=$2 before after link root
+    before=$(process_starttime "$pid") || return $?
+    link=$(capture readlink -- "$PROC/$pid/ns/mnt") || return $?
+    [[ $link == "mnt:[$ns]" ]] || return 1
+    root=$(process_root_view "$pid") || return $?
+    after=$(process_starttime "$pid") || return $?
+    link=$(capture readlink -- "$PROC/$pid/ns/mnt") || return $?
+    [[ $before == "$after" && $link == "mnt:[$ns]" ]] || return 1
+    printf '%s %s\n' "$before" "$root"
+}
+
+mountinfo_snapshot() {
+    local pid=$1
+    # Preserve the last newline and detect overlong or partial reads. The
+    # observer reads the target's proc file without executing in its root.
+    capture head -c 4194305 -- "$PROC/$pid/mountinfo" && printf .
+}
+
 namespace_inventory() {
-    local list ns pid extra link proc num
+    local list ns pid extra link proc num view
     local -A seen=()
+    local -a rows=()
     list=$(capture lsns -nr -t mnt -o NS,PID) || return $?
     [[ -n $list ]] || return 1
     while read -r ns pid extra; do
         [[ $ns =~ ^[1-9][0-9]*$ && $pid =~ ^[1-9][0-9]*$ && -z $extra && -z ${seen[$ns]+x} ]] || return 1
-        link=$(capture readlink -- "$PROC/$pid/ns/mnt") || return $?
-        [[ $link == "mnt:[$ns]" ]] || return 1
+        view=$(process_view "$ns" "$pid") || return $?
         seen[$ns]=$pid
+        rows+=("$ns $pid $view")
     done <<< "$list"
     # Cross-check all visible live processes, including privileges that could
     # prevent lsns from reporting their namespace.
@@ -192,7 +238,7 @@ namespace_inventory() {
         num=${BASH_REMATCH[1]}
         [[ -n ${seen[$num]+x} ]] || return 1
     done
-    printf '%s\n' "$list"
+    printf '%s\n' "${rows[@]}"
 }
 
 # Examine all mounted Btrfs members, including filesystems with virtual
@@ -225,17 +271,32 @@ failure_reason() {
 }
 
 check_namespaces() {
-    local list=$1 ns pid link mounts line id fs rc separator i root_seen
+    local list=$1 ns pid start root view mounts again line id fs rc separator i root_seen proc link
     local access_errors=0 access_reason= backing_unknown=0 backing_nvme=0 btrfs_seen=0
     local -a fields
-    while read -r ns pid; do
-        mounts=$(capture nsenter --target "$pid" --mount -- cat /proc/self/mountinfo); rc=$?
+    local -A roots=()
+    while read -r ns pid start root; do
+        roots[$ns]=$root
+        view=$(process_view "$ns" "$pid"); rc=$?
+        if ((rc != 0)) || [[ $view != "$start $root" ]]; then
+            access_errors=$((access_errors+1)); access_reason="PID, root or namespace changed before read: $(failure_reason "$rc")"; continue
+        fi
+        mounts=$(mountinfo_snapshot "$pid"); rc=$?
         if ((rc != 0)); then
             access_errors=$((access_errors+1)); access_reason=$(failure_reason "$rc"); continue
         fi
-        if ! link=$(capture readlink -- "$PROC/$pid/ns/mnt") || [[ $link != "mnt:[$ns]" || -z $mounts ]]; then
-            access_errors=$((access_errors+1)); access_reason='namespace changed, was inaccessible or mountinfo was empty'; continue
+        again=$(mountinfo_snapshot "$pid"); rc=$?
+        if ((rc != 0)) || [[ $again != "$mounts" ]]; then
+            access_errors=$((access_errors+1)); access_reason="mountinfo changed or could not be reread: $(failure_reason "$rc")"; continue
         fi
+        view=$(process_view "$ns" "$pid"); rc=$?
+        if ((rc != 0)) || [[ $view != "$start $root" ]]; then
+            access_errors=$((access_errors+1)); access_reason="PID, root or namespace changed after read: $(failure_reason "$rc")"; continue
+        fi
+        if [[ $mounts != *$'\n.' || $mounts == $'\n.' ]] || (("${#mounts}" > 4194305)); then
+            access_errors=$((access_errors+1)); access_reason='mountinfo was empty, incomplete or exceeded the read limit'; continue
+        fi
+        mounts=${mounts%$'\n.'}
         root_seen=0
         while IFS= read -r line; do
             read -ra fields <<< "$line"
@@ -244,8 +305,13 @@ check_namespaces() {
             for ((i=6; i+3<${#fields[@]}; i++)); do
                 if [[ ${fields[i]} == - ]]; then separator=$i; break; fi
             done
-            if [[ ! $id =~ ^[0-9]+:[0-9]+$ ]] || ((separator < 0)); then backing_unknown=1; continue; fi
-            [[ ${fields[4]} == / ]] && root_seen=1
+            if [[ ! $id =~ ^[0-9]+:[0-9]+$ || ! ${fields[0]-} =~ ^[1-9][0-9]*$ ||
+                  ! ${fields[1]-} =~ ^[0-9]+$ || ${fields[3]-} != /* || ${fields[4]-} != /* ]] ||
+               ((separator < 0 || separator+4 != ${#fields[@]})); then
+                backing_unknown=1
+                access_errors=$((access_errors+1)); access_reason='malformed mountinfo record'; continue
+            fi
+            [[ ${fields[4]} == / && ${fields[0]} == "${root##*:}" ]] && root_seen=1
             fs=${fields[separator+1]}
             nvme_id "$id"; rc=$?
             ((rc == 0)) && backing_nvme=1
@@ -259,12 +325,28 @@ check_namespaces() {
                 esac
             fi
         done <<< "$mounts"
-        ((root_seen)) || backing_unknown=1
+        if ((!root_seen)); then
+            backing_unknown=1
+            access_errors=$((access_errors+1)); access_reason='root mount record did not match the observed process root'
+        fi
     done <<< "$list"
+    # mountinfo is filtered to the target process root. A representative
+    # cannot prove coverage for a different root in the same namespace.
+    for proc in "$PROC"/[0-9]*; do
+        [[ -d $proc ]] || continue
+        pid=${proc##*/}
+        if ! link=$(capture readlink -- "$proc/ns/mnt") || [[ ! $link =~ ^mnt:\[([1-9][0-9]*)\]$ ]]; then
+            access_errors=$((access_errors+1)); access_reason='visible process namespace could not be rechecked'; continue
+        fi
+        ns=${BASH_REMATCH[1]}
+        if ! view=$(process_view "$ns" "$pid") || [[ ${view##* } != "${roots[$ns]-}" ]]; then
+            access_errors=$((access_errors+1)); access_reason='a visible process has a different or unverified root view'
+        fi
+    done
     if ((access_errors)); then
         report B.access 'NOT PROVEN' "$access_errors namespace reads unverified. Last issue: $access_reason."
     else
-        report B.access PASS 'Mountinfo read from all enumerated namespaces.'
+        report B.access PASS 'Stable rooted mountinfo read for all enumerated namespaces.'
     fi
     if ((backing_nvme)); then report B.mounts STOP 'NVMe-backed mount observed, including mapped or bound devices.'
     elif ((backing_unknown || access_errors)); then report B.mounts 'NOT PROVEN' 'Unresolved mount backing or incomplete namespace coverage.'
@@ -326,18 +408,46 @@ check_holders() {
     else report B.holders PASS 'No holders observed for enumerated NVMe-backed block devices.'; fi
 }
 
+expected_device_node() {
+    local kind=$1 target=$2 name=${2##*/} sys_id reported major minor
+    [[ $target == "$DEV/$name" && $name =~ ^[A-Za-z0-9._!+-]+$ ]] || return 1
+    case $kind in
+        block)
+            [[ -n ${nvme_block[$name]+x} ]] && is_block_node "$target" || return 1
+            read -r sys_id < "$SYS/class/block/$name/dev" || return 1
+            [[ $sys_id =~ ^[0-9]+:[0-9]+$ && ${block_by_id[$sys_id]-} == "$name" ]] || return 1 ;;
+        controller)
+            [[ $name =~ ^nvme[0-9]+$ ]] && is_character_node "$target" || return 1
+            read -r sys_id < "$SYS/class/nvme/$name/dev" || return 1 ;;
+        generic)
+            [[ $name =~ ^ng[0-9]+n[0-9]+$ ]] && is_character_node "$target" || return 1
+            read -r sys_id < "$SYS/class/nvme-generic/$name/dev" || return 1 ;;
+        mtd)
+            [[ $name == mtd0 || $name == mtd0ro ]] || return 1
+            is_character_node "$target" || return 1
+            read -r sys_id < "$SYS/class/mtd/mtd0/dev" || return 1
+            [[ $sys_id == 90:0 ]] || return 1
+            [[ $name != mtd0ro ]] || sys_id=90:1 ;;
+        *) return 1 ;;
+    esac
+    reported=$(capture stat -c '%t:%T' -- "$target") || return 1
+    [[ $reported =~ ^([a-fA-F0-9]{1,8}):([a-fA-F0-9]{1,8})$ ]] || return 1
+    major=${BASH_REMATCH[1]} minor=${BASH_REMATCH[2]}
+    [[ $sys_id == "$((16#$major)):$((16#$minor))" ]]
+}
+
 check_consumers() {
     local step=$1 kind=$2 target rc out issue=
     shift 2
     for target; do
-        if [[ $kind == block ]]; then
-            is_block_node "$target" || { issue='Expected block node missing or invalid.'; continue; }
-        else
-            is_character_node "$target" || { issue='Expected character node missing or invalid.'; continue; }
+        if ! expected_device_node "$kind" "$target"; then
+            issue='Expected device path, type or major/minor could not be verified.'
+            continue
         fi
-        out=$(timeout 15 fuser -- "$target" 2>&1); rc=$?
+        out=$(timeout 15 fuser "$target" 2>&1); rc=$?
         if ((rc == 0)); then report "$step" STOP 'An active device consumer was observed.'; return; fi
-        if ((rc != 1)) || [[ -n $out ]]; then issue="fuser: $(failure_reason "$rc")."; fi
+        if ((rc != 1)) || [[ -n $out ]]; then issue="fuser: $(failure_reason "$rc")."
+        elif ! expected_device_node "$kind" "$target"; then issue='Device identity changed after the consumer check.'; fi
     done
     if [[ -n $issue ]]; then report "$step" 'NOT PROVEN' "$issue"
     else report "$step" PASS 'No consumer reported for enumerated nodes. This is not proof of exclusive access.'; fi
@@ -357,9 +467,9 @@ check_controller_nodes() {
     if ((${#nvme_devices[@]} && ! ${#controllers[@]})); then
         report B.controllers 'NOT PROVEN' 'NVMe block devices exist but no controller was enumerated.'
     else
-        check_consumers B.controllers char "${controllers[@]}"
+        check_consumers B.controllers controller "${controllers[@]}"
     fi
-    if ((${#generic[@]})); then check_consumers B.generic char "${generic[@]}"
+    if ((${#generic[@]})); then check_consumers B.generic generic "${generic[@]}"
     elif ((${#nvme_devices[@]})) && [[ ! -r $SYS/class/nvme-generic || ! -x $SYS/class/nvme-generic ]]; then
         report B.generic 'NOT PROVEN' 'NVMe generic class unavailable for inspection.'
     else report B.generic PASS 'No NVMe generic class entries observed.'; fi
@@ -368,7 +478,7 @@ check_controller_nodes() {
 check_isolation() {
     local first again first_blocks rc step overall=PASS
     local -a stages=(inventory namespaces access mounts btrfs swap holders block controllers generic mtd repeat)
-    if ! have timeout lsblk lsns nsenter stat readlink cat fuser; then
+    if ! have timeout lsblk lsns stat readlink cat head fuser; then
         report B.inventory 'NOT PROVEN' 'One or more required inventory or consumer utilities are missing.'
     else
         block_inventory; rc=$?
@@ -388,12 +498,12 @@ check_isolation() {
             check_holders
             check_consumers B.block block "${nvme_devices[@]}"
             check_controller_nodes
-            check_consumers B.mtd char "$DEV/mtd0" "$DEV/mtd0ro"
+            check_consumers B.mtd mtd "$DEV/mtd0" "$DEV/mtd0ro"
             if [[ ${status[B.namespaces]} == PASS ]]; then
                 first_blocks=$block_generation
                 again=$(namespace_inventory); rc=$?
                 if ((rc != 0)); then report B.repeat 'NOT PROVEN' "Repeat namespace enumeration failed: $(failure_reason "$rc")."
-                elif [[ $first != "$again" ]]; then report B.repeat 'NOT PROVEN' 'Namespace or representative PID inventory changed between observations.'
+                elif [[ $first != "$again" ]]; then report B.repeat 'NOT PROVEN' 'Namespace or representative PID, start time or root changed between observations.'
                 elif ! block_inventory || [[ $first_blocks != "$block_generation" ]]; then
                     report B.repeat 'NOT PROVEN' 'Block device inventory or dependencies changed or could not be rechecked.'
                 else report B.repeat PASS 'Namespace and block device inventories stable across the observations.'; fi

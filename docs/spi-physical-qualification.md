@@ -42,7 +42,7 @@ printf '%s\n' "$stage"
 
 ### Orange Pi · Bash on a local HDMI VT
 
-End the transfer SSH session. From the physical console, find a free VT and check active login sessions. The final line below is an example **only if VT8 is free**. Substitute the verified number. Do not use the already active TTY, a graphical session's VT or the force option. A root shell reached via `sudo -i` on a pseudo-terminal does not pass F. The example uses `openvt` to open a real Linux VT without changing GDM, Phosh or sudo policy.
+Repeat collection in the existing RAM Recovery session without rebooting. End the transfer SSH session. From the physical console, find a free VT and check active login sessions. The final line below is an example **only if VT8 is free**. Substitute the verified number. Do not use the already active TTY, a graphical session's VT or the force option. A root shell reached via `sudo -i` on a pseudo-terminal does not pass F. The example uses `openvt` to open a real Linux VT without changing GDM, Phosh or sudo policy.
 
 ```bash
 sudo fgconsole --next-available
@@ -50,16 +50,16 @@ loginctl list-sessions
 sudo openvt -c 8 -s -w -- /bin/bash --noprofile --norc -i
 ```
 
-In that root VT, substitute the staging path and the two public CI values. All created files on the board stay under tmpfs. The collector keeps its original interactive hidden input when `--reference-file` is omitted. Add `--snapshot-parent` and `--snapshot` only for paths that actually exist. Capture the sanitized report with the following block. The pipeline keeps the collector in the foreground VT and preserves its exit status independently of `tee`. A failed `tee` returns 125.
+In that root VT, substitute the staging path and the two public CI values. All files created on the board stay in a new root-owned tmpfs directory. Earlier reports are preserved. The collector keeps its original interactive hidden input when `--reference-file` is omitted. Add `--snapshot-parent` and `--snapshot` only for paths that actually exist. Capture the sanitized report with the following block. The pipeline keeps the collector in the foreground VT and preserves its exit status independently of `tee`. A failed `tee` returns 125.
 
 ```bash
 stage=/run/user/1000/opiarch-spi.REPLACE
 public_manifest=REPLACE_WITH_PUBLIC_CI_SHA256SUMS_DIGEST
 commit=REPLACE_WITH_EXACT_PUBLIC_TOOLS_COMMIT
-root=/run/opiarch-spi-readonly
 [ "$(findmnt -rn -T /run -o FSTYPE,TARGET)" = 'tmpfs /run' ] || exit 1
 umask 077
-mkdir -m 700 -- "$root" && mkdir -m 700 -- "$root/bootloader" || exit 1
+root=$(mktemp -d /run/opiarch-spi-isolation.XXXXXX) || exit 1
+mkdir -m 700 -- "$root/bootloader" || exit 1
 for file in SHA256SUMS git-commit.txt original.sha256 opiarch-boot.py opiarch-spi-readonly-qualification.sh; do
     case $file in
         opiarch-*) target="$root/bootloader/$file" ;;
@@ -83,14 +83,15 @@ else
     rc=("${PIPESTATUS[@]}")
 fi
 printf 'collector=%s tee=%s\n' "${rc[0]}" "${rc[1]}"
+printf 'report=%s/report.txt\n' "$root"
 (( rc[1] == 0 )) || exit 125
 (exit "${rc[0]}")
 ```
 
-After collection, retrieve the sanitized report from gigarch using SSH. This reads the already captured report. It does not run the collector over SSH.
+After collection, retrieve the sanitized report from gigarch using SSH. Substitute the directory printed on the `report=` line. This reads the already captured report. It does not run the collector over SSH.
 
 ```fish
-ssh -t andrew@opiarch 'sudo cat -- /run/opiarch-spi-readonly/report.txt'
+ssh -t andrew@opiarch 'sudo cat -- /run/opiarch-spi-isolation.REPLACE/report.txt'
 ```
 
 Share the A.installed/A.temporary and B subcheck lines as well as the final A–G table. B reports observed conditions only. Empty `fuser` output does not establish exclusive access.
@@ -121,3 +122,11 @@ Share the A.installed/A.temporary and B subcheck lines as well as the final A–
 The owner verified the pinned Recovery ZIP and loader, observed DownloadBoot and the exact runtime marker, SD root/boot and tmpfs at `/run`. NOR reported 16 MiB and 4096-byte erase sectors. Two full collector reads matched. The physical NOR digest matched the private original off-board. The original and qualification Linux MTD files compare byte for byte. NVMe was visible and unmounted in the observed view, swap was zram only, and the root Btrfs had one SD member. The original collector left B **NOT PROVEN** across 14 mount namespaces. Its aggregate message does not establish the failing subcheck. Independent custody across two physical media and D/E/G remain open.
 
 Recomparison of the private files confirms that the two early MaskROM readbacks are identical and differ from the Linux original at 156,902 byte positions. The first and last differences are `0x8000` and `0x37bc2`, within the prior `0x8000–0x37fff` discrepancy window documented in [RAM Recovery](ram-recovery.md). This is consistent with the earlier loader read issue. Repeatability alone does not establish equivalence to Linux MTD. Use the verified Linux original for C. No physical SPI write was performed.
+
+## Observed evidence from the second session
+
+On Orange Pi 3B v2.1, A.installed remained **NOT PROVEN** because of the old backend's missing field. A.temporary, A, C and F passed: the temporary backend confirmed both gates were closed, two complete NOR reads matched the Linux MTD original and the session used local root VT8. The private reference from tmpfs worked. B.inventory, B.namespaces, B.swap, B.holders and B.repeat passed. The overall result remained **NOT PROVEN**, `collector=1`, `tee=0`. D, E and G remain open.
+
+B.access returned 127 because the old collector tried to run `cat` through `nsenter` and that executable was absent under the `kdevtmpfs` process root. The observer could directly read its one-record `/proc/PID/mountinfo`. The updated collector reads procfs from the observer with a timeout, checks PID, start time, namespace and root mount before and after the reads, then evaluates every entry. Linux filters mountinfo to the target process root. A different or unverified root for another visible process in the same namespace remains **NOT PROVEN**. One record can pass only after completeness, root and backing checks.
+
+On the board `fuser -- DEVICE` returned exit 1 with usage text. `fuser DEVICE` on seven verified nodes returned exit 1 with empty output. The collector omits the separator and verifies the absolute device path, character/block type and sysfs major/minor. Empty output is limited observational evidence. Errors, timeouts and unexpected output remain **NOT PROVEN**. A successful B cannot prove exclusive write control. No physical write was performed.
