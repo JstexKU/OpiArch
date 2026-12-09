@@ -35,40 +35,31 @@ Expected: Orange Pi 3B v2.1 / RK3566; the exact Recovery version above; root on 
 
 The DT version string is a useful runtime marker, not cryptographic attestation of the loaded image. Preserve the exact Recovery ZIP digest and CI run separately.
 
-## B. Prove that NVMe is not mounted, swapped, or held
+Before starting the session, verify the Recovery artifact on the workstation using the exact ZIP digest, validated file inventory and loader checksum in [RAM Recovery](ram-recovery.md). After the session, retain privately the loader verification, MaskROM/DownloadBoot operator record and the matching runtime marker. A matching DT marker alone is **NOT PROVEN** for provenance. Read-only evidence may confirm the observed boot route; cryptographic attestation of the running chain remains a separate requirement.
+
+## B. Inspect NVMe and MTD consumers in the Recovery session
 
 ```sh
 lsblk -e7 -o NAME,PATH,TYPE,SIZE,RO,TRAN,FSTYPE,MOUNTPOINTS,PKNAME,MAJ:MIN
-printf '\nACTIVE SWAP:\n'
 cat /proc/swaps
-printf '\nMOUNT NAMESPACES:\n'
-sudo lsns -t mnt -o NS,PID,COMMAND
+readlink /proc/self/ns/mnt /proc/1/ns/mnt
+sudo lsns -t mnt -o NS,PID
 ```
 
-For every distinct mount namespace/PID shown by `lsns`, inspect its mounts (replace PID with the listed representative PID):
+For each distinct namespace, enter it read-only using a numeric representative PID from the inventory. Compare mount major/minor numbers and their device ancestors against the complete NVMe inventory, including mapper devices and bind mounts:
 
 ```sh
-sudo nsenter -t PID -m -- findmnt -rn -o SOURCE,TARGET,FSTYPE
+sudo nsenter --target PID --mount -- findmnt -rn -o MAJ:MIN,SOURCE,TARGET,FSTYPE
 ```
 
-Check block-device holders and processes:
+For each exact NVMe device or partition identified above, substitute its kernel name for `KERNEL_NAME` and its path for `DEVICE_PATH`:
 
 ```sh
-for d in /sys/class/block/nvme0n1*/holders; do
-    [ -d "$d" ] || continue
-    printf '%s\n' "$d"
-    find "$d" -mindepth 1 -maxdepth 1 -printf '%f\n'
-done
-if command -v fuser >/dev/null 2>&1; then
-    sudo fuser -v /dev/mtd0 /dev/mtd0ro /dev/nvme0n1 /dev/nvme0n1p1 /dev/nvme0n1p2 || true
-else
-    echo 'fuser unavailable: process-consumer check incomplete'
-fi
+find /sys/class/block/KERNEL_NAME/holders -mindepth 1 -maxdepth 1 -print
+sudo fuser -v -- DEVICE_PATH /dev/mtd0 /dev/mtd0ro
 ```
 
-Expected: no NVMe mount in any namespace, no NVMe swap entry, no holders, and no unexpected process using MTD/NVMe. Adapt device names only after reading `lsblk`; never infer them. If a namespace cannot be inspected, a tool is missing, or a consumer is present, mark this gate **NOT PROVEN**.
-
-Current backend runtime check only inspects the initial namespace's `lsblk` mountpoints. This manual check is additional evidence, not proof against a privileged process racing the check or an external writer.
+PASS for the observed session requires no NVMe-backed mount or swap, no holders and no unexpected consumers, and a complete inventory without inspection errors. Distinguish an empty result from an unavailable tool, inaccessible namespace, disappearing PID or device; such gaps are **NOT PROVEN**. The backend checks only the mount view of its calling process. This inspection is point-in-time evidence. Exclusive writer isolation remains **NOT PROVEN**.
 
 ## C. Verify MTD identity and read-only stability
 
@@ -81,13 +72,14 @@ done
 readlink -f /sys/class/mtd/mtd0
 ls -l /dev/mtd0 /dev/mtd0ro
 stat -c '%F %t:%T %a %n' /dev/mtd0 /dev/mtd0ro
-h1=$(sudo sha256sum /dev/mtd0ro | awk '{print $1}')
-h2=$(sudo sha256sum /dev/mtd0ro | awk '{print $1}')
+h1=$(sudo sha256sum /dev/mtd0ro) || exit 1
+h2=$(sudo sha256sum /dev/mtd0ro) || exit 1
+test -n "$h1" && test -n "$h2" || exit 1
 test "$h1" = "$h2"
 echo 'Two full read-only MTD reads match; digest intentionally not printed.'
 ```
 
-Expected reference topology: exactly one whole NOR `mtd0`, name `spi4.0`, size 16777216, erase size 4096, offset absent/zero as previously observed, sysfs path `/sys/devices/platform/fe300000.spi/spi_master/spi4/spi4.0/mtd/mtd0`. Use `/dev/mtd0ro` for reads. Do not open `/dev/mtd0` for writing.
+Expected reference topology: exactly one whole NOR `mtd0`, name `spi4.0`, size 16777216, erase size 4096, offset attribute absent, as required by the current backend, sysfs path `/sys/devices/platform/fe300000.spi/spi_master/spi4/spi4.0/mtd/mtd0`. Use `/dev/mtd0ro` for reads. Do not open `/dev/mtd0` for writing.
 
 Compare the two-read digest locally with the independently retained original 16 MiB backup. Keep the digest private; do not paste it into public issues or PRs. If the hashes differ, stop. A matching hash proves equality to that backup, not that the backup itself is a correct or independently recoverable backup.
 
@@ -103,42 +95,36 @@ fi
 
 Record the hash privately and compare it after a cold boot. Do not publish the serial or its hash. This only tests repeatability of a DT-provided value; it does not establish that the value is unique, immutable, sourced from a trusted eFuse, or bound to the physical board. Verify the source against the exact board/SoC documentation and, if possible, an independent hardware identity. Until that is established and independently reviewed, keep `QUALIFIED_SPI_BOARD_IDS = ()`.
 
-## E. Inspect the approval-receipt persistence domain (read-only)
+## E. Inspect snapshot, journal and approval-receipt storage
+
+Set `snapshot_parent` to the intended existing snapshot parent on the qualified SD. The journal lives inside the snapshot directory. Inspect the existing parent and receipt directory without creating anything:
 
 ```sh
-findmnt -T /var/lib
-if [ -d /var/lib/opiarch/spi-used-approvals ]; then
-    stat -c '%U:%G %a %F %n' /var/lib/opiarch/spi-used-approvals
-    findmnt -T /var/lib/opiarch/spi-used-approvals
-else
-    echo 'SPI receipt directory is absent'
-fi
+snapshot_parent=/path/to/existing/snapshot-parent
+receipt=/var/lib/opiarch/spi-used-approvals
+findmnt -rn -T / -o SOURCE,FSTYPE,MAJ:MIN,TARGET
+for directory in "$snapshot_parent" "$receipt"; do
+    if [ ! -d "$directory" ] || [ -L "$directory" ]; then
+        printf 'NOT PROVEN: %s\n' "$directory"
+        continue
+    fi
+    namei -l -- "$directory"
+    stat -c '%u:%g %a %F %n' -- "$directory"
+    findmnt -rn -T "$directory" -o SOURCE,FSTYPE,MAJ:MIN,TARGET
+done
 ```
 
-The receipt directory must exist, be root-owned and mode 0700, and reside on persistent microSD storage—not tmpfs, NVMe, or an overlay whose persistence is unknown. Do not create the directory during this read-only pass. Absence, wrong ownership/mode, or an uncertain mount is **NOT PROVEN**.
+Storage location PASS requires each existing directory to resolve through root-owned, non-writable-to-others, non-symlink ancestors to the intended persistent SD filesystem. The receipt directory must be root-owned and private (0700). Confirm the underlying physical device using the complete inventory from B. A missing directory, ambiguous mapping, tmpfs, multi-device filesystem with uncertain backing, overlay or NVMe is **NOT PROVEN**. Mount and ownership checks establish location only. Journal and receipt survival after interruption or loss of power remains **NOT PROVEN**.
 
-Even if the mount is persistent, this inspection does not prove fsync/power-loss durability. A separate SD-only sentinel test may be planned later with explicit consent: create a non-approval test file in that directory, fsync the file and directory, perform a clean power cycle, verify it remains, then remove it and fsync the directory. This test must first confirm the directory is on SD. It must not use a 32-hex approval ID and must never create a real approval receipt. It is not part of this read-only procedure and does not qualify sudden power-loss behavior.
+## F. Check remaining original SPI layout questions offline
 
-## F. Resolve the old Armbian U-Boot environment/layout blocker offline
-
-Use the private original SPI backup on the workstation, not a live write tool:
+The exact modern Armbian package config matched to the original prefix has `CONFIG_ENV_IS_NOWHERE=y` and no persistent SPI/MMC environment. See the [binary comparison](spi-binary-comparison.md). Keep this finding scoped to that build. Legacy FIT environment settings and other unclassified bytes remain open. The local heuristic scan below reports candidates without publishing environment values. An empty result cannot establish that historical environment or metadata is absent.
 
 ```sh
 python3 bootloader/spi-approval.py scan /path/to/private/spi-original.bin
 ```
 
-The scanner is heuristic. No CRC-valid candidate at the offsets/sizes it checks does **not** prove that no environment exists.
-
-Obtain the exact installed Armbian U-Boot package/build revision, its patched source/configuration, and any installed `/etc/fw_env.config` from the old system or its exact package. Inspect the files offline/read-only. Record at least:
-
-- `CONFIG_ENV_IS_IN_*`, `CONFIG_ENV_OFFSET`, `CONFIG_ENV_SIZE`, `CONFIG_ENV_SECT_SIZE`;
-- redundant environment settings and `CONFIG_ENV_OFFSET_REDUND`;
-- `/etc/fw_env.config` device, offsets, size and redundancy;
-- any vendor metadata or boot-selection data in the proposed update interval `[0x000000,0x1B2000)`.
-
-Do not run `fw_setenv`, `saveenv`, or any environment-writing command. Do not guess offsets or infer the old build from the current Armbian recipe or the new OpiArch config. If the exact old config/package and environment backend cannot be established, the old-layout gate remains **NO-GO**. Any old environment/metadata intersecting the update interval must be explicitly preserved or migrated in a separately reviewed design.
-
-The pinned engineering candidate has payload `[0,0x1B1600)` and a maximum update erase extent `[0,0x1B2000)`; this arithmetic is not approval to erase that interval.
+PASS for the matched modern config requires the package-to-prefix match and exact packaged configuration. Mark legacy dependencies **NOT PROVEN** where evidence is incomplete. Keep the candidate payload `[0,0x1B1600)` and the erase cap `[0,0x1B2000)`. Preserve unknown data and both legacy slots outside the cap.
 
 ## G. Local-console and backup readiness
 
@@ -155,6 +141,16 @@ The backend accepts a foreground local Linux virtual terminal (`/dev/tty1`, etc.
 On the workstation, verify that the private original backup is exactly 16777216 bytes, root/user access is restricted as appropriate, its SHA256 matches the retained record, and a second copy exists on a physically separate medium. Do not upload the raw dump or its private digest to GitHub. No new backup needs to be written to the board for this procedure.
 
 ## Acceptance record and stop conditions
+
+| Check | PASS condition for the observed session |
+| --- | --- |
+| A · Recovery | Exact files and launch record checked. Version and root/boot sources match. |
+| B · NVMe and MTD | Complete inventory with no unexpected consumers. |
+| C · NOR | One whole NOR with the expected geometry and both read hashes matching the private original. |
+| D · Board | Hardware identity source established and linked to this unit. |
+| E · Storage | Snapshot, journal and approval receipts resolve to qualified SD storage. |
+| F · Layout | Evidence applies to the exact installed build. Unknown historical dependencies are recorded separately. |
+| G · Console and backup | Local foreground virtual terminal and verified copy on a separate physical medium. |
 
 Record only sanitized results: board model/revision, Recovery marker, root/boot source, MTD geometry/path, whether all mount namespaces were inspected, NVMe swap/holders/consumers, whether two MTD read hashes match the private original, whether the DT identity is repeatable, receipt-directory mount/permissions, exact old U-Boot evidence availability, and local TTY result. Redact serial numbers, raw dumps, private hashes, approval data and network credentials.
 
