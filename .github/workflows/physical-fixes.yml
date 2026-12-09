@@ -1,16 +1,8 @@
-name: OPI-010-FIX-04.1 TUI polish
+name: OPI-010 Alpha frozen image candidates
 on:
   pull_request:
     paths:
-      - 'desktop/**'
-      - 'tests/test_control_center*'
-      - 'tests/test_desktop.py'
-      - 'tests/test_setup_tui.py'
-      - 'tests/dialog-smoke.py'
-      - 'tests/test_config_tui.py'
-      - 'config/opiarch-config.py'
-      - 'scripts/install-fix04.py'
-      - 'config/opiarch-firstboot.py'
+      - 'installer/alpha-freeze.json'
       - 'scripts/update-ux-image.sh'
       - 'installer/ux-inputs.json'
       - '.github/workflows/physical-fixes.yml'
@@ -23,7 +15,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   candidate:
-    if: github.repository == 'JstexKU/OpiArch' && github.event_name == 'workflow_dispatch'
+    if: github.repository == 'JstexKU/OpiArch' && (github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 60
     strategy:
@@ -43,6 +35,7 @@ jobs:
           mkdir -p ux-logs
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends gdisk dosfstools btrfs-progs zstd dialog
+          python3 -c 'import json,subprocess; d=json.load(open("installer/alpha-freeze.json")); assert subprocess.check_output(["git","rev-parse","HEAD^{tree}:desktop"], text=True).strip() == d["desktop_tree"]'
           python3 tests/test_firstboot.py
           python3 tests/test_fix02.py
           python3 tests/test_setup_tui.py

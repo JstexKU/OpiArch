@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "accepted_commit": "18852b52648c851b23277070ce4f4837646eab3d",
+  "desktop_tree": "4b117b0e28351074ee8c28a7da4bf546e3b53196",
+  "accepted_ci": 48202024180,
+  "source_run": 48198812938,
+  "local_update_artifact": 16235363659,
+  "physical_tui_checks_passed": 9,
+  "physical_tui_checks_total": 9,
+  "public_release": false
+}
