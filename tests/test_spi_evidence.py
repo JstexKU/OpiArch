@@ -71,6 +71,38 @@ class ProcTests(unittest.TestCase):
         self.assertIn("B.access | PASS |", self.audit())
         self.assertIn("2 namespaces, 4 rooted views", self.audit())
 
+    def test_nullfs_requires_pinned_readonly_root_and_cwd(self):
+        path = self.proc / "2/task/2"
+        root = (os.makedev(0, 4), 1, 12)
+        task = ev.Task(20, True, 10, root)
+        good = (root, "4e554c4c", True)
+        different = ((root[0], root[1] + 1, root[2]), "4e554c4c", True)
+        for label, root_info, cwd_info, current, expected in (
+            ("valid", good, good, task, True),
+            ("different cwd", good, different, task, False),
+            ("changed root", different, different, task, False),
+            ("writable", (root, "4e554c4c", False), (root, "4e554c4c", False), task, False),
+            ("wrong magic", (root, "1021994", True), (root, "1021994", True), task, False),
+            ("changed task", good, good, ev.Task(21, True, 10, root), False),
+        ):
+            with (self.subTest(label=label),
+                  patch.object(ev.subprocess, "run", return_value=SimpleNamespace(stdout="4e554c4c\n")),
+                  patch.object(ev, "task_view", return_value=current),
+                  patch.object(ev, "pinned_root", side_effect=[root_info, cwd_info])):
+                self.assertEqual(ev.empty_kernel_view(path, task), expected)
+        with patch.object(ev.subprocess, "run") as run:
+            self.assertFalse(ev.empty_kernel_view(path, ev.Task(20, False, 10, root)))
+            run.assert_not_called()
+        with (patch.object(ev.subprocess, "run", return_value=SimpleNamespace(stdout="4e554c4c\n")),
+              patch.object(ev, "task_view", side_effect=[task, ev.Task(21, True, 10, root)]),
+              patch.object(ev, "pinned_root", side_effect=[good, good])):
+            self.assertFalse(ev.empty_kernel_view(path, task))
+        with (patch.object(ev.subprocess, "run", return_value=SimpleNamespace(stdout="4e554c4c\n")),
+              patch.object(ev, "task_view", return_value=task),
+              patch.object(ev, "pinned_root", side_effect=PermissionError(errno.EACCES, "test"))):
+            with self.assertRaises(PermissionError):
+                ev.empty_kernel_view(path, task)
+
     def test_empty_kernel_namespace_without_other_coverage(self):
         self.add(1, 1, 10, (4, 1, 21), BTRFS)
         self.add(3, 3, 11, (7, 1, 12), b"", kernel=True)

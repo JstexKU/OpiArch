@@ -152,7 +152,38 @@ def empty_kernel_view(path, task):
         ["stat", "-fLc", "%t", "--", str(path / "root")],
         capture_output=True, timeout=3, text=True, check=True,
     )
-    return result.stdout.strip().lower() in {"1021994", "858458f6"}
+    if result.stdout.strip().lower() in {"1021994", "858458f6"}:
+        return True
+    # Newer Linux gives kernel threads a private nullfs root and cwd.
+    # Do not accept the magic alone or treat nullfs as a generic safe mount.
+    if result.stdout.strip().lower() != "4e554c4c":
+        return False
+    if task_view(path) != task:
+        return False
+    root = pinned_root(path / "root")
+    cwd = pinned_root(path / "cwd")
+    return (root == cwd and root[0] == task.root and root[1] == "4e554c4c"
+            and root[2] and task_view(path) == task)
+
+
+def pinned_root(path):
+    """Observe the identity and filesystem of the same pinned directory."""
+    fd = os.open(path, os.O_PATH | os.O_DIRECTORY | os.O_CLOEXEC)
+    try:
+        info = os.fstat(fd)
+        fdinfo = bounded(Path(f"/proc/self/fdinfo/{fd}"), 8192)
+        match = re.search(rb"^mnt_id:\s*([1-9][0-9]*)$", fdinfo, re.M)
+        if not match:
+            raise Unproven("root mount ID unavailable")
+        result = subprocess.run(
+            ["stat", "-fLc", "%t", "--", f"/proc/self/fd/{fd}"],
+            pass_fds=(fd,), capture_output=True, timeout=3, text=True, check=True,
+        )
+        return ((info.st_dev, info.st_ino, int(match[1])),
+                result.stdout.strip().lower(),
+                bool(os.fstatvfs(fd).f_flag & os.ST_RDONLY))
+    finally:
+        os.close(fd)
 
 
 def fd_consumer(path, devices, nvme):
