@@ -1,0 +1,331 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-only
+"""Permanent local/SSH configuration frontend. Never executes arbitrary shell text."""
+import importlib.machinery
+import importlib.util
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tempfile
+
+LIB = Path("/usr/lib/opiarch")
+BIN = Path("/usr/bin")
+
+
+def load(name, path):
+    loader = importlib.machinery.SourceFileLoader(name, str(path))
+    spec = importlib.util.spec_from_loader(name, loader)
+    result = importlib.util.module_from_spec(spec)
+    loader.exec_module(result)
+    return result
+
+
+# Read-only commands are fixed allowlist entries. No arbitrary shell evaluation.
+READ = {
+    "system": ("localectl", "status"),
+    "time": ("timedatectl", "status"),
+    "network": ("nmcli", "device", "status"),
+    "routes": ("ip", "route"),
+    "bluetooth": ("bluetoothctl", "show"),
+    "ssh": ("systemctl", "status", "sshd.service", "--no-pager"),
+    "mirrors": ("cat", "/etc/pacman.d/mirrorlist"),
+    "inventory": ("opiarch-inventory",),
+    "desktop": ("opiarch-desktop", "status"),
+    "disks": ("lsblk", "-o", "NAME,SIZE,FSTYPE,TYPE,MOUNTPOINTS"),
+    "zram": ("zramctl",),
+    "boot": ("opiarch-boot", "status"),
+    "migration": ("opiarch-install", "plan"),
+    "failed": ("systemctl", "--failed", "--no-pager"),
+    "journal": ("journalctl", "-b", "-p", "err", "-n", "100", "--no-pager"),
+    "packages": ("pacman", "-Qk", "linux-opiarch", "opiarch-kernel-hooks", "uboot-opiarch"),
+    "firmware": ("python", "/usr/lib/opiarch/firmware/check-pacman-paths.py"),
+}
+WRITE = {
+    "rank": ("opiarch-mirrors",),
+    "upgrade": ("pacman", "-Syu"),
+    "cache": ("pacman", "-Sc"),
+    "expand": ("opiarch-storage", "expand"),
+    "bt_on": ("bluetoothctl", "power", "on"),
+    "bt_off": ("bluetoothctl", "power", "off"),
+    "reboot": ("systemctl", "reboot"),
+    "poweroff": ("systemctl", "poweroff"),
+}
+
+
+def command(args):
+    return [str(BIN / args[0]), *args[1:]]
+
+
+def boot_guard():
+    # Keep the existing backend's full-upgrade policy and refuse a missing boot.
+    if subprocess.run(command(("findmnt", "--fstab", "--mountpoint", "/boot")),
+                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0:
+        subprocess.run(command(("mountpoint", "-q", "/boot")), check=True)
+
+
+def remote():
+    # A sudo environment may drop SSH_CONNECTION; PTYs are conservatively
+    # treated as remote for connection/power warnings.
+    try:
+        return not re.fullmatch(r"/dev/tty[1-9][0-9]*", os.ttyname(sys.stdin.fileno()))
+    except OSError:
+        return True
+
+
+def safe_output(value):
+    # Do not let journal entries or external SSIDs inject terminal control codes.
+    return "".join(c if c.isprintable() or c in "\n\t" else "?" for c in value)
+
+
+def parallel_config(text, count):
+    if not isinstance(count, int) or not 1 <= count <= 10:
+        raise ValueError("ParallelDownloads must be 1..10")
+    lines = text.splitlines()
+    start = lines.index("[options]")
+    end = next((i for i in range(start + 1, len(lines)) if re.match(r"^\s*\[", lines[i])), len(lines))
+    matches = [i for i in range(start + 1, end) if re.match(r"^\s*#?\s*ParallelDownloads\s*=", lines[i])]
+    if matches:
+        lines[matches[0]] = f"ParallelDownloads = {count}"
+        for i in reversed(matches[1:]):
+            del lines[i]
+    else:
+        lines.insert(start + 1, f"ParallelDownloads = {count}")
+    return "\n".join(lines) + "\n"
+
+
+class Center:
+    def __init__(self, frontend, base, desktop):
+        self.frontend = frontend
+        self.ui = frontend.Wizard("OpiArch Config")
+        self.base = base
+        self.desktop = desktop
+        self.ui.ru = os.environ.get("LANG", "").startswith("ru")
+
+    def tr(self, en, ru):
+        return self.ui.tr(en, ru)
+
+    def view(self, title, output):
+        # Private transient file; no persistent diagnostic or secret logs.
+        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8") as file:
+            file.write(safe_output(output))
+            file.flush()
+            cols, rows = self.frontend.terminal_size()
+            self.ui.dialog("--title", title, "--textbox", file.name,
+                           str(max(8, rows - 2)), str(max(36, min(cols - 4, 100))))
+
+    def read(self, key):
+        p = subprocess.run(command(READ[key]), stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                           text=True, errors="replace", timeout=30)
+        self.view(key, f"Exit: {p.returncode}\n\n{p.stdout}")
+
+    def execute(self, args, warning, *, guard=False):
+        if not self.ui.confirm(warning + "\n\n" + " ".join(args)):
+            return
+        if guard:
+            boot_guard()
+        subprocess.run(command(args), check=True)
+        self.ui.message("Operation completed.", "Операция завершена.")
+
+    def write(self, key):
+        warnings = {
+            "rank": self.tr("Rank reachable mirrors and replace the mirrorlist?", "Подобрать зеркала и заменить mirrorlist?"),
+            "upgrade": self.tr("Full signed system upgrade; may update stock kernel. Continue?", "Полное подписанное обновление; возможно обновление штатного ядра. Продолжить?"),
+            "cache": self.tr("Remove old package cache? This reduces rollback options.", "Удалить старый кэш пакетов? Возможности отката уменьшатся."),
+            "expand": self.tr("Expand current SD only using the guarded storage backend? Back up first.", "Расширить только текущую SD штатным механизмом? Сначала сделайте резервную копию."),
+            "bt_on": self.tr("Enable Bluetooth radio?", "Включить Bluetooth?"),
+            "bt_off": self.tr("Disable Bluetooth radio? Devices will disconnect.", "Выключить Bluetooth? Устройства отключатся."),
+            "reboot": self.tr("Reboot? All sessions will disconnect.", "Перезагрузить? Все сеансы будут отключены."),
+            "poweroff": self.tr("Power off? Physical access may be required to restart.", "Выключить? Для запуска может потребоваться физический доступ."),
+        }
+        self.execute(WRITE[key], warnings[key], guard=key == "upgrade")
+
+    def system(self, key):
+        def current(path, prefix, default):
+            try:
+                for line in Path(path).read_text().splitlines():
+                    if line.startswith(prefix):
+                        return line[len(prefix):].strip().strip('"')
+            except OSError:
+                pass
+            return default
+        host = Path("/etc/hostname").read_text().strip()
+        locale = current("/etc/locale.conf", "LANG=", "en_US.UTF-8")
+        zone = str(Path("/etc/localtime").resolve().relative_to("/usr/share/zoneinfo"))
+        layout = current("/etc/vconsole.conf", "KEYMAP=", "us")
+        if key == "hostname":
+            host = self.base.hostname(self.ui.dialog("--inputbox", self.tr("Hostname", "Имя устройства"), "0", "0", host).strip())
+        elif key == "locale":
+            locale = self.ui.search(self.tr("Locale", "Язык системы"), self.frontend.locale_choices(),
+                                    ["en_US.UTF-8", "ru_RU.UTF-8"], locale)
+        elif key == "zone":
+            zone = self.ui.search(self.tr("Time zone", "Часовой пояс"), self.frontend.timezone_choices(),
+                                  ["UTC", "Europe/Moscow", "Europe/Berlin"], zone)
+        elif key == "keymap":
+            layout = self.ui.search(self.tr("Console layout", "Раскладка консоли"), self.frontend.keymap_choices(),
+                                    ["us", "ru", "de"], layout)
+        if self.ui.confirm(self.tr("Apply system settings?", "Применить системные настройки?") +
+                           f"\n{host}\n{locale}\n{zone}\n{layout}"):
+            with self.base.locked():
+                self.base.settings(host, locale, zone, layout)
+            self.ui.message("Applied. A new login may be needed.", "Применено. Может потребоваться повторный вход.")
+
+    def network(self):
+        selection = self.ui.network({"kind": "keep"})
+        if selection["kind"] == "keep":
+            return
+        if self.ui.confirm(self.tr("Connect? Existing SSH session may disconnect.", "Подключить? Текущий SSH-сеанс может прерваться.")):
+            self.ui.apply_network(selection)
+
+    def firmware(self):
+        directory = self.ui.dialog("--inputbox",
+            self.tr("Directory with the four confirmed files (mount trusted reference read-only yourself)",
+                    "Каталог четырёх подтверждённых файлов (эталон подключите только для чтения самостоятельно)"),
+            "0", "0", "/mnt/reference/usr/lib/firmware/brcm").strip()
+        path = Path(directory)
+        if not path.is_absolute() or not path.is_dir() or any(not c.isprintable() for c in directory):
+            raise ValueError("invalid firmware source directory")
+        self.execute(("opiarch-install-firmware", str(path.resolve())),
+                     self.tr("Verify and install exact firmware? Reboot manually afterward.",
+                             "Проверить и установить точные микропрограммы? Затем перезагрузитесь вручную."))
+
+    def desktop_select(self, groups_only=False):
+        profiles = self.desktop.read(self.desktop.PROFILES)
+        status = self.desktop.read(self.desktop.SELECTED) if self.desktop.SELECTED.is_file() else {"profile": "cli", "groups": []}
+        profile = status["profile"] if groups_only else self.ui.choose(
+            self.tr("Choose desktop (activation next boot)", "Выберите окружение (активация после перезагрузки)"),
+            [(p, p + (" — " + self.tr("download needed", "нужно скачать") if self.desktop.missing_packages(self.desktop.plan(p, [])) else " — " + self.tr("installed", "установлено"))) for p in profiles],
+            status["profile"])
+        groups_data = self.desktop.read(self.desktop.MANIFEST)["groups"]
+        groups = list(groups_data)
+        args = ["--checklist", self.tr("Optional packages (Space)", "Дополнительные пакеты (пробел)"), "0", "0", "10"]
+        for i, group in enumerate(groups):
+            args += [str(i), group + ": " + ", ".join(groups_data[group]), "on" if group in status.get("groups", []) else "off"]
+        chosen = [groups[int(i)] for i in self.ui.dialog("--separate-output", *args).splitlines() if i.strip()]
+        result = self.desktop.plan(profile, chosen)
+        missing = self.desktop.missing_packages(result)
+        args = ["opiarch-desktop", "apply", "--profile", profile, "--confirm"]
+        for group in chosen:
+            args += ["--group", group]
+        if missing:
+            args += ["--install"]
+        self.execute(tuple(args), self.tr("Apply profile? Missing packages require full signed upgrade. No automatic removal.",
+                                          "Применить профиль? Недостающие пакеты требуют полного подписанного обновления. Автоматического удаления нет.") +
+                     "\n" + (", ".join(missing) or self.tr("No missing packages", "Все пакеты установлены")),
+                     guard=bool(missing))
+
+    def parallel(self):
+        count = int(self.ui.choose(self.tr("Parallel downloads", "Параллельные загрузки"), [(str(i), str(i)) for i in range(1, 11)], "5"))
+        path = Path("/etc/pacman.conf")
+        new = parallel_config(path.read_text(), count)
+        if self.ui.confirm(self.tr("Apply ParallelDownloads?", "Применить ParallelDownloads?") + f" {count}"):
+            with self.base.locked():
+                self.base.atomic(path, parallel_config(path.read_text(), count), 0o644)
+
+    def report(self):
+        parts = []
+        for key in ("inventory", "system", "time", "network", "routes", "failed", "packages", "disks", "zram"):
+            p = subprocess.run(command(READ[key]), stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                               text=True, errors="replace", timeout=30)
+            parts.append(f"=== {key} ({p.returncode}) ===\n{p.stdout}")
+        self.view(self.tr("Local report (not uploaded)", "Локальный отчёт (не отправляется)"), "\n".join(parts))
+
+    def menus(self):
+        # Stable action IDs, fully translated labels; no arbitrary commands.
+        return [
+            ("system", self.tr("System", "Система"), [
+                ("r:system", self.tr("Current settings", "Текущие параметры")), ("r:time", self.tr("Time and NTP", "Время и NTP")),
+                ("s:hostname", self.tr("Hostname", "Имя устройства")), ("s:locale", self.tr("System language", "Язык системы")),
+                ("s:zone", self.tr("Time zone", "Часовой пояс")), ("s:keymap", self.tr("Console keyboard", "Раскладка консоли")),
+                ("font", self.tr("Refresh local console font", "Обновить шрифт локальной консоли"))]),
+            ("network", self.tr("Network", "Сеть"), [
+                ("r:network", self.tr("Interfaces", "Интерфейсы")), ("connect", self.tr("Connect Ethernet / Wi-Fi", "Подключить Ethernet / Wi-Fi")),
+                ("r:routes", self.tr("Routes", "Маршруты")), ("r:ssh", self.tr("SSH status", "Состояние SSH")),
+                ("r:bluetooth", self.tr("Bluetooth status", "Состояние Bluetooth")), ("w:bt_on", self.tr("Bluetooth on", "Включить Bluetooth")), ("w:bt_off", self.tr("Bluetooth off", "Выключить Bluetooth"))]),
+            ("packages", self.tr("Pacman and packages", "Pacman и пакеты"), [
+                ("r:mirrors", self.tr("Current mirrors", "Текущие зеркала")), ("w:rank", self.tr("Rank mirrors", "Подобрать зеркала")),
+                ("parallel", self.tr("Parallel downloads", "Параллельные загрузки")), ("w:upgrade", self.tr("Full system upgrade", "Полное обновление")),
+                ("groups", self.tr("Optional apps", "Дополнительные приложения")), ("w:cache", self.tr("Clean old package cache", "Очистить старый кэш"))]),
+            ("desktop", self.tr("Desktop", "Рабочее окружение"), [
+                ("r:desktop", self.tr("Current profile", "Текущий профиль")), ("profile", self.tr("Select/install environment", "Выбрать/установить окружение"))]),
+            ("hardware", self.tr("Hardware and firmware", "Оборудование и микропрограммы"), [
+                ("r:inventory", self.tr("Board, kernel, temperatures", "Плата, ядро, температура")),
+                ("r:firmware", self.tr("Firmware path/ownership check", "Проверка путей и владельцев микропрограмм")),
+                ("hashes", self.tr("Check firmware SHA256", "Проверить SHA256 микропрограмм")), ("firmware", self.tr("Install confirmed firmware", "Установить подтверждённые микропрограммы"))]),
+            ("storage", self.tr("Storage", "Накопители"), [
+                ("r:disks", self.tr("Disks and partitions", "Диски и разделы")), ("w:expand", self.tr("Guarded SD expansion", "Расширение SD с проверками")),
+                ("r:zram", self.tr("ZRAM status", "Состояние ZRAM")), ("r:migration", self.tr("NVMe/eMMC migration plan (read-only)", "План переноса NVMe/eMMC (без записи)")),
+                ("r:boot", self.tr("Bootloader status (read-only)", "Состояние загрузчика (без записи)"))]),
+            ("diagnostics", self.tr("Diagnostics", "Диагностика"), [
+                ("r:failed", self.tr("Failed services", "Ошибки служб")), ("r:journal", self.tr("Recent errors", "Последние ошибки")),
+                ("r:packages", self.tr("Kernel package integrity", "Целостность пакетов ядра")), ("report", self.tr("Local diagnostic report", "Локальный диагностический отчёт"))]),
+            ("power", self.tr("Power", "Питание"), [
+                ("w:reboot", self.tr("Reboot", "Перезагрузка")), ("w:poweroff", self.tr("Power off", "Выключение"))])]
+
+    def dispatch(self, action):
+        if action.startswith("r:"):
+            self.read(action[2:])
+        elif action.startswith("w:"):
+            self.write(action[2:])
+        elif action.startswith("s:"):
+            self.system(action[2:])
+        elif action == "connect":
+            self.network()
+        elif action == "firmware":
+            self.firmware()
+        elif action == "profile":
+            self.desktop_select()
+        elif action == "groups":
+            self.desktop_select(True)
+        elif action == "parallel":
+            self.parallel()
+        elif action == "report":
+            self.report()
+        elif action == "font":
+            if remote():
+                self.ui.message("Local Linux VT only.", "Только локальная Linux-консоль.")
+            elif self.ui.confirm(self.tr("Refresh console font?", "Обновить шрифт консоли?")):
+                self.frontend.prepare_console()
+        elif action == "hashes":
+            p = subprocess.run(command(("sha256sum", "-c", "/usr/lib/opiarch/firmware/confirmed.sha256")),
+                               cwd="/usr/lib/firmware/brcm", stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                               text=True, errors="replace", timeout=15)
+            self.view("SHA256", f"Exit: {p.returncode}\n{p.stdout}")
+        else:
+            raise ValueError("unknown action")
+
+    def run(self):
+        if not self.ui.select_language():
+            return
+        while True:
+            try:
+                menus = self.menus()
+                category = self.ui.choose(self.tr("Main menu", "Главное меню"),
+                                          [(k, label) for k, label, _ in menus])
+            except self.frontend.Back:
+                return
+            _, title, items = next(m for m in menus if m[0] == category)
+            while True:
+                try:
+                    action = self.ui.choose(title, items)
+                except self.frontend.Back:
+                    break
+                try:
+                    self.dispatch(action)
+                except self.frontend.Back:
+                    continue
+                except (OSError, ValueError, KeyError, subprocess.SubprocessError) as exc:
+                    self.ui.message("Operation stopped: " + safe_output(str(exc)), "Операция остановлена: " + safe_output(str(exc)))
+
+
+def main():
+    if os.geteuid() != 0 or not sys.stdin.isatty() or not sys.stdout.isatty():
+        raise ValueError("root and interactive terminal required")
+    if not (Path("/var/lib/opiarch/admin-ready").is_file() and Path("/var/lib/opiarch/setup-complete").is_file()):
+        raise ValueError("complete first boot before using the configurator")
+    frontend = load("setup_tui", LIB / "setup-tui.py")
+    frontend.prepare_console()
+    Center(frontend, load("firstboot_core", LIB / "firstboot-core.py"),
+           load("desktop_core", BIN / "opiarch-desktop")).run()

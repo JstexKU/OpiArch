@@ -73,7 +73,9 @@ def local_wizard():
     path = Path("/usr/lib/opiarch/setup-tui.py")
     if not path.is_file() or not Path("/usr/bin/dialog").is_file() or os.environ.get("TERM", "") in ("", "dumb"):
         return None
-    return module("opiarch_setup_tui", path).Wizard()
+    frontend = module("opiarch_setup_tui", path)
+    frontend.prepare_console()
+    return frontend.Wizard()
 
 
 def main():

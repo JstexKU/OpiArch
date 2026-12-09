@@ -9,6 +9,8 @@ import shutil
 import subprocess
 import sys
 
+# Shared frontend for local first boot and the persistent configurator.
+
 
 class Back(Exception):
     pass
@@ -64,20 +66,77 @@ def nmcli_rows(*args):
     return []
 
 
+def terminal_size():
+    for fd in (2, 0, 1):
+        try:
+            return os.get_terminal_size(fd)
+        except OSError:
+            continue
+    return os.terminal_size((80, 24))
+
+
+def sized_args(args, size):
+    """Bound menus to actual terminal geometry; dialog scrolls long lists."""
+    args = list(args)
+    for widget in ("--menu", "--checklist", "--inputbox", "--passwordbox", "--msgbox", "--yesno"):
+        if widget in args:
+            i = args.index(widget)
+            cols, rows = size
+            if cols < 40 or rows < 12:
+                raise ValueError("terminal too small (minimum 40 columns x 12 rows)")
+            # Let dialog size text boxes itself. Menus/checklists have bounded
+            # list height; on a small screen use scrollable choices.
+            if widget in ("--menu", "--checklist"):
+                args[i + 2:i + 5] = [str(rows - 2), str(min(cols - 4, 100)), str(max(1, rows - 9))]
+            else:
+                args[i + 2:i + 4] = ["0", str(min(cols - 4, 100))]
+            break
+    return args
+
+
+def prepare_console():
+    """Only on the real Linux VT, never alter a remote terminal or PTY."""
+    if not sys.stdin.isatty() or not sys.stderr.isatty():
+        return
+    try:
+        tty = os.ttyname(sys.stdin.fileno())
+        if not re.fullmatch(r"/dev/tty[1-9][0-9]*", tty) or os.ttyname(sys.stderr.fileno()) != tty:
+            return
+    except OSError:
+        return
+    # Switch keyboard and display to Unicode before curses initializes.
+    subprocess.run(["/usr/bin/kbd_mode", "-u", "-C", tty], check=False)
+    sys.stderr.write("\x1b%G")
+    sys.stderr.flush()
+    # Use installed kbd fonts only. Prefer 32/24 px if provided, fall back
+    # to the standard Cyrillic-capable 16 px font. No fonts downloaded.
+    directory = Path("/usr/share/kbd/consolefonts")
+    patterns = ("ter-v32n.psf*", "ter-v28n.psf*", "ter-v24n.psf*",
+                "LatArCyrHeb-16.psf*", "cyr-sun16.psf*")
+    for pattern in patterns:
+        for path in sorted(directory.glob(pattern)):
+            if subprocess.run(["/usr/bin/setfont", "-C", tty, str(path)], check=False).returncode == 0:
+                return
+
+
 class Wizard:
-    def __init__(self):
+    def __init__(self, title='OpiArch Setup'):
         self.ru = False
+        self.title = title
 
     def tr(self, en, ru):
         return ru if self.ru else en
 
     def dialog(self, *args, yesno=False):
+        args = sized_args(args, terminal_size())
+        env = {**os.environ, "LC_ALL": "C.UTF-8", "DIALOGRC": "/usr/share/opiarch/dialogrc",
+               "NCURSES_NO_UTF8_ACS": "1"}
+        env.pop("DIALOGOPTS", None)
         result = subprocess.run(
-            ["/usr/bin/dialog", "--stdout", "--clear", "--no-collapse",
-             "--backtitle", "OpiArch Setup", "--ok-label", self.tr("Next", "Далее"),
+            ["/usr/bin/dialog", "--stdout", "--clear", "--no-collapse", "--ascii-lines",
+             "--no-shadow", "--backtitle", self.title, "--ok-label", self.tr("Next", "Далее"),
              "--cancel-label", self.tr("Back", "Назад"), *args],
-            stdout=subprocess.PIPE, text=True, encoding="utf-8",
-            env={**os.environ, "LC_ALL": "C.UTF-8"})
+            stdout=subprocess.PIPE, text=True, encoding="utf-8", env=env)
         if result.returncode == 0:
             return result.stdout
         if result.returncode in (1, 255):

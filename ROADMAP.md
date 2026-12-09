@@ -32,3 +32,7 @@ Kernel installation evidence and migration procedure: [docs/kernel-installation.
 ### OPI-010 — FIX-02/FIX-03 checkpoint
 
 FIX-02: native Base and Touch image checks passed (CI 48188568976; artifacts 16230816489 and 16229914579). FIX-03: EN/RU wizard regression passed (CI 48189338179). Combined images use a TUI-only overlay, no package installation or kernel rebuild. Physical retest and NVMe/eMMC remain open.
+
+### FIX-04 — unified configuration center
+
+EN/RU frontend, Linux VT rendering fixes and existing utilities in `sudo opiarch-config`; in-place frontend update. CI and physical acceptance of the new frontend are pending. [Instructions](docs/fix04.md).

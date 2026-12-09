@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-only
-# FIX-03: overlay the TUI on accepted FIX-02 SD images. No package
+# FIX-04: overlay configuration frontend on accepted FIX-03 SD images. No package
 # transactions or kernel builds. Boot and loader gap stay byte-identical.
 set -euo pipefail
 umask 022
@@ -66,9 +66,10 @@ test "$(stat -c %u:%g:%a "$root/usr/bin/sudo")" = 0:0:4755
 # Do not reapply FIX-02 or run package transactions. Only replace wizard files.
 chroot "$root" /usr/bin/pacman -Q > "$work/packages-before.txt"
 cmp "$input/packages.txt" "$work/packages-before.txt"
-install -Dm755 config/opiarch-firstboot.py "$root/usr/lib/opiarch/firstboot-core.py"
-install -Dm755 desktop/firstboot-entry.py "$root/usr/bin/opiarch-firstboot"
-install -Dm644 desktop/setup-tui.py "$root/usr/lib/opiarch/setup-tui.py"
+python3 scripts/install-fix04.py --image-root "$root"
+cmp config/opiarch-config.py "$root/usr/bin/opiarch-config"
+cmp desktop/config-tui.py "$root/usr/lib/opiarch/config-tui.py"
+cmp desktop/dialogrc "$root/usr/share/opiarch/dialogrc"
 cmp config/opiarch-firstboot.py "$root/usr/lib/opiarch/firstboot-core.py"
 cmp desktop/firstboot-entry.py "$root/usr/bin/opiarch-firstboot"
 cmp desktop/setup-tui.py "$root/usr/lib/opiarch/setup-tui.py"
@@ -125,6 +126,6 @@ zstd -t "$output/opiarch-$variant-aarch64.img.zst"
 git -c safe.directory="$repo" rev-parse HEAD > "$output/git-commit.txt"
 cp installer/ux-inputs.json "$output/"
 cp firmware/confirmed.sha256 "$output/firmware-confirmed.sha256"
-printf '%s\n' 'Unsigned combined FIX-02/FIX-03 engineering candidate. Boot, loader gap and package inventory unchanged from accepted FIX-02. Local firmware importer included, payload not bundled. Physical retest and migration pending.' > "$output/STATUS.txt"
+printf '%s\n' 'Unsigned FIX-04 engineering candidate. Boot, loader gap and package inventory unchanged from accepted FIX-03. Local firmware importer included, payload not bundled. Physical retest and migration pending.' > "$output/STATUS.txt"
 (cd "$output"; sha256sum -- * > SHA256SUMS; sha256sum -c SHA256SUMS)
-echo "PASS: combined FIX-02/FIX-03 image, package inventory, boot and loader gap unchanged, filesystem and image checks"
+echo "PASS: FIX-04 image, package inventory, boot and loader gap unchanged, filesystem and image checks"

@@ -1,4 +1,4 @@
-name: OPI-010 combined FIX-02/FIX-03 candidate
+name: OPI-010-FIX-04 configuration center
 on:
   pull_request:
     paths:
@@ -7,6 +7,9 @@ on:
       - 'tests/test_desktop.py'
       - 'tests/test_setup_tui.py'
       - 'tests/dialog-smoke.py'
+      - 'tests/test_config_tui.py'
+      - 'config/opiarch-config.py'
+      - 'scripts/install-fix04.py'
       - 'config/opiarch-firstboot.py'
       - 'scripts/update-ux-image.sh'
       - 'installer/ux-inputs.json'
@@ -44,6 +47,7 @@ jobs:
           python3 tests/test_fix02.py
           python3 tests/test_setup_tui.py
           python3 tests/dialog-smoke.py
+          python3 tests/test_config_tui.py
           python3 tests/test_desktop.py
           python3 tests/test_control_center_policy.py
           python3 -m py_compile desktop/opiarch-control-center.py tests/test_control_center_gtk.py
@@ -71,7 +75,7 @@ jobs:
           rm /tmp/opiarch-ux.zip
           (cd ux-input; sha256sum -c SHA256SUMS)
           test "$(cat ux-input/git-commit.txt)" = "$commit"
-      - name: Overlay FIX-03 on verified FIX-02
+      - name: Overlay FIX-04 on verified FIX-03
         env:
           VARIANT: ${{ matrix.variant }}
         run: |
@@ -80,7 +84,7 @@ jobs:
       - name: Preserve engineering candidate
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: opiarch-${{ matrix.variant }}-fix03-${{ github.run_id }}
+          name: opiarch-${{ matrix.variant }}-fix04-${{ github.run_id }}
           path: ux-output/
           if-no-files-found: error
           retention-days: 7
@@ -92,3 +96,30 @@ jobs:
           name: ux-${{ matrix.variant }}-logs-${{ github.run_id }}
           path: ux-logs/
           if-no-files-found: warn
+  local-update:
+    if: github.repository == 'JstexKU/OpiArch' && (github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Validate and stage small local update
+        run: |
+          set -euo pipefail
+          python3 tests/test_config.py
+          python3 tests/test_config_tui.py
+          python3 tests/test_setup_tui.py
+          mkdir -p local-update/{config,desktop,scripts}
+          cp config/opiarch-config.py local-update/config/
+          cp desktop/{firstboot-entry.py,setup-tui.py,config-tui.py,dialogrc} local-update/desktop/
+          cp scripts/install-fix04.py local-update/scripts/
+          git rev-parse HEAD > local-update/git-commit.txt
+          (cd local-update; sha256sum config/* desktop/* scripts/* git-commit.txt > SHA256SUMS; sha256sum -c SHA256SUMS)
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: opiarch-fix04-local-update-${{ github.run_id }}
+          path: local-update/
+          if-no-files-found: error
+          retention-days: 7
