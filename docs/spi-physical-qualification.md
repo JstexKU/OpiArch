@@ -11,17 +11,89 @@ The collector gathers diagnostics on Orange Pi 3B v2.1 during an existing RAM Re
 3. Keep the original SHA256 available for hidden keyboard entry. Optionally have the private SHA256 of the **raw DT serial-number property**, including the terminating NUL if present, collected earlier. This is a comparison reference only and differs from a normalized serial or a hardware attestation.
 4. Obtain `opiarch-spi-readonly-qualification.sh` from the exact reviewed commit or the verified `opiarch-spi-local-tools` CI artifact. Check the artifact's `SHA256SUMS` on the workstation. Make the script available on the board through an existing read-only source or RAM-backed location. No package installation or internet access is required on the board.
 
-## Run one command on the Orange Pi
 
-From an existing **root session on the local HDMI Linux VT** in RAM Recovery, run the following command. The first path is where the verified script is available. Replace the two example data paths with the actual intended existing snapshot parent and actual snapshot path. An option can be omitted when its path is unknown. Missing objects are never created.
+## Repeat session with a verified temporary backend
 
-```sh
-/bin/bash -p /run/opiarch-spi-readonly-qualification.sh \
-  --snapshot-parent /var/lib/opiarch/spi-snapshots \
-  --snapshot /var/lib/opiarch/spi-snapshots/reference
+The installed `uboot-opiarch 2026.01-1` may report `writes_enabled=false` without `physical_write_qualified`. In that case A.installed remains **NOT PROVEN**. The temporary backend has its own A.temporary result. The collector accepts only a manifest pinned to the **public** SHA256 printed by the exact SPI qualification CI, a verified commit marker and backend bytes whose digest is in that manifest. It runs only `status`, from the verified bytes in memory, using system Python 3 and its standard library. The installed package stays in place. A backend that reports an open gate triggers **STOP**.
+
+Keep the Recovery USB connection and board power stable. If the monitor shares the board's Recovery USB port for power, connect HDMI for video and power the display from a separate suitable supply. Do not trade the active Recovery cable for display power mid-session.
+
+### gigarch · Fish
+
+Extract the verified local-tools artifact on gigarch at the `tools` path below. Verify its public SHA256SUMS digest against the CI log, then run `sha256sum -c SHA256SUMS` from the artifact directory. Substitute its run ID. Run the following in a Fish shell. The staging directory belongs to the SSH user on tmpfs. The pipeline transfers the digest without displaying it or passing it as a process argument. Retain the printed staging path for the board step.
+
+```fish
+cd ~/ssd/opi3b-arch/
+set tools $PWD/readonly-tools-VERIFIED_RUN
+set original $PWD/backups/spi/spi-original.bin
+test (stat -c %s -- "$original") = 16777216; and test -d "$tools"; or exit 1
+set stage (ssh andrew@opiarch 'd=/run/user/$(id -u); [ "$(findmnt -rn -T "$d" -o FSTYPE)" = tmpfs ] || exit 1; umask 077; mktemp -d "$d/opiarch-spi.XXXXXX"')
+string match -rq '^/run/user/[0-9]+/opiarch-spi\.[A-Za-z0-9]+$' -- "$stage"; or exit 1
+scp "$tools/SHA256SUMS" "$tools/git-commit.txt" \
+    "$tools/bootloader/opiarch-boot.py" "$tools/bootloader/opiarch-spi-readonly-qualification.sh" \
+    "andrew@opiarch:$stage/"; or exit 1
+sha256sum < "$original" | string split -f1 ' ' | ssh andrew@opiarch "umask 077; cat > '$stage/original.sha256'"
+set transfer_status $pipestatus
+for code in $transfer_status
+    test "$code" = 0; or exit 1
+end
+printf '%s\n' "$stage"
 ```
 
-The two prompts accept hashes with echo disabled. Press Enter to skip either. Keep digests out of command arguments and shell history. Keep stdout on the terminal. The report omits raw command output, source paths supplied as arguments, serials, digests and approval/journal contents.
+### Orange Pi · Bash on a local HDMI VT
+
+End the transfer SSH session. From the physical console, find a free VT and check active login sessions. The final line below is an example **only if VT8 is free**. Substitute the verified number. Do not use the already active TTY, a graphical session's VT or the force option. A root shell reached via `sudo -i` on a pseudo-terminal does not pass F. The example uses `openvt` to open a real Linux VT without changing GDM, Phosh or sudo policy.
+
+```bash
+sudo fgconsole --next-available
+loginctl list-sessions
+sudo openvt -c 8 -s -w -- /bin/bash --noprofile --norc -i
+```
+
+In that root VT, substitute the staging path and the two public CI values. All created files on the board stay under tmpfs. The collector keeps its original interactive hidden input when `--reference-file` is omitted. Add `--snapshot-parent` and `--snapshot` only for paths that actually exist. Capture the sanitized report with the following block. The pipeline keeps the collector in the foreground VT and preserves its exit status independently of `tee`. A failed `tee` returns 125.
+
+```bash
+stage=/run/user/1000/opiarch-spi.REPLACE
+public_manifest=REPLACE_WITH_PUBLIC_CI_SHA256SUMS_DIGEST
+commit=REPLACE_WITH_EXACT_PUBLIC_TOOLS_COMMIT
+root=/run/opiarch-spi-readonly
+[ "$(findmnt -rn -T /run -o FSTYPE,TARGET)" = 'tmpfs /run' ] || exit 1
+umask 077
+mkdir -m 700 -- "$root" && mkdir -m 700 -- "$root/bootloader" || exit 1
+for file in SHA256SUMS git-commit.txt original.sha256 opiarch-boot.py opiarch-spi-readonly-qualification.sh; do
+    case $file in
+        opiarch-*) target="$root/bootloader/$file" ;;
+        *) target="$root/$file" ;;
+    esac
+    runuser -u andrew -- cat -- "$stage/$file" > "$target" || exit 1
+done
+printf '%s  %s\n' "$public_manifest" "$root/SHA256SUMS" | sha256sum --strict --check --status - || exit 1
+(
+    cd "$root" || exit 1
+    set -o pipefail
+    awk '$2 == "bootloader/opiarch-spi-readonly-qualification.sh" { print; n++ } END { if (n != 1) exit 1 }' SHA256SUMS |
+        sha256sum --strict --check --status -
+) || exit 1
+set -o pipefail
+if /bin/bash -p "$root/bootloader/opiarch-spi-readonly-qualification.sh" \
+      --bundle "$root" --manifest-sha256 "$public_manifest" --commit "$commit" \
+      --reference-file "$root/original.sha256" | tee -- "$root/report.txt"; then
+    rc=("${PIPESTATUS[@]}")
+else
+    rc=("${PIPESTATUS[@]}")
+fi
+printf 'collector=%s tee=%s\n' "${rc[0]}" "${rc[1]}"
+(( rc[1] == 0 )) || exit 125
+(exit "${rc[0]}")
+```
+
+After collection, retrieve the sanitized report from gigarch using SSH. This reads the already captured report. It does not run the collector over SSH.
+
+```fish
+ssh -t andrew@opiarch 'sudo cat -- /run/opiarch-spi-readonly/report.txt'
+```
+
+Share the A.installed/A.temporary and B subcheck lines as well as the final A–G table. B reports observed conditions only. Empty `fuser` output does not establish exclusive access.
 
 ## Interpret the report
 
@@ -39,7 +111,13 @@ The two prompts accept hashes with echo disabled. Press Enter to skip either. Ke
 
 ## Send the report and finish the session
 
-- Share only the sanitized A–G table, overall result and open blockers printed by the collector. Keep the hashes, raw dump, approval data, board identifier and full terminal logs private.
+- Share only the sanitized A/B subchecks, A–G table, overall result and open blockers printed by the collector. Keep the hashes, raw dump, approval data, board identifier and full terminal logs private.
 - On the workstation, record the results of the archive/loader and independent backup checks. Keep the [original-layout comparison](spi-binary-comparison.md) scoped to the exact matched Armbian build.
 - After a separately planned cold RAM Recovery boot, repeat the collector and compare the sanitized observations and private references. Confirm independent hardware identity and the exact recovery launch record. Journal and receipt durability after interruption require a separate qualification.
 - Keep the physical write gate closed. The collector issues only diagnostic commands and does not change board state, enroll keys or authorize an update or restore.
+
+## Observed evidence from the first session
+
+The owner verified the pinned Recovery ZIP and loader, observed DownloadBoot and the exact runtime marker, SD root/boot and tmpfs at `/run`. NOR reported 16 MiB and 4096-byte erase sectors. Two full collector reads matched. The physical NOR digest matched the private original off-board. The original and qualification Linux MTD files compare byte for byte. NVMe was visible and unmounted in the observed view, swap was zram only, and the root Btrfs had one SD member. The original collector left B **NOT PROVEN** across 14 mount namespaces. Its aggregate message does not establish the failing subcheck. Independent custody across two physical media and D/E/G remain open.
+
+Recomparison of the private files confirms that the two early MaskROM readbacks are identical and differ from the Linux original at 156,902 byte positions. The first and last differences are `0x8000` and `0x37bc2`, within the prior `0x8000–0x37fff` discrepancy window documented in [RAM Recovery](ram-recovery.md). This is consistent with the earlier loader read issue. Repeatability alone does not establish equivalence to Linux MTD. Use the verified Linux original for C. No physical SPI write was performed.

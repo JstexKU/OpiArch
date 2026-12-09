@@ -12,7 +12,7 @@ SCRIPT = Path(__file__).resolve().parents[1] / "bootloader/opiarch-spi-readonly-
 HARNESS = r"""
 source "$1"
 fixture=$2 scenario=$3
-PROC=$fixture/proc SYS=$fixture/sys DEV=$fixture/dev
+PROC=$fixture/proc SYS=$fixture/sys DEV=$fixture/dev RAM=$fixture/ram
 receipt_dir=$fixture/receipts
 snapshot_parent=$fixture/snapshots snapshot=$snapshot_parent/run
 spi_digest=$(command sha256sum "$DEV/mtd0ro"); spi_digest=${spi_digest%% *}
@@ -24,9 +24,15 @@ have() {
 
 capture() {
     case $1 in
-        lsblk) printf '179:2 mmcblk1p2 part\n259:0 nvme0n1 disk nvme\n253:0 dm-0 crypt\n' ;;
-        lsns) printf '10 1\n20 2\n' ;;
+        lsblk) printf '179:2 mmcblk1p2 part\n259:0 nvme0n1 disk nvme\n253:0 dm-0 crypt\n251:0 zram0 disk\n' ;;
+        lsns)
+            if [[ $scenario == unstable-namespaces ]]; then
+                if [[ -e $fixture/namespace-first ]]; then printf '20 2\n10 1\n'; return; fi
+                touch "$fixture/namespace-first"
+            fi
+            printf '10 1\n20 2\n' ;;
         nsenter)
+            if [[ $3 == 2 && $scenario == timeout-namespace ]]; then return 124; fi
             if [[ $3 == 2 && $scenario == inaccessible-namespace ]]; then
                 printf 'do-not-disclose-diagnostic' >&2
                 return 1
@@ -38,34 +44,43 @@ capture() {
         findmnt)
             if [[ $* == *'--mountpoint /boot' ]]; then printf '%s\n' '/dev/mmcblk1p1 vfat'
             elif [[ ${*: -1} == TARGET ]]; then printf '/\n'
+            elif [[ ${*: -1} == FSTYPE,TARGET ]]; then
+                if [[ $scenario == reference-not-tmpfs ]]; then printf 'btrfs /\n'
+                else printf 'tmpfs %s\n' "$RAM"; fi
             else printf '%s\n' '/dev/mmcblk1p2[/@] btrfs'; fi ;;
         opiarch-boot)
             [[ $# == 2 && $2 == status ]] || return 92
-            if [[ $scenario == incomplete-backend-status ]]; then printf '%s\n' '{"writes_enabled": false}'; return; fi
+            if [[ $scenario == incomplete-backend-status || $scenario == temporary-* ]]; then printf '%s\n' '{"writes_enabled": false}'; return; fi
             printf '%s\n' '{"writes_enabled": false, "physical_write_qualified": false, "v2_1_detected": true, "private": "do-not-disclose-status"}' ;;
         tty)
             [[ $scenario != no-tty ]] || return 1
-            printf '/dev/tty1\n' ;;
+            if [[ $scenario == pty ]]; then printf '/dev/pts/3\n'; else printf '/dev/tty8\n'; fi ;;
         ps) printf '42 42\n' ;;
         readlink)
             if [[ ${4-} == "$SYS/class/mtd/mtd0" ]]; then printf '%s\n' "$mtd_sys"
             else command "$@"; fi ;;
         stat)
             case $3:$5 in
+                '%t:%T':/dev/zram0) printf 'fb:0\n' ;;
+                '%t:%T':/dev/nvme0n1) printf '103:0\n' ;;
                 '%t:%T':*) printf 'b3:2\n' ;;
                 *) case $2 in
                     -c)
                         case $3 in
                             '%u %a')
-                                if [[ $scenario == unsafe-permissions && $5 == "$snapshot_parent" ]]; then
+                                if [[ $scenario == bad-reference-permissions && $5 == "$RAM/original.sha256" ]]; then
+                                    printf '0 644\n'
+                                elif [[ $scenario == bad-reference-owner && $5 == "$RAM/original.sha256" ]]; then
+                                    printf '1000 600\n'
+                                elif [[ $scenario == unsafe-permissions && $5 == "$snapshot_parent" ]]; then
                                     printf '0 777\n'
                                 else
                                     printf '0 700\n'
                                 fi ;;
                             '%a') printf '700\n' ;;
-                            *) return 93 ;;
+                            *) command "$@" ;;
                         esac ;;
-                    *) return 93 ;;
+                    *) command "$@" ;;
                 esac ;;
             esac ;;
         btrfs) printf 'Total devices 1 FS bytes used 10\n  devid 1 size 100 used 10 path /dev/mmcblk1p2\n' ;;
@@ -75,6 +90,7 @@ capture() {
 
 readonly_nor_node() { [[ -f $DEV/mtd0ro ]]; }
 is_block_node() { [[ -f $1 ]]; }
+is_character_node() { [[ -f $1 ]]; }
 
 timeout() {
     if [[ $2 == fuser ]]; then
@@ -110,6 +126,8 @@ case $scenario in
         printf x | command dd of="$fixture/alternate-nor" conv=notrunc status=none ;;
     extra-nor-sector) truncate -s 16781312 "$DEV/mtd0ro" ;;
     absent-original-hash) spi_digest= ;;
+    zram) printf '/dev/zram0 partition 1048576 0 100\n' >> "$PROC/swaps" ;;
+    nvme-swap) printf '/dev/nvme0n1 partition 1048576 0 100\n' >> "$PROC/swaps" ;;
     holder) touch "$SYS/class/block/nvme0n1/holders/dm-0" ;;
     symlink-path)
         mkdir "$fixture/alternate"
@@ -117,6 +135,36 @@ case $scenario in
         snapshot_parent=$fixture/link ;;
     absent-snapshot) rm -- "$snapshot/prepared.json"; rmdir -- "$snapshot" ;;
     absent-journal) rm -- "$snapshot/prepared.json" ;;
+    temporary-*)
+        bundle=$RAM/artifact
+        expected_commit=0123456789012345678901234567890123456789
+        mkdir -p "$bundle/bootloader"
+        printf '%s\n' "$expected_commit" > "$bundle/git-commit.txt"
+        cat > "$bundle/bootloader/opiarch-boot.py" <<'BACKEND'
+import json
+import sys
+assert sys.argv[1:] == ["status"]
+print(json.dumps({"writes_enabled": False, "physical_write_qualified": False, "v2_1_detected": True}))
+BACKEND
+        (cd "$bundle" && sha256sum bootloader/opiarch-boot.py git-commit.txt > SHA256SUMS)
+        manifest_sha=$(sha256sum "$bundle/SHA256SUMS"); manifest_sha=${manifest_sha%% *}
+        if [[ $scenario == temporary-tampered ]]; then printf 'raise RuntimeError()\n' >> "$bundle/bootloader/opiarch-boot.py"; fi
+        if [[ $scenario == temporary-wrong-commit ]]; then expected_commit=1111111111111111111111111111111111111111; fi ;;
+    reference-*|bad-reference-*)
+        mkdir "$RAM"
+        reference_file=$RAM/original.sha256
+        printf '%s\n' "$spi_digest" > "$reference_file"
+        chmod 600 "$reference_file"
+        case $scenario in
+            reference-symlink)
+                mv "$reference_file" "$RAM/actual"
+                ln -s "$RAM/actual" "$reference_file" ;;
+            reference-malformed) printf '%064d\n\n' 0 > "$reference_file" ;;
+            reference-nul) printf '\0%s' "${spi_digest:1}" > "$reference_file" ;;
+        esac
+        spi_digest=
+        if ! load_reference; then reference_error=1; fi ;;
+    ssh) export SSH_CONNECTION='mock ssh' ;;
     unknown-recovery) printf 'unknown\000' > "$SYS/firmware/devicetree/base/chosen/u-boot,version" ;;
 esac
 
@@ -166,12 +214,16 @@ class CollectorTests(unittest.TestCase):
             (d / "sys/class/block/mmcblk1p2").symlink_to(d / "sys/devices/mmcblk1/mmcblk1p2")
             write("sys/class/block/nvme0n1/dev", b"259:0\n")
             write("sys/class/block/dm-0/dev", b"253:0\n")
+            write("sys/class/block/zram0/dev", b"251:0\n")
             for name in ("nvme0n1", "dm-0"):
                 (d / f"sys/class/block/{name}/holders").mkdir()
                 write(f"dev/{name}", b"")
             (d / "sys/class/block/dm-0/slaves").mkdir()
             (d / "sys/class/block/dm-0/slaves/nvme0n1").symlink_to(d / "sys/class/block/nvme0n1")
             write("dev/mtd0", b"")
+            (d / "sys/class/nvme/nvme0").mkdir(parents=True)
+            (d / "sys/class/nvme-generic").mkdir()
+            write("dev/nvme0", b"")
             write("dev/mmcblk1p2", b"")
             write("dev/mtd0ro", b"")
             with (d / "dev/mtd0ro").open("r+b") as spi:
@@ -189,23 +241,50 @@ class CollectorTests(unittest.TestCase):
             return result
 
     def test_baseline(self):
-        result = self.run_scenario("baseline")
-        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
-        for stage in "ABCEF":
-            self.assertIn(f"{stage} | PASS |", result.stdout)
-        for stage in "DG":
-            self.assertIn(f"{stage} | NOT PROVEN |", result.stdout)
+        for scenario in ("baseline", "zram"):
+            with self.subTest(scenario=scenario):
+                result = self.run_scenario(scenario)
+                self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+                for stage in "ABCEF":
+                    self.assertIn(f"{stage} | PASS |", result.stdout)
+                self.assertIn("B.swap | PASS |", result.stdout)
+                for stage in "DG":
+                    self.assertIn(f"{stage} | NOT PROVEN |", result.stdout)
+
+    def test_temporary_backend_and_private_reference(self):
+        result = self.run_scenario("temporary-backend")
+        self.assertIn("A.installed | NOT PROVEN |", result.stdout)
+        self.assertIn("A.temporary | PASS |", result.stdout)
+        self.assertIn("A | PASS |", result.stdout)
+        result = self.run_scenario("reference-ok")
+        self.assertIn("C | PASS |", result.stdout)
+
+    def test_report_pipeline_keeps_collector_status(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            report = Path(tmp) / "report.txt"
+            fixture = 'if (printf "%s\n" "sanitized"; exit 2) | tee "$1"; then rc=("${PIPESTATUS[@]}"); else rc=("${PIPESTATUS[@]}"); fi; ((rc[1] == 0)) || exit 125; exit "${rc[0]}"'
+            result = subprocess.run(["bash", "-o", "pipefail", "-c", fixture, "_", str(report)],
+                                    capture_output=True, text=True, timeout=5)
+            self.assertEqual(result.returncode, 2)
+            self.assertEqual(report.read_text(), "sanitized\n")
 
     def test_negative_scenarios(self):
         cases = {
             "absent-mtd": ("C", "NOT PROVEN"), "wrong-geometry": ("C", "STOP"),
             "bad-original-hash": ("C", "STOP"), "short-nor": ("C", "NOT PROVEN"),
             "different-nor-reads": ("C", "STOP"), "extra-nor-sector": ("C", "NOT PROVEN"), "absent-original-hash": ("C", "NOT PROVEN"),
-            "inaccessible-namespace": ("B", "NOT PROVEN"), "remote-nvme": ("B", "STOP"),
-            "holder": ("B", "STOP"), "active-consumer": ("B", "STOP"),
+            "inaccessible-namespace": ("B B.access", "NOT PROVEN"),
+            "timeout-namespace": ("B B.access", "NOT PROVEN"),
+            "unstable-namespaces": ("B B.repeat", "NOT PROVEN"), "remote-nvme": ("B", "STOP"),
+            "nvme-swap": ("B B.swap", "STOP"), "holder": ("B B.holders", "STOP"), "active-consumer": ("B", "STOP"),
             "consumer-error": ("B", "NOT PROVEN"), "symlink-path": ("E", "NOT PROVEN"),
             "unsafe-permissions": ("E", "NOT PROVEN"), "absent-snapshot": ("E", "NOT PROVEN"),
             "absent-journal": ("E", "NOT PROVEN"), "unknown-recovery": ("A", "STOP"),
+            "bad-reference-permissions": ("C", "NOT PROVEN"), "bad-reference-owner": ("C", "NOT PROVEN"),
+            "reference-symlink": ("C", "NOT PROVEN"), "reference-malformed": ("C", "NOT PROVEN"),
+            "reference-nul": ("C", "NOT PROVEN"), "reference-not-tmpfs": ("C", "NOT PROVEN"),
+            "temporary-tampered": ("A A.temporary", "NOT PROVEN"), "temporary-wrong-commit": ("A A.temporary", "NOT PROVEN"),
+            "pty": ("F", "STOP"), "ssh": ("F", "STOP"),
             "incomplete-backend-status": ("A", "NOT PROVEN"), "no-tty": ("F", "NOT PROVEN"), "missing-tool": ("A B C D E F", "NOT PROVEN"),
         }
         for scenario, (stages, state) in cases.items():

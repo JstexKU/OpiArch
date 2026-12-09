@@ -11,17 +11,89 @@
 3. Подготовь SHA256 оригинала для скрытого ввода. При наличии подготовь ранее сохранённый приватный SHA256 **сырых байтов свойства serial-number из Device Tree**, включая завершающий NUL, если он присутствует. Это эталон для сравнения. Он отличается от хеша нормализованного номера и не служит аппаратной аттестацией.
 4. Возьми `opiarch-spi-readonly-qualification.sh` из точного проверенного коммита или проверенного CI-артефакта `opiarch-spi-local-tools`. Сверь `SHA256SUMS` на рабочей станции. Предоставь скрипт плате через имеющийся источник только для чтения или путь в RAM. Интернет и установка пакетов на плате не требуются.
 
-## Одна команда на Orange Pi
 
-В уже открытой **root-сессии на локальной HDMI-консоли Linux VT** в RAM Recovery выполни команду ниже. Первый путь указывает на проверенный скрипт. Вместо двух примерных путей укажи действительный существующий родительский каталог снимка и путь самого снимка. Опцию можно опустить, если путь неизвестен. Сборщик не создаёт отсутствующие объекты.
+## Повторная сессия с проверенным временным backend
 
-```sh
-/bin/bash -p /run/opiarch-spi-readonly-qualification.sh \
-  --snapshot-parent /var/lib/opiarch/spi-snapshots \
-  --snapshot /var/lib/opiarch/spi-snapshots/reference
+Установленный `uboot-opiarch 2026.01-1` может возвращать `writes_enabled=false` без поля `physical_write_qualified`. В этом случае A.installed остаётся **NOT PROVEN**. У временного backend отдельный результат A.temporary. Сборщик сверяет манифест с **публичным** SHA256 из журнала точного SPI CI, проверяет маркер коммита и хеш backend из манифеста. Он выполняет только `status` из проверенных байтов в памяти, через системный Python 3 и его стандартную библиотеку. Установленный пакет остаётся на месте. Если backend сообщает об открытом гейте, результат — **STOP**.
+
+Сохрани подключение Recovery USB и стабильное питание платы. Если монитор использует тот же физический порт Orange Pi для питания, оставь HDMI для видео и запитай монитор от отдельного подходящего источника. Не переподключай кабель Recovery ради питания дисплея посередине сессии.
+
+### gigarch · Fish
+
+Распакуй проверенный артефакт local-tools на gigarch по пути `tools` ниже. Сверь публичный SHA256 манифеста SHA256SUMS с журналом CI, затем выполни `sha256sum -c SHA256SUMS` в каталоге артефакта. Подставь ID запуска. Выполни блок в Fish. Каталог подготовки принадлежит пользователю SSH и находится в tmpfs. Конвейер передаёт хеш, не выводя его на экран и не передавая в аргументах процессов. Сохрани напечатанный путь каталога для шага на плате.
+
+```fish
+cd ~/ssd/opi3b-arch/
+set tools $PWD/readonly-tools-VERIFIED_RUN
+set original $PWD/backups/spi/spi-original.bin
+test (stat -c %s -- "$original") = 16777216; and test -d "$tools"; or exit 1
+set stage (ssh andrew@opiarch 'd=/run/user/$(id -u); [ "$(findmnt -rn -T "$d" -o FSTYPE)" = tmpfs ] || exit 1; umask 077; mktemp -d "$d/opiarch-spi.XXXXXX"')
+string match -rq '^/run/user/[0-9]+/opiarch-spi\.[A-Za-z0-9]+$' -- "$stage"; or exit 1
+scp "$tools/SHA256SUMS" "$tools/git-commit.txt" \
+    "$tools/bootloader/opiarch-boot.py" "$tools/bootloader/opiarch-spi-readonly-qualification.sh" \
+    "andrew@opiarch:$stage/"; or exit 1
+sha256sum < "$original" | string split -f1 ' ' | ssh andrew@opiarch "umask 077; cat > '$stage/original.sha256'"
+set transfer_status $pipestatus
+for code in $transfer_status
+    test "$code" = 0; or exit 1
+end
+printf '%s\n' "$stage"
 ```
 
-Оба запроса принимают хеши со скрытым вводом. Enter пропускает ввод. Не передавай хеши в аргументах и не сохраняй в истории команд. Оставь stdout на терминале. В отчёт не попадают сырые выводы команд, пути из аргументов, серийные номера, хеши и содержимое разрешений или журнала.
+### Orange Pi · Bash на локальной HDMI-консоли
+
+Заверши SSH-сеанс передачи. На физической консоли найди свободную VT и проверь активные сеансы. Последняя строка ниже — пример **только если VT8 свободна**. Подставь проверенный номер. Не используй текущую VT, VT графического сеанса и принудительный запуск. Root shell через `sudo -i` в псевдотерминале не проходит F. Пример открывает настоящую Linux VT через `openvt`, без отключения GDM, Phosh и изменения sudo.
+
+```bash
+sudo fgconsole --next-available
+loginctl list-sessions
+sudo openvt -c 8 -s -w -- /bin/bash --noprofile --norc -i
+```
+
+В этой root VT подставь путь каталога подготовки и два публичных значения из CI. Все создаваемые файлы на плате остаются в tmpfs. Если опустить `--reference-file`, сохраняется скрытый ручной ввод. Добавляй `--snapshot-parent` и `--snapshot` только для реально существующих путей. Сохрани обезличенный отчёт следующим блоком. Конвейер сохраняет foreground VT и отдельно учитывает коды сборщика и `tee`. Ошибка `tee` даёт 125.
+
+```bash
+stage=/run/user/1000/opiarch-spi.REPLACE
+public_manifest=REPLACE_WITH_PUBLIC_CI_SHA256SUMS_DIGEST
+commit=REPLACE_WITH_EXACT_PUBLIC_TOOLS_COMMIT
+root=/run/opiarch-spi-readonly
+[ "$(findmnt -rn -T /run -o FSTYPE,TARGET)" = 'tmpfs /run' ] || exit 1
+umask 077
+mkdir -m 700 -- "$root" && mkdir -m 700 -- "$root/bootloader" || exit 1
+for file in SHA256SUMS git-commit.txt original.sha256 opiarch-boot.py opiarch-spi-readonly-qualification.sh; do
+    case $file in
+        opiarch-*) target="$root/bootloader/$file" ;;
+        *) target="$root/$file" ;;
+    esac
+    runuser -u andrew -- cat -- "$stage/$file" > "$target" || exit 1
+done
+printf '%s  %s\n' "$public_manifest" "$root/SHA256SUMS" | sha256sum --strict --check --status - || exit 1
+(
+    cd "$root" || exit 1
+    set -o pipefail
+    awk '$2 == "bootloader/opiarch-spi-readonly-qualification.sh" { print; n++ } END { if (n != 1) exit 1 }' SHA256SUMS |
+        sha256sum --strict --check --status -
+) || exit 1
+set -o pipefail
+if /bin/bash -p "$root/bootloader/opiarch-spi-readonly-qualification.sh" \
+      --bundle "$root" --manifest-sha256 "$public_manifest" --commit "$commit" \
+      --reference-file "$root/original.sha256" | tee -- "$root/report.txt"; then
+    rc=("${PIPESTATUS[@]}")
+else
+    rc=("${PIPESTATUS[@]}")
+fi
+printf 'collector=%s tee=%s\n' "${rc[0]}" "${rc[1]}"
+(( rc[1] == 0 )) || exit 125
+(exit "${rc[0]}")
+```
+
+После сбора забери обезличенный отчёт с gigarch по SSH. Команда читает уже сохранённый отчёт. Сборщик по SSH не запускается.
+
+```fish
+ssh -t andrew@opiarch 'sudo cat -- /run/opiarch-spi-readonly/report.txt'
+```
+
+Вместе с итоговой таблицей A–G передай строки A.installed/A.temporary и подэтапы B. Этап B фиксирует состояние на момент осмотра. Пустой вывод `fuser` не доказывает исключительный доступ.
 
 ## Как читать отчёт
 
@@ -39,7 +111,13 @@
 
 ## Передача отчёта и действия после сессии
 
-- Передай только обезличенную таблицу A–G, итог и список блокеров из вывода сборщика. Хеши, сырой дамп, данные разрешений, идентификатор платы и полные терминальные логи оставь приватными.
+- Передай только обезличенные подэтапы A/B, таблицу A–G, итог и список блокеров из вывода сборщика. Хеши, сырой дамп, данные разрешений, идентификатор платы и полные терминальные логи оставь приватными.
 - На рабочей станции зафиксируй результаты сверки архива, загрузчика и независимой копии. [Выводы по исходной раскладке](spi-binary-comparison.ru.md) применимы к точно совпавшей сборке Armbian.
 - После отдельно запланированного холодного запуска RAM Recovery повтори сбор и сравни обезличенные наблюдения и приватные эталоны. Подтверди независимый источник идентичности платы и точную историю запуска Recovery. Сохранность журнала и отметок при прерывании требует отдельной квалификации.
 - Физический гейт записи остаётся закрытым. Сборщик выполняет только диагностику, не меняет состояние платы, не закрепляет ключи и не разрешает обновление или восстановление.
+
+## Наблюдения первой сессии
+
+Владелец сверил закреплённые ZIP Recovery и loader, наблюдал DownloadBoot, точную версию Recovery, root/boot на SD и tmpfs на `/run`. NOR сообщила 16 МиБ и сектор стирания 4096 байт. Два полных чтения сборщика совпали. Хеш физической NOR совпал с приватным оригиналом при внешней сверке. Исходный и квалификационный Linux MTD-файлы побайтово одинаковы. NVMe был виден и не смонтирован в наблюдавшемся представлении, swap был только на zram, корневая Btrfs имела один SD-участник. Первый сборщик оставил B в **NOT PROVEN** при 14 пространствах монтирования. По общему сообщению нельзя определить конкретную причину. Независимое хранение на двух физических носителях и этапы D/E/G остаются открытыми.
+
+Повторная сверка приватных файлов показала, что два ранних MaskROM readback одинаковы между собой. С Linux-оригиналом они расходятся в 156 902 байтах. Первое и последнее различие — `0x8000` и `0x37bc2`, внутри ранее описанного окна `0x8000–0x37fff` в [документации RAM Recovery](ram-recovery.ru.md). Это согласуется с прежней проблемой чтения через loader. Повторяемость не доказывает эквивалентность Linux MTD. Для C используй проверенный Linux-оригинал. Физической записи SPI не было.

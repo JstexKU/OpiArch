@@ -61,9 +61,13 @@ jobs:
           mkdir -p spi-update/{bootloader,desktop,docs}
           cp bootloader/{opiarch-boot,spi-approval}.py bootloader/opiarch-spi-readonly-qualification.sh spi-update/bootloader/
           cp desktop/config-tui.py spi-update/desktop/
-          cp docs/{ram-recovery,ram-recovery.ru,spi-write,spi-write.ru,spi-layout-review,spi-layout-review.ru,spi-physical-qualification,spi-physical-qualification.ru,codex-spi-review}.md spi-update/docs/
+          cp docs/{ram-recovery,ram-recovery.ru,spi-write,spi-write.ru,spi-layout-review,spi-layout-review.ru,spi-physical-qualification,spi-physical-qualification.ru,spi-binary-comparison,spi-binary-comparison.ru,codex-spi-review}.md spi-update/docs/
           git rev-parse HEAD > spi-update/git-commit.txt
           (cd spi-update; sha256sum bootloader/* desktop/* docs/* git-commit.txt > SHA256SUMS; sha256sum -c SHA256SUMS)
+          printf 'Reviewed tools commit: '
+          cat spi-update/git-commit.txt
+          printf 'Public tools manifest digest: '
+          sha256sum spi-update/SHA256SUMS
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: opiarch-spi-local-tools-${{ github.run_id }}
