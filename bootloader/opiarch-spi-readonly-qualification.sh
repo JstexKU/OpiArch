@@ -6,7 +6,8 @@ export LC_ALL=C PYTHONDONTWRITEBYTECODE=1
 declare -A status detail
 declare -A block_by_id nvme_block
 declare -a missing nvme_devices
-PROC=/proc SYS=/sys DEV=/dev
+PROC=/proc SYS=/sys DEV=/dev RAM=/run
+bundle= manifest_sha= expected_commit= reference_file= reference_error=0
 snapshot_parent= snapshot=
 receipt_dir=/var/lib/opiarch/spi-used-approvals
 spi_digest= board_digest=
@@ -29,38 +30,102 @@ have() {
 capture() { timeout 15 "$@" 2>/dev/null; }
 dt_value() { tr -d '\000' < "$SYS/firmware/devicetree/base/$1"; }
 
+backend_state() {
+    local output=$1
+    if [[ $output =~ \"writes_enabled\"[[:space:]]*:[[:space:]]*true[,[:space:]\}] ||
+          $output =~ \"physical_write_qualified\"[[:space:]]*:[[:space:]]*true[,[:space:]\}] ||
+          $output =~ \"v2_1_detected\"[[:space:]]*:[[:space:]]*false[,[:space:]\}] ]]; then
+        return 2
+    fi
+    [[ $output =~ \"writes_enabled\"[[:space:]]*:[[:space:]]*false[,[:space:]\}] &&
+       $output =~ \"physical_write_qualified\"[[:space:]]*:[[:space:]]*false[,[:space:]\}] &&
+       $output =~ \"v2_1_detected\"[[:space:]]*:[[:space:]]*true[,[:space:]\}] ]]
+}
+
+manifest_entry() {
+    local manifest=$1 wanted=$2 line found=
+    while IFS= read -r line; do
+        if [[ $line =~ ^([0-9a-f]{64})[[:space:]][[:space:]]([^[:space:]]+)$ &&
+              ${BASH_REMATCH[2]} == "$wanted" ]]; then
+            [[ -z $found ]] || return 1
+            found=${BASH_REMATCH[1]}
+        fi
+    done <<< "$manifest"
+    [[ -n $found ]] || return 1
+    printf '%s\n' "$found"
+}
+
+temporary_backend() {
+    local manifest marker code actual expected
+    [[ $manifest_sha =~ ^[0-9a-f]{64}$ && $expected_commit =~ ^[0-9a-f]{40}$ ]] || return 1
+    have python3 sha256sum head stat findmnt timeout || return 1
+    manifest=$(tmpfs_snapshot "$bundle/SHA256SUMS" 65536) || return 1
+    actual=$(printf %s "${manifest%.}" | capture sha256sum) || return 1
+    [[ ${actual%% *} == "$manifest_sha" ]] || return 1
+    marker=$(tmpfs_snapshot "$bundle/git-commit.txt" 41) || return 1
+    expected=$(manifest_entry "${manifest%.}" git-commit.txt) || return 1
+    actual=$(printf %s "${marker%.}" | capture sha256sum) || return 1
+    [[ ${actual%% *} == "$expected" && $marker == "$expected_commit"$'\n.' ]] || return 1
+    code=$(tmpfs_snapshot "$bundle/bootloader/opiarch-boot.py" 262144) || return 1
+    expected=$(manifest_entry "${manifest%.}" bootloader/opiarch-boot.py) || return 1
+    actual=$(printf %s "${code%.}" | capture sha256sum) || return 1
+    [[ ${actual%% *} == "$expected" ]] || return 1
+    # Feed the exact verified bytes to the system Python, with stdlib only.
+    printf %s "${code%.}" | capture python3 -I -S -B - status
+}
+
 check_recovery() {
-    local model compatible version root boot output
-    if ! have timeout tr findmnt opiarch-boot ||
+    local model compatible version root boot output installed=1 temporary=1
+    if ! have timeout tr findmnt ||
        ! model=$(dt_value model) || ! compatible=$(tr '\000' '\n' < "$SYS/firmware/devicetree/base/compatible") ||
        ! version=$(dt_value chosen/u-boot,version) ||
        ! root=$(capture findmnt -rn -o SOURCE,FSTYPE --mountpoint /) ||
        ! boot=$(capture findmnt -rn -o SOURCE,FSTYPE --mountpoint /boot) ||
-       ! output=$(capture opiarch-boot status) || [[ -z $root || -z $boot || -z $version ]]; then
-        report A 'NOT PROVEN' 'Recovery identity, mounts or backend status could not be collected.'
-    elif [[ ${model,,} != *"orange pi 3b"* || ${model,,} != *"v2.1"* ||
+       [[ -z $root || -z $boot || -z $version ]]; then
+        report A 'NOT PROVEN' 'Recovery identity or mounts could not be collected.'
+        return
+    fi
+    if [[ ${model,,} != *"orange pi 3b"* || ${model,,} != *"v2.1"* ||
          $'\n'$compatible$'\n' != *$'\nxunlong,orangepi-3b-v2.1\n'* ||
          $'\n'$compatible$'\n' != *$'\nrockchip,rk3566\n'* ||
          $version != "$recovery_version" || $root != '/dev/mmcblk1p2[/@] btrfs' ||
          $boot != '/dev/mmcblk1p1 vfat' ]]; then
         report A STOP 'Board, Recovery runtime marker or SD root/boot differs from the expected setup.'
-    elif [[ $output =~ \"writes_enabled\"[[:space:]]*:[[:space:]]*true[,[:space:]] ||
-            $output =~ \"physical_write_qualified\"[[:space:]]*:[[:space:]]*true[,[:space:]] ||
-            $output =~ \"v2_1_detected\"[[:space:]]*:[[:space:]]*false[,[:space:]] ]]; then
-        report A STOP 'Backend reported an open write gate or an unexpected board.'
-    elif [[ ! $output =~ \"writes_enabled\"[[:space:]]*:[[:space:]]*false[,[:space:]] ||
-            ! $output =~ \"physical_write_qualified\"[[:space:]]*:[[:space:]]*false[,[:space:]] ||
-            ! $output =~ \"v2_1_detected\"[[:space:]]*:[[:space:]]*true[,[:space:]] ]]; then
-        report A 'NOT PROVEN' 'Backend status lacks the required board or write-gate fields.'
+        return
+    fi
+    if have opiarch-boot && output=$(capture opiarch-boot status); then
+        backend_state "$output"; installed=$?
+    fi
+    case $installed in
+        0) report A.installed PASS 'Installed backend reported both write gates closed.' ;;
+        1) report A.installed 'NOT PROVEN' 'Installed backend unavailable or lacks the required board or write-gate fields.' ;;
+        2) report A.installed STOP 'Installed backend reported an open write gate or an unexpected board.' ;;
+    esac
+    if [[ -n $bundle ]]; then
+        if output=$(temporary_backend); then backend_state "$output"; temporary=$?; fi
+        case $temporary in
+            0) report A.temporary PASS 'Pinned temporary backend reported both write gates closed.' ;;
+            1) report A.temporary 'NOT PROVEN' 'Temporary backend provenance, tmpfs permissions, dependencies or status could not be verified.' ;;
+            2) report A.temporary STOP 'Temporary backend reported an open write gate or an unexpected board.' ;;
+        esac
+    fi
+    if ((installed == 2 || temporary == 2)); then
+        report A STOP 'A backend reported a disqualifying state.'
+    elif [[ -n $bundle ]] && ((temporary != 0)); then
+        report A 'NOT PROVEN' 'Requested temporary backend verification did not pass.'
+    elif ((installed == 0 || temporary == 0)); then
+        report A PASS 'Board, Recovery marker, SD mounts and closed gates observed. The marker is not cryptographic attestation.'
     else
-        report A PASS 'Board, expected Recovery marker, SD mounts and closed backend gates observed. The marker is not cryptographic attestation.'
+        report A 'NOT PROVEN' 'Recovery mounts and marker match. No backend proved both write gates closed.'
     fi
 }
 
 block_inventory() {
     local inventory id name type transport extra k slave parent
-    inventory=$(capture lsblk -nr -o MAJ:MIN,KNAME,TYPE,TRAN) || return 1
+    inventory=$(capture lsblk -nr -o MAJ:MIN,KNAME,TYPE,TRAN) || return $?
     [[ -n $inventory ]] || return 1
+    block_generation=$inventory
+    block_by_id=() nvme_block=() nvme_devices=()
     while read -r id name type transport extra; do
         [[ $id =~ ^[0-9]+:[0-9]+$ && $name =~ ^[A-Za-z0-9._!+-]+$ && -n $type && -z $extra ]] || return 1
         [[ -z ${block_by_id[$id]+x} || ${block_by_id[$id]} == "$name" ]] || return 1
@@ -75,6 +140,11 @@ block_inventory() {
         [[ -e $k && -r $k/dev ]] || return 1
         read -r id < "$k/dev" || return 1
         [[ $id =~ ^[0-9]+:[0-9]+$ && ${block_by_id[$id]-} == "${k##*/}" ]] || return 1
+        block_generation+=$'\n'"$id:$k"
+        for slave in "$k"/slaves/*; do
+            [[ -e $slave ]] || continue
+            block_generation+=$'\n'"$slave"
+        done
     done
     while ((changes)); do
         changes=0
@@ -105,11 +175,11 @@ nvme_id() {
 namespace_inventory() {
     local list ns pid extra link proc num
     local -A seen=()
-    list=$(capture lsns -nr -t mnt -o NS,PID) || return 1
+    list=$(capture lsns -nr -t mnt -o NS,PID) || return $?
     [[ -n $list ]] || return 1
     while read -r ns pid extra; do
         [[ $ns =~ ^[1-9][0-9]*$ && $pid =~ ^[1-9][0-9]*$ && -z $extra && -z ${seen[$ns]+x} ]] || return 1
-        link=$(capture readlink -- "$PROC/$pid/ns/mnt") || return 1
+        link=$(capture readlink -- "$PROC/$pid/ns/mnt") || return $?
         [[ $link == "mnt:[$ns]" ]] || return 1
         seen[$ns]=$pid
     done <<< "$list"
@@ -117,7 +187,7 @@ namespace_inventory() {
     # prevent lsns from reporting their namespace.
     for proc in "$PROC"/[0-9]*; do
         [[ -d $proc ]] || continue
-        link=$(capture readlink -- "$proc/ns/mnt") || return 1
+        link=$(capture readlink -- "$proc/ns/mnt") || return $?
         [[ $link =~ ^mnt:\[([1-9][0-9]*)\]$ ]] || return 1
         num=${BASH_REMATCH[1]}
         [[ -n ${seen[$num]+x} ]] || return 1
@@ -146,13 +216,25 @@ btrfs_backing() {
     return 2
 }
 
+failure_reason() {
+    case $1 in
+        124|137) printf 'timeout or forced termination (exit %s)' "$1" ;;
+        126|127) printf 'tool could not run (exit %s)' "$1" ;;
+        *) printf 'inaccessible, changed or unexpected result (exit %s)' "$1" ;;
+    esac
+}
+
 check_namespaces() {
-    local list=$1 ns pid link mounts line id fs rc separator i root_seen uncertain=0
+    local list=$1 ns pid link mounts line id fs rc separator i root_seen
+    local access_errors=0 access_reason= backing_unknown=0 backing_nvme=0 btrfs_seen=0
     local -a fields
     while read -r ns pid; do
-        if ! mounts=$(capture nsenter --target "$pid" --mount -- cat /proc/self/mountinfo) ||
-           ! link=$(capture readlink -- "$PROC/$pid/ns/mnt") || [[ $link != "mnt:[$ns]" || -z $mounts ]]; then
-            uncertain=1; continue
+        mounts=$(capture nsenter --target "$pid" --mount -- cat /proc/self/mountinfo); rc=$?
+        if ((rc != 0)); then
+            access_errors=$((access_errors+1)); access_reason=$(failure_reason "$rc"); continue
+        fi
+        if ! link=$(capture readlink -- "$PROC/$pid/ns/mnt") || [[ $link != "mnt:[$ns]" || -z $mounts ]]; then
+            access_errors=$((access_errors+1)); access_reason='namespace changed, was inaccessible or mountinfo was empty'; continue
         fi
         root_seen=0
         while IFS= read -r line; do
@@ -162,90 +244,172 @@ check_namespaces() {
             for ((i=6; i+3<${#fields[@]}; i++)); do
                 if [[ ${fields[i]} == - ]]; then separator=$i; break; fi
             done
-            if [[ ! $id =~ ^[0-9]+:[0-9]+$ ]] || ((separator < 0)); then uncertain=1; continue; fi
+            if [[ ! $id =~ ^[0-9]+:[0-9]+$ ]] || ((separator < 0)); then backing_unknown=1; continue; fi
             [[ ${fields[4]} == / ]] && root_seen=1
             fs=${fields[separator+1]}
             nvme_id "$id"; rc=$?
-            ((rc == 0)) && return 1
+            ((rc == 0)) && backing_nvme=1
             if [[ $fs == btrfs ]]; then
-                btrfs_backing; rc=$?
-                ((rc == 0)) && return 1
-                ((rc == 2)) && uncertain=1
+                btrfs_seen=1
             elif ((rc == 2)); then
                 case $fs in
                     proc|sysfs|tmpfs|devtmpfs|devpts|cgroup|cgroup2|pstore|securityfs|debugfs|tracefs|configfs|hugetlbfs|mqueue|bpf|efivarfs|autofs|fusectl|ramfs|rpc_pipefs|binfmt_misc)
-                        [[ $id == 0:* ]] || uncertain=1 ;;
-                    *) uncertain=1 ;;
+                        [[ $id == 0:* ]] || backing_unknown=1 ;;
+                    *) backing_unknown=1 ;;
                 esac
             fi
         done <<< "$mounts"
-        ((root_seen)) || uncertain=1
+        ((root_seen)) || backing_unknown=1
     done <<< "$list"
-    ((uncertain)) && return 2
-    return 0
+    if ((access_errors)); then
+        report B.access 'NOT PROVEN' "$access_errors namespace reads unverified. Last issue: $access_reason."
+    else
+        report B.access PASS 'Mountinfo read from all enumerated namespaces.'
+    fi
+    if ((backing_nvme)); then report B.mounts STOP 'NVMe-backed mount observed, including mapped or bound devices.'
+    elif ((backing_unknown || access_errors)); then report B.mounts 'NOT PROVEN' 'Unresolved mount backing or incomplete namespace coverage.'
+    else report B.mounts PASS 'Visible mount device numbers resolved without NVMe backing.'; fi
+
+    if ((btrfs_seen)); then
+        btrfs_backing; rc=$?
+        case $rc in
+            0) report B.btrfs STOP 'An observed Btrfs filesystem has an NVMe-backed member.' ;;
+            1)
+                if ((access_errors || backing_unknown)); then report B.btrfs 'NOT PROVEN' 'Observed members resolved, but mount coverage is incomplete.'
+                else report B.btrfs PASS 'Observed Btrfs members resolved without NVMe backing.'; fi ;;
+            *) report B.btrfs 'NOT PROVEN' 'Btrfs member inventory missing, unreadable or unresolved.' ;;
+        esac
+    elif ((access_errors || backing_unknown)); then
+        report B.btrfs 'NOT PROVEN' 'Btrfs mount coverage incomplete.'
+    else
+        report B.btrfs PASS 'No Btrfs mounts observed.'
+    fi
+}
+
+check_swap() {
+    local data src type size used priority id a b rc uncertain=0
+    data=$(capture cat "$PROC/swaps"); rc=$?
+    if ((rc != 0)) || [[ $data != Filename[[:space:]]* ]]; then
+        report B.swap 'NOT PROVEN' "Swap inventory unavailable: $(failure_reason "$rc")."
+        return
+    fi
+    if [[ $data != *$'\n'* ]]; then data=; else data=${data#*$'\n'}; fi
+    while read -r src type size used priority; do
+        [[ -n $src ]] || continue
+        if [[ $type != partition ]] || ! id=$(capture stat -Lc '%t:%T' -- "$src") ||
+           [[ ! $id =~ ^([a-fA-F0-9]+):([a-fA-F0-9]+)$ ]]; then uncertain=1; continue; fi
+        a=${BASH_REMATCH[1]} b=${BASH_REMATCH[2]}
+        nvme_id "$((16#$a)):$((16#$b))"; rc=$?
+        if ((rc == 0)); then report B.swap STOP 'NVMe-backed swap observed.'; return; fi
+        ((rc == 2)) && uncertain=1
+    done <<< "$data"
+    if ((uncertain)); then report B.swap 'NOT PROVEN' 'Swapfile backing or swap block identity could not be resolved.'
+    else report B.swap PASS 'No NVMe-backed swap observed. Resolved non-NVMe devices such as zram are permitted.'; fi
 }
 
 is_block_node() { [[ -b $1 && ! -L $1 ]]; }
 
-check_consumers() {
-    local data src type size used priority id a b rc ret=0 out name holder target
-    local -a probes=("$DEV/mtd0" "$DEV/mtd0ro")
-    data=$(capture cat "$PROC/swaps") || return 2
-    [[ $data == Filename[[:space:]]* ]] || return 2
-    if [[ $data != *$'\n'* ]]; then data=; else data=${data#*$'\n'}; fi
-    while read -r src type size used priority; do
-        [[ -n $src ]] || continue
-        # A swapfile path is namespace-relative. Treat it as unproven here.
-        if [[ $type != partition ]] || ! id=$(capture stat -Lc '%t:%T' -- "$src") ||
-           [[ ! $id =~ ^([a-fA-F0-9]+):([a-fA-F0-9]+)$ ]]; then ret=2; continue; fi
-        a=${BASH_REMATCH[1]} b=${BASH_REMATCH[2]}
-        nvme_id "$((16#$a)):$((16#$b))"; rc=$?
-        ((rc == 0)) && return 1
-        ((rc == 2)) && ret=2
-    done <<< "$data"
+check_holders() {
+    local target name holder uncertain=0
     for target in "${nvme_devices[@]}"; do
         name=${target##*/}
         [[ -d $SYS/class/block/$name/holders &&
-           -r $SYS/class/block/$name/holders && -x $SYS/class/block/$name/holders ]] || { ret=2; continue; }
+           -r $SYS/class/block/$name/holders && -x $SYS/class/block/$name/holders ]] || { uncertain=1; continue; }
         for holder in "$SYS"/class/block/"$name"/holders/*; do
-            [[ -e $holder || -L $holder ]] && return 1
+            if [[ -e $holder || -L $holder ]]; then
+                report B.holders STOP 'An NVMe-backed block device has a holder.'
+                return
+            fi
         done
-        if is_block_node "$target"; then probes+=("$target"); else ret=2; fi
     done
-    for target in "$SYS"/class/nvme/nvme* "$SYS"/class/nvme-generic/ng*; do
-        [[ -e $target ]] || continue
-        name=${target##*/}
-        if [[ -c $DEV/$name && ! -L $DEV/$name ]]; then
-            probes+=("$DEV/$name")
+    if ((uncertain)); then report B.holders 'NOT PROVEN' 'One or more block holder directories could not be read.'
+    else report B.holders PASS 'No holders observed for enumerated NVMe-backed block devices.'; fi
+}
+
+check_consumers() {
+    local step=$1 kind=$2 target rc out issue=
+    shift 2
+    for target; do
+        if [[ $kind == block ]]; then
+            is_block_node "$target" || { issue='Expected block node missing or invalid.'; continue; }
         else
-            ret=2
+            is_character_node "$target" || { issue='Expected character node missing or invalid.'; continue; }
         fi
-    done
-    for target in "${probes[@]}"; do
-        [[ -e $target ]] || { ret=2; continue; }
         out=$(timeout 15 fuser -- "$target" 2>&1); rc=$?
-        if ((rc == 0)); then return 1; fi
-        if ((rc != 1)) || [[ -n $out ]]; then ret=2; fi
+        if ((rc == 0)); then report "$step" STOP 'An active device consumer was observed.'; return; fi
+        if ((rc != 1)) || [[ -n $out ]]; then issue="fuser: $(failure_reason "$rc")."; fi
     done
-    return "$ret"
+    if [[ -n $issue ]]; then report "$step" 'NOT PROVEN' "$issue"
+    else report "$step" PASS 'No consumer reported for enumerated nodes. This is not proof of exclusive access.'; fi
+}
+
+is_character_node() { [[ -c $1 && ! -L $1 ]]; }
+
+check_controller_nodes() {
+    local target
+    local -a controllers=() generic=()
+    for target in "$SYS"/class/nvme/nvme*; do
+        [[ -e $target || -L $target ]] && controllers+=("$DEV/${target##*/}")
+    done
+    for target in "$SYS"/class/nvme-generic/ng*; do
+        [[ -e $target || -L $target ]] && generic+=("$DEV/${target##*/}")
+    done
+    if ((${#nvme_devices[@]} && ! ${#controllers[@]})); then
+        report B.controllers 'NOT PROVEN' 'NVMe block devices exist but no controller was enumerated.'
+    else
+        check_consumers B.controllers char "${controllers[@]}"
+    fi
+    if ((${#generic[@]})); then check_consumers B.generic char "${generic[@]}"
+    elif ((${#nvme_devices[@]})) && [[ ! -r $SYS/class/nvme-generic || ! -x $SYS/class/nvme-generic ]]; then
+        report B.generic 'NOT PROVEN' 'NVMe generic class unavailable for inspection.'
+    else report B.generic PASS 'No NVMe generic class entries observed.'; fi
 }
 
 check_isolation() {
-    local first again mounts_rc consumers_rc
-    if ! have timeout lsblk lsns nsenter stat readlink cat fuser ||
-       ! block_inventory || ! first=$(namespace_inventory); then
-        report B 'NOT PROVEN' 'Block device, process or mount namespace inventory incomplete.'
-        return
-    fi
-    check_namespaces "$first"; mounts_rc=$?
-    check_consumers; consumers_rc=$?
-    if ((mounts_rc == 1 || consumers_rc == 1)); then
-        report B STOP 'Observed NVMe backing for a mount or swap, a block holder, or an active NVMe/MTD consumer.'
-    elif ((mounts_rc != 0 || consumers_rc != 0)) || ! again=$(namespace_inventory) || [[ $first != "$again" ]]; then
-        report B 'NOT PROVEN' 'A namespace, backing device or consumer check was inaccessible, ambiguous or changed.'
+    local first again first_blocks rc step overall=PASS
+    local -a stages=(inventory namespaces access mounts btrfs swap holders block controllers generic mtd repeat)
+    if ! have timeout lsblk lsns nsenter stat readlink cat fuser; then
+        report B.inventory 'NOT PROVEN' 'One or more required inventory or consumer utilities are missing.'
     else
-        report B PASS 'No NVMe use or unexpected NVMe/MTD consumer observed across the enumerated namespaces. This is a point-in-time check.'
+        block_inventory; rc=$?
+        if ((rc != 0)); then
+            report B.inventory 'NOT PROVEN' "Block inventory or sysfs ancestry incomplete: $(failure_reason "$rc")."
+        else
+            report B.inventory PASS 'lsblk devices cross-checked against sysfs; block dependencies resolved.'
+            first=$(namespace_inventory); rc=$?
+            if ((rc != 0)); then
+                report B.namespaces 'NOT PROVEN' "Namespace enumeration failed: $(failure_reason "$rc")."
+            else
+                report B.namespaces PASS 'lsns and visible process namespace links agree.'
+                check_namespaces "$first"
+
+            fi
+            check_swap
+            check_holders
+            check_consumers B.block block "${nvme_devices[@]}"
+            check_controller_nodes
+            check_consumers B.mtd char "$DEV/mtd0" "$DEV/mtd0ro"
+            if [[ ${status[B.namespaces]} == PASS ]]; then
+                first_blocks=$block_generation
+                again=$(namespace_inventory); rc=$?
+                if ((rc != 0)); then report B.repeat 'NOT PROVEN' "Repeat namespace enumeration failed: $(failure_reason "$rc")."
+                elif [[ $first != "$again" ]]; then report B.repeat 'NOT PROVEN' 'Namespace or representative PID inventory changed between observations.'
+                elif ! block_inventory || [[ $first_blocks != "$block_generation" ]]; then
+                    report B.repeat 'NOT PROVEN' 'Block device inventory or dependencies changed or could not be rechecked.'
+                else report B.repeat PASS 'Namespace and block device inventories stable across the observations.'; fi
+            fi
+        fi
     fi
+    for step in "${stages[@]}"; do
+        if [[ -z ${status[B.$step]+x} ]]; then report "B.$step" 'NOT PROVEN' 'Required preceding inventory did not pass.'; fi
+        if [[ ${status[B.$step]} == STOP ]]; then overall=STOP
+        elif [[ ${status[B.$step]} == 'NOT PROVEN' && $overall != STOP ]]; then overall='NOT PROVEN'; fi
+    done
+    case $overall in
+        STOP) report B STOP 'Disqualifying isolation observation. See the B subchecks.' ;;
+        PASS) report B PASS 'No unexpected consumers observed in the checks above. Point-in-time evidence only.' ;;
+        *) report B 'NOT PROVEN' 'Isolation evidence is incomplete. See the B subchecks.' ;;
+    esac
 }
 
 # dd verifies the byte count while sha256sum consumes the same read. A 4097th
@@ -293,6 +457,8 @@ check_nor() {
         report C 'NOT PROVEN' 'NOR identity changed or could not be rechecked after the two reads.'
     elif [[ $first != "$second" ]]; then
         report C STOP 'Two complete SPI reads differ.'
+    elif ((reference_error)); then
+        report C 'NOT PROVEN' 'Reference file rejected. Check tmpfs location, owner, permissions, format and file stability.'
     elif [[ ! $spi_digest =~ ^[[:xdigit:]]{64}$ ]]; then
         report C 'NOT PROVEN' 'Two entire reads match. Comparison with the private original needs its valid SHA256.'
     elif [[ $first != "${spi_digest,,}" ]]; then
@@ -338,6 +504,35 @@ safe_path() {
             (( (8#$mode & 8#077) == 0 )) || return 1
         fi
     done
+}
+
+# Retain a sentinel so command substitution cannot strip final newlines.
+# Root-owned non-writable ancestors exclude replacement by unprivileged users.
+tmpfs_snapshot() (
+    local path=$1 limit=$2 state linked data actual size device fd
+    [[ $path == "$RAM/"* ]] && safe_path "$path" file || return 1
+    [[ $(capture findmnt -rn -T "$path" -o FSTYPE,TARGET) == "tmpfs $RAM" ]] || return 1
+    state=$(capture stat -c '%d:%i:%s:%f:%u:%h:%y:%z' -- "$path") || return 1
+    IFS=: read -r device actual size _ <<< "$state"
+    [[ $size =~ ^[0-9]+$ ]] && ((size > 0 && size <= limit)) || return 1
+    exec {fd}< "$path" || return 1
+    linked="/proc/$BASHPID/fd/$fd"
+    [[ $(capture stat -Lc '%d:%i:%s:%f:%u:%h:%y:%z' -- "$linked") == "$state" ]] || return 1
+    [[ $(capture stat -Lc '%h' -- "$linked") == 1 ]] || return 1
+    data=$(capture head -c "$((limit+1))" <&"$fd" && printf .) || return 1
+    (("${#data}" == size+1)) || return 1
+    [[ $(capture stat -Lc '%d:%i:%s:%f:%u:%h:%y:%z' -- "$linked") == "$state" &&
+       $(capture stat -c '%d:%i:%s:%f:%u:%h:%y:%z' -- "$path") == "$state" ]] || return 1
+    printf %s "$data"
+)
+
+load_reference() {
+    local input
+    input=$(tmpfs_snapshot "$reference_file" 65) || return 1
+    input=${input%.}
+    input=${input%$'\n'}
+    [[ $input =~ ^[[:xdigit:]]{64}$ ]] || return 1
+    spi_digest=${input,,}
 }
 
 on_expected_sd() {
@@ -432,8 +627,10 @@ check_console() {
 
 prompt_private_digests() {
     [[ ${status[F]} == PASS && -r /dev/tty ]] || return 0
-    printf 'Private original SPI SHA256 (hidden, Enter to skip):\n'
-    IFS= read -rs -t 90 spi_digest < /dev/tty || spi_digest=
+    if [[ -z $reference_file ]]; then
+        printf 'Private original SPI SHA256 (hidden, Enter to skip):\n'
+        IFS= read -rs -t 90 spi_digest < /dev/tty || spi_digest=
+    fi
     printf 'Private reference SHA256 of raw DT serial property (hidden, Enter to skip):\n'
     IFS= read -rs -t 90 board_digest < /dev/tty || board_digest=
 }
@@ -459,11 +656,20 @@ main() {
     set +vx
     while (($#)); do
         case $1 in
-            --snapshot-parent|--snapshot)
+            --snapshot-parent|--snapshot|--bundle|--reference-file)
                 if (($# < 2)) || [[ $2 != /* ]]; then printf '%s\n' 'Expected an absolute path for the requested option.'; return 2; fi
-                if [[ $1 == --snapshot-parent ]]; then snapshot_parent=$2; else snapshot=$2; fi
+                case $1 in
+                    --snapshot-parent) snapshot_parent=$2 ;;
+                    --snapshot) snapshot=$2 ;;
+                    --bundle) bundle=$2 ;;
+                    --reference-file) reference_file=$2 ;;
+                esac
                 shift 2 ;;
-            *) printf '%s\n' 'Usage: opiarch-spi-readonly-qualification.sh [--snapshot-parent ABSOLUTE_PATH] [--snapshot ABSOLUTE_PATH]'; return 2 ;;
+            --manifest-sha256|--commit)
+                if (($# < 2)); then printf '%s\n' 'Expected a public artifact identifier.'; return 2; fi
+                if [[ $1 == --manifest-sha256 ]]; then manifest_sha=$2; else expected_commit=$2; fi
+                shift 2 ;;
+            *) printf '%s\n' 'Usage: opiarch-spi-readonly-qualification.sh [--snapshot-parent ABSOLUTE_PATH] [--snapshot ABSOLUTE_PATH] [--reference-file ABSOLUTE_PATH] [--bundle ABSOLUTE_PATH --manifest-sha256 PUBLIC_HASH --commit SHA]'; return 2 ;;
         esac
     done
     printf 'OpiArch SPI read-only qualification v1 (sanitized)\n'
@@ -479,7 +685,9 @@ main() {
     prompt_private_digests
     check_recovery
     check_isolation
+    if [[ -n $reference_file ]] && ! load_reference; then reference_error=1; fi
     check_nor
+    unset spi_digest
     check_board
     check_storage
     unset spi_digest board_digest
