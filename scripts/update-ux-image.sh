@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-only
-# Update a disposable regular-file copy of an accepted SD image. No package
-# transactions, kernel builds, physical disks, SPI writes or user accounts.
+# FIX-04.1: overlay configuration frontend on accepted FIX-04 SD images. No package
+# transactions or kernel builds. Boot and loader gap stay byte-identical.
 set -euo pipefail
 umask 022
 test "${GITHUB_ACTIONS:-}" = true
@@ -39,6 +39,7 @@ zstd -dc "$input/opiarch-$variant-aarch64.img.zst" | dd of="$image" bs=4M conv=s
 test "$(stat -c %s "$image")" -eq "$((size*1024**3))"
 sgdisk --verify "$image" > "$output/gpt-before.txt"
 dd if="$image" bs=512 count=32768 status=none | sha256sum > "$output/loader-gap-before.sha256"
+cmp "$input/loader-gap-after.sha256" "$output/loader-gap-before.sha256"
 loop=$(losetup --find --show --partscan --sector-size 512 "$image")
 [[ "$loop" =~ ^/dev/loop[0-9]+$ ]]
 test "$(losetup -n -O BACK-FILE "$loop")" = "$image"
@@ -52,6 +53,7 @@ done
 test "$(lsblk -dn -o START "$boot")" = 32768
 test "$(lsblk -dn -o START "$part")" = 2129920
 sha256sum "$boot" | cut -d' ' -f1 > "$output/boot-before.sha256"
+cmp "$input/boot-after.sha256" "$output/boot-before.sha256"
 mount -o subvol=@,compress=zstd:3 "$part" "$root"
 mount -o ro "$boot" "$root/boot"
 for p in admin-ready setup-complete bootstrap-attempted desktop.json sd-expanded; do
@@ -61,7 +63,35 @@ test ! -s "$root/etc/machine-id"
 test ! -e "$root/.dockerenv"
 test ! -e "$root/etc/systemd/system/display-manager.service"
 test "$(stat -c %u:%g:%a "$root/usr/bin/sudo")" = 0:0:4755
-bash desktop/install-control-center.sh "$root"
+# Do not reapply FIX-02 or run package transactions. Only replace wizard files.
+chroot "$root" /usr/bin/pacman -Q > "$work/packages-before.txt"
+cmp "$input/packages.txt" "$work/packages-before.txt"
+python3 scripts/install-fix04.py --image-root "$root"
+cmp config/opiarch-config.py "$root/usr/bin/opiarch-config"
+cmp desktop/config-tui.py "$root/usr/lib/opiarch/config-tui.py"
+cmp desktop/dialogrc "$root/usr/share/opiarch/dialogrc"
+cmp config/opiarch-firstboot.py "$root/usr/lib/opiarch/firstboot-core.py"
+cmp desktop/firstboot-entry.py "$root/usr/bin/opiarch-firstboot"
+cmp desktop/setup-tui.py "$root/usr/lib/opiarch/setup-tui.py"
+test "$(stat -c %u:%g:%a "$root/usr/lib/opiarch/setup-tui.py")" = 0:0:644
+chroot "$root" /usr/bin/pacman -Q dialog
+chroot "$root" /usr/bin/dialog --version
+chroot "$root" /usr/bin/python -B -c 'import ast; from pathlib import Path; [ast.parse(Path(p).read_text()) for p in ("/usr/lib/opiarch/setup-tui.py", "/usr/lib/opiarch/firstboot-core.py", "/usr/bin/opiarch-firstboot")]'
+for unit in NetworkManager.service systemd-resolved.service bluetooth.service; do
+    test "$(systemctl --root="$root" is-enabled "$unit")" = enabled
+done
+for unit in systemd-networkd.service systemd-networkd.socket systemd-networkd-wait-online.service; do
+    test "$(systemctl --root="$root" is-enabled "$unit" || true)" = masked
+done
+python3 firmware/check-pacman-paths.py --root "$root" --fresh
+cmp firmware/confirmed.sha256 "$root/usr/lib/opiarch/firmware/confirmed.sha256"
+if [[ "$variant" == touch ]]; then
+    chroot "$root" /usr/bin/pacman -Q gnome-control-center phosh-mobile-settings
+fi
+chroot "$root" /usr/bin/pacman -Q > "$output/packages.txt"
+cmp "$work/packages-before.txt" "$output/packages.txt"
+test ! -e "$root/etc/pacman.d/gnupg"
+test ! -s "$root/etc/machine-id"
 for p in apply-desktop install-desktop; do
     test "$(stat -c %u:%g:%a "$root/usr/lib/opiarch/$p")" = 0:0:755
     cmp "desktop/$p" "$root/usr/lib/opiarch/$p"
@@ -95,7 +125,7 @@ zstd -T2 -3 "$image" -o "$output/opiarch-$variant-aarch64.img.zst"
 zstd -t "$output/opiarch-$variant-aarch64.img.zst"
 git -c safe.directory="$repo" rev-parse HEAD > "$output/git-commit.txt"
 cp installer/ux-inputs.json "$output/"
-cp "$input/packages.txt" "$output/"
-printf '%s\n' 'Unsigned private engineering candidate; UX overlay only. Boot and loader gap byte-identical; package inventory unchanged. Physical session/Polkit, firmware redistribution, migration and release gates pending.' > "$output/STATUS.txt"
+cp firmware/confirmed.sha256 "$output/firmware-confirmed.sha256"
+printf '%s\n' 'Unsigned FIX-04.1 engineering candidate. Boot, loader gap and package inventory unchanged from accepted FIX-04. Local firmware importer included, payload not bundled. Physical retest and migration pending.' > "$output/STATUS.txt"
 (cd "$output"; sha256sum -- * > SHA256SUMS; sha256sum -c SHA256SUMS)
-echo "PASS: offline UX overlay, boot and loader gap unchanged, filesystem and image checks"
+echo "PASS: FIX-04.1 image, package inventory, boot and loader gap unchanged, filesystem and image checks"

@@ -28,3 +28,31 @@ Retain the original functional roadmap, including kernel maintenance, signed pac
 Control Center architecture and acceptance: [docs/control-center.md](docs/control-center.md).
 
 Kernel installation evidence and migration procedure: [docs/kernel-installation.md](docs/kernel-installation.md).
+
+### OPI-010 — FIX-02/FIX-03 checkpoint
+
+FIX-02: native Base and Touch image checks passed (CI 48188568976; artifacts 16230816489 and 16229914579). FIX-03: EN/RU wizard regression passed (CI 48189338179). Combined images use a TUI-only overlay, no package installation or kernel rebuild. Physical retest and NVMe/eMMC remain open.
+
+### FIX-04 — unified configuration center
+
+EN/RU frontend, Linux VT rendering fixes and existing utilities in `sudo opiarch-config`; in-place frontend update. CI and physical acceptance of the new frontend are pending. [Instructions](docs/fix04.md).
+
+## Alpha feature freeze — 2026-12-09
+
+Owner-reported physical acceptance on Orange Pi 3B v2.1: FIX-04.1 commit `18852b52648c851b23277070ce4f4837646eab3d`, local update artifact 16235363659, CI 48202024180. All nine TUI checks PASS: SSH without manual TERM, compact language/main menus, one-based numbering, alignment/contrast, physical Cyrillic, readable font, saved language, large diagnostic viewers. Owner screenshots corroborate menus, local report, disk listing, package presence and zero failed systemd units. No private photos, network identifiers or logs are committed. Earlier Touch tests confirmed Phosh, locale/timezone, settings apps/icon, optional packages, single Ethernet IPv4/default route, mirror ranking and all four firmware hashes; Wi-Fi and Bluetooth controllers appeared after reboot. New-image Wi-Fi association and Bluetooth pairing not established by this evidence. Diagnostic labels/EXIT remain partly English and SSH palette is terminal-dependent; nonblocking. Journal messages and stale pre-NTP RTC timestamps are not evidence of failed services; no claim that all kernel messages are resolved.
+
+Freeze feature scope at FIX-04.1; only confirmed release blockers, safety and documentation changes permitted. Final candidate images are overlays of FIX-04 CI 48198812938 (Base 16235590613, Touch 16236051575), no target package transactions or kernel/bootloader rebuild. Clean first boot of final images, Base physical acceptance, physical NVMe transfer/recovery, focused independent Codex review and existing public release gates remain open. No public release authorized by this checkpoint.
+
+## OPI-010-SPI qualification
+
+Owner reported two matching full 16 MiB SPI reads and an independently transferred matching backup. Installed prefix differs from pinned candidate; ordinary boot version matches the modern SPI FIT and independent RAM access passed; physical restore remains untested. Original candidate 16177464299 is reused without rebuilding U-Boot. New spi-layout, spi-audit and restore-plan commands verify exact pinned image/map/config, compare current SPI twice and compute erase-rounded intended bytes and full readback hash; update/restore remain blocked. Tests exercise full restore with an injected NOR backend only. Configurator exposes read-only audit and explicit local verified backup. The guarded MTD backend is implemented but live writes remain disabled until independent review, layout/authentication and explicit physical authorization. Frozen Alpha images remain tied to 8f8885a; SPI tooling is a separate qualification overlay, not physically accepted. Keep backups private.
+
+### OPI-010-RECOVERY
+Separate pinned MaskROM RAM-boot candidate and focused CI implemented; CI 48213690090 passed; physical independent RAM boot and normal return 11/11 PASS. See [RAM recovery](docs/ram-recovery.md). SPI writes remain blocked; no rebuild of frozen Alpha images.
+
+### OPI-010-SPI-WRITE
+Guarded MTD transaction backend, signed approval contract, full readback and TUI entry implemented; targeted CI 48219454945 passed. No signer enrolled, layout not authorized, physical write/restore not accepted. [Procedure](docs/spi-write.md).
+
+SPI-WRITE baseline 8e3d2ad: all six CI passed. Offline layout evidence and unsigned approval preparation; independent Codex review and old environment approval remain pending, no signer enrolled. [Review task](docs/codex-spi-review.md).
+
+2026-12-09: b9e635c CI 6/6 PASS (SPI 34/34); owner-reported original FIT/GPT layout recorded with fixed minimal update erase ceiling 0x1b2000. [Evidence](docs/spi-layout-review.md). Old environment not approved; independent Codex review pending. No signer enrolled, no write authorized.

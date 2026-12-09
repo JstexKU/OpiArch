@@ -4,6 +4,9 @@
 set -euo pipefail
 [[ $# == 1 && "$(id -u)" == 0 ]]
 source=$(realpath -e -- "$1")
+# Refuse ownership conflicts or compressed alternatives before writing anything.
+scriptdir=$(cd -- "$(dirname -- "$0")" && pwd)
+python3 "$scriptdir/check-pacman-paths.py"
 dest=/usr/lib/firmware/brcm
 names=(brcmfmac43456-sdio.bin brcmfmac43456-sdio.clm_blob brcmfmac43456-sdio.txt BCM4345C5.hcd)
 for name in "${names[@]}"; do

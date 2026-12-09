@@ -4,6 +4,7 @@ set -euo pipefail
 profile="$1"
 case "$profile" in cli|phosh) ;; *) exit 2;; esac
 install -Dm755 /layer/opiarch-desktop.py /usr/bin/opiarch-desktop
+install -Dm644 /layer/setup-tui.py /usr/lib/opiarch/setup-tui.py
 install -Dm644 /layer/profiles.json /usr/share/opiarch/desktop-profiles.json
 bash /layer/install-control-center.sh /
 install -Dm644 /layer/opiarch-desktop-firstboot.path /etc/systemd/system/opiarch-desktop-firstboot.path
@@ -15,8 +16,8 @@ if [[ "$profile" == phosh ]]; then
     # Install only the new graphical login / GUI dependencies, reusing Touch.
     pacman-key --init
     pacman-key --populate archlinuxarm
-    pacman -Syu --disable-sandbox-filesystem --noconfirm --needed gdm python-gobject gtk4 libadwaita polkit gnome-console wireless-regdb
-    pacman -Q gdm python-gobject gtk4 libadwaita polkit gnome-console wireless-regdb
+    pacman -Syu --disable-sandbox-filesystem --noconfirm --needed gdm python-gobject gtk4 libadwaita polkit gnome-console wireless-regdb gnome-control-center phosh-mobile-settings
+    pacman -Q gdm python-gobject gtk4 libadwaita polkit gnome-console wireless-regdb gnome-control-center phosh-mobile-settings
     test -x /usr/bin/kgx
     test -f /usr/share/wayland-sessions/phosh.desktop
     test -f /usr/lib/systemd/system/gdm.service

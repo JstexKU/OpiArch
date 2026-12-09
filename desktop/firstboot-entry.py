@@ -18,13 +18,20 @@ def module(name, path):
     return result
 
 
-def configure(base, desktop):
-    name = base.admin_identity()
+def configure(base, desktop, *, local_new_admin=None, wizard=None):
+    # Only the same local console invocation that created this administrator
+    # may continue without sudo. A resumed or remote session must authenticate.
+    name = base.admin_identity() if local_new_admin is None else base.username(local_new_admin)
     if not (sys.stdin.isatty() and sys.stdout.isatty()):
         raise ValueError("interactive terminal required")
     with base.locked():
+        if local_new_admin is not None and base.ADMIN.read_text().strip() != name:
+            raise ValueError("administrator changed during local setup")
         if base.COMPLETE.exists():
             print("First boot complete. Use opiarch-desktop for profile changes.")
+            return
+        if wizard is not None:
+            wizard.configure(base, desktop, name)
             return
         host = input("Hostname [opiarch]: ").strip() or "opiarch"
         locale = input("Locale [en_US.UTF-8]: ").strip() or "en_US.UTF-8"
@@ -57,17 +64,56 @@ def configure(base, desktop):
         print("First boot complete. Selected environment starts after reboot.")
 
 
+def local_wizard():
+    # SSH and non-console terminals keep the established text flow.
+    if not (sys.stdin.isatty() and sys.stdout.isatty()):
+        return None
+    if os.ttyname(sys.stdin.fileno()) != "/dev/tty1" or os.ttyname(sys.stdout.fileno()) != "/dev/tty1":
+        return None
+    path = Path("/usr/lib/opiarch/setup-tui.py")
+    if not path.is_file() or not Path("/usr/bin/dialog").is_file() or os.environ.get("TERM", "") in ("", "dumb"):
+        return None
+    frontend = module("opiarch_setup_tui", path)
+    frontend.prepare_console()
+    return frontend.Wizard()
+
+
 def main():
     if os.geteuid() != 0:
         raise SystemExit("Root privileges required.")
     base = module("opiarch_firstboot_base", "/usr/lib/opiarch/firstboot-core.py")
-    if sys.argv[1:] != ["configure"]:
-        # Root SSH prepare/account path stays exactly the previously tested code.
+    if sys.argv[1:] not in (["configure"], ["configure", "--text"], ["console"]):
+        # Restricted SSH bootstrap remains a separate authenticated path.
         base.main()
         return
     desktop = module("opiarch_desktop", "/usr/bin/opiarch-desktop")
     try:
-        configure(base, desktop)
+        if sys.argv[1:] == ["console"]:
+            # Never grant a root continuation from a remote PTY or an existing
+            # account. The dedicated local getty owns tty1.
+            if not all(stream.isatty() and os.ttyname(stream.fileno()) == "/dev/tty1"
+                       for stream in (sys.stdin, sys.stdout)):
+                raise ValueError("local tty1 required")
+            wizard = local_wizard()
+            if wizard is None:
+                name = base.create_admin(continue_local=True)
+            else:
+                name = wizard.create_admin(base)
+            if name is not None:
+                if wizard is None:
+                    configure(base, desktop, local_new_admin=name)
+                else:
+                    configure(base, desktop, local_new_admin=name, wizard=wizard)
+        else:
+            wizard = None if sys.argv[1:] == ["configure", "--text"] else local_wizard()
+            if wizard is None:
+                configure(base, desktop)
+            else:
+                # Authenticate before displaying the resumed local setup.
+                base.admin_identity()
+                if not wizard.select_language():
+                    return
+                configure(base, desktop, wizard=wizard)
     except (OSError, ValueError, KeyError, subprocess.CalledProcessError,
             EOFError, KeyboardInterrupt) as exc:
         print(f"Setup stopped: {exc}. Retry or choose the preinstalled profile without extra groups.", file=sys.stderr)

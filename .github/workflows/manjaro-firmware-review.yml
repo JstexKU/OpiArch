@@ -1,0 +1,27 @@
+name: OPI-010 Manjaro firmware evidence
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inspect:
+    if: github.repository == 'JstexKU/OpiArch' && (github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Inspect exact firmware package without installation
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends zstd gnupg
+          bash firmware/review-manjaro-package.sh
+      - name: Preserve metadata and signature evidence only
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: manjaro-ap6256-evidence
+          path: manjaro-review-output/
+          if-no-files-found: warn

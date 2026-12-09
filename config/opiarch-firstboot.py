@@ -170,7 +170,7 @@ def normalize_timezone(value):
     return value
 
 
-def create_admin():
+def create_admin(*, continue_local=False, ask_name=None, ask_password=None):
     if not (sys.stdin.isatty() and sys.stdout.isatty()):
         raise ValueError("interactive terminal required")
     with locked():
@@ -183,7 +183,7 @@ def create_admin():
             name = username(PENDING.read_text().strip())
             print(f"Resuming account setup for {name}.")
         else:
-            name = username(input("Administrator username: ").strip())
+            name = username((ask_name() if ask_name else input("Administrator username: ")).strip())
             try:
                 pwd.getpwnam(name)
             except KeyError:
@@ -191,9 +191,9 @@ def create_admin():
             else:
                 raise ValueError("account already exists")
             atomic(PENDING, name + "\n")
-        secret = getpass.getpass("New administrator password (minimum 4 characters; 12+ recommended): ")
+        secret = ask_password(False) if ask_password else getpass.getpass("New administrator password (minimum 4 characters; 12+ recommended): ")
         validate_password(secret)
-        if secret != getpass.getpass("Confirm password: "):
+        if secret != (ask_password(True) if ask_password else getpass.getpass("Confirm password: ")):
             raise ValueError("passwords do not match")
         try:
             account = pwd.getpwnam(name)
@@ -215,7 +215,11 @@ def create_admin():
         configure_ssh(False)
         PENDING.unlink(missing_ok=True)
         reload_ssh()
-        print(f"Administrator {name} created. Reconnect as {name}; run sudo opiarch-firstboot configure.")
+        if continue_local:
+            print(f"Administrator {name} created. Continuing local setup.")
+        else:
+            print(f"Administrator {name} created. Reconnect as {name}; run sudo opiarch-firstboot configure.")
+        return name
 
 
 def admin_identity():
