@@ -311,6 +311,9 @@ class Center:
             self.ui.message("SPI writes are blocked: no pinned release/owner signing key or approved layout. RAM Recovery access is qualified.",
                             "Запись SPI заблокирована: нет закреплённого ключа владельца/релиза и утверждённой раскладки. Доступ через RAM Recovery подтверждён.")
             return
+        if remote():
+            self.ui.message("SPI writes require a local console.", "Для записи SPI нужна локальная консоль.")
+            return
         operation = self.ui.choose(self.tr("SPI operation", "Операция SPI"),
                                    [("update", self.tr("Update", "Обновление")),
                                     ("restore", self.tr("Restore full original", "Полное восстановление"))])

@@ -46,13 +46,13 @@ class Tests(unittest.TestCase):
                   "dev": "90:0", "sysfs": "/sys/devices/platform/fe300000.spi/spi_master/spi4/spi4.0/mtd/mtd0"}
         metadata = {"schema": 1, "target": target, "file": "spi-backup.bin", "bytes": a.CAPACITY, "sha256": digest}
         audit = {"target": target, "layout": {"structure": "pass", "candidate": {"sha256": a.CANDIDATE, "bytes": a.PAYLOAD}},
-                 "plan": {"capacity": a.CAPACITY, "before_sha256": digest, "erase_start": 0, "erase_extent": a.EXTENT},
+                 "plan": {"capacity": a.CAPACITY, "before_sha256": digest, "desired_sha256": "a" * 64, "erase_start": 0, "erase_extent": a.EXTENT},
                  "backup_matches_current": True}
         result = a.template(audit, metadata, raw)
         self.assertFalse(result["layout_reviewed"])
         self.assertFalse(result["offboard_backup_verified"])
         with self.assertRaises(ValueError):
-            b.validate_approval(result, target, raw, "update")
+            b.validate_approval(result, target, raw, "update", audit["plan"], "qualified-synthetic-board")
         for bad in (metadata | {"sha256": "wrong"}, metadata | {"target": target | {"name": "other"}}):
             with self.assertRaises(ValueError):
                 a.template(audit, bad, raw)
@@ -61,7 +61,7 @@ class Tests(unittest.TestCase):
 
     def test_real_disposable_gpg_signature(self):
         # Exercise production signature verifier, not a fake signature or live MTD.
-        self.assertTrue(shutil.which("gpg") and shutil.which("gpgv"))
+        self.assertTrue(shutil.which("gpg"))
         self.assertFalse(b.TRUSTED_SPI_SIGNERS)
         with tempfile.TemporaryDirectory() as tmp:
             d = Path(tmp)
@@ -77,7 +77,8 @@ class Tests(unittest.TestCase):
             payload.write_text('{"synthetic": true}\n')
             sig = d / "approval.json.sig"
             subprocess.run(cmd + ["--local-user", fp, "--output", str(sig), "--detach-sign", str(payload)], check=True, capture_output=True)
-            with patch.object(b, "SPI_KEYRING", key), patch.object(b, "trusted_path", side_effect=lambda p, **kw: p), patch.object(b.os, "geteuid", return_value=0):
+            with patch.object(b, "SPI_KEYRING", key), patch.object(b, "trusted_path", side_effect=lambda p, **kw: p), patch.object(b.os, "geteuid", return_value=0), patch.object(
+                    b, "read_privileged_file", side_effect=lambda p, limit: p.read_bytes()):
                 with patch.object(b, "TRUSTED_SPI_SIGNERS", (fp,)):
                     self.assertEqual(b.signed_approval(d), {"synthetic": True})
                     payload.write_text('{"synthetic": false}\n')

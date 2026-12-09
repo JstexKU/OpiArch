@@ -10,6 +10,8 @@ For an unsigned approval template only, collect a managed private backup (existi
 
 [Independent review task](codex-spi-review.md)
 
+The schema-2 template binds the update only. Board identity, expiry and unique grant ID are intentionally blank and both verification flags are false. Restore needs a separate grant tied to its exact pre-operation readback.
+
 ## Owner-reported original SPI evidence — 2026-12-09
 
 Scope: one reference Orange Pi 3B v2.1, original 16 MiB Linux MTD backup, 4096-byte erase sectors. Evidence is the owner's console output from the offline scanner, fdtget inspection of extracted FDT headers, byte comparison of FIT slots, and GPT CRC/entry parsing. No raw dump, private hash, GPT GUID, environment value or identifying data is included. This is not a second independent examination of the raw dump. All ranges below are half-open [start,end), with byte offsets from the start of the raw MTD extent.

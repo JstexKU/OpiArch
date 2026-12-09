@@ -208,21 +208,104 @@ class BootTests(unittest.TestCase):
             lock.assert_not_called()
         self.assertFalse(boot.TRUSTED_SPI_SIGNERS)
 
-    def test_approval_is_bound(self):
-        target = {"device": "mtd0"}
-        original = b"abcdef"
-        approval = {"schema": 1, "target": target, "original_sha256": boot.sha(original),
+    def test_approval_binds_only_one_operation_and_exact_state(self):
+        target = {"device": "mtd0", "size": 8}
+        original = b"abcdefgh"
+        plan, _ = boot.plan_bytes(original, b"XYZ", 4)
+        board_id = "1" * 64
+        approval = {"schema": 2, "target": target, "board_id": board_id,
+                    "original_sha256": boot.sha(original),
                     "candidate_sha256": boot.SPI_SHA256, "recovery_version": boot.RECOVERY_VERSION,
                     "layout_reviewed": True, "offboard_backup_verified": True,
-                    "operations": ["update", "restore"]}
-        for action in ("update", "restore"):
-            boot.validate_approval(approval, target, original, action)
-        for key, value in (("original_sha256", "0"), ("target", {"device": "mtd1"}),
-                           ("candidate_sha256", "0"), ("recovery_version", "other"),
-                           ("layout_reviewed", False), ("offboard_backup_verified", 1),
-                           ("operations", ["update"])):
+                    "operation": "update", "id": "a" * 32, "expires_at": 200,
+                    **{k: plan[k] for k in ("before_sha256", "desired_sha256", "erase_start", "erase_extent")}}
+        with patch.object(boot.time, "time", return_value=100):
+            self.assertEqual(boot.validate_approval(approval, target, original, "update", plan, board_id), "a" * 32)
+            for key, value in (("schema", True), ("schema", 2.0), ("target", target | {"size": 8.0}),
+                               ("layout_reviewed", 1), ("offboard_backup_verified", False),
+                               ("operation", ["update", "restore"]), ("board_id", "other"),
+                               ("before_sha256", "0"), ("desired_sha256", "0"), ("erase_extent", 8),
+                               ("expires_at", 100), ("expires_at", 200.0), ("expires_at", 86501)):
+                with self.subTest(key=key, value=value), self.assertRaises(ValueError):
+                    boot.validate_approval(approval | {key: value}, target, original, "update", plan, board_id)
             with self.assertRaises(ValueError):
-                boot.validate_approval(approval | {key: value}, target, original, "update")
+                boot.validate_approval(approval, target, original, "restore", plan, board_id)
+            restore_plan, _ = boot.plan_bytes(b"XYZdefgh", original, 4, restore=True)
+            restore = approval | {
+                "operation": "restore",
+                **{k: restore_plan[k] for k in ("before_sha256", "desired_sha256", "erase_extent")},
+            }
+            boot.validate_approval(restore, target, original, "restore", restore_plan, board_id)
+            changed_plan, _ = boot.plan_bytes(b"abcXYZgh", original, 4, restore=True)
+            with self.assertRaises(ValueError):
+                boot.validate_approval(restore, target, original, "restore", changed_plan, board_id)
+        with self.assertRaisesRegex(ValueError, "duplicate JSON"):
+            boot.unique_json('{"target":{"device":"mtd1","device":"mtd0"}}')
+
+    def test_approval_receipt_blocks_replay(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            with patch.object(boot, "SPI_USED_APPROVALS", directory), patch.object(
+                    boot, "trusted_path", side_effect=lambda p, **kw: p):
+                approval_id = "a" * 32
+                boot.approval_receipt(approval_id)
+                boot.approval_receipt(approval_id, consume=True)
+                with self.assertRaisesRegex(ValueError, "already consumed"):
+                    boot.approval_receipt(approval_id)
+                with self.assertRaises(FileExistsError):
+                    boot.approval_receipt(approval_id, consume=True)
+
+    def test_failure_retains_the_original_exception_if_journal_fails(self):
+        from contextlib import nullcontext
+        target = {"device": "mtd0", "erasesize": 4}
+        before = b"abcdefgh"
+        report = {"ready": True, "confirmation": "token", "approval_id": "a" * 32,
+                  "target": target, "plan": {"erase_extent": 4}}
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            patch.object(boot, "TRUSTED_SPI_SIGNERS", ("synthetic",)),
+            patch.object(boot, "qualified_board_id"),
+            patch.object(boot, "local_console"),
+            patch.object(boot, "spi_lock", return_value=nullcontext()),
+            patch.object(boot, "transaction_plan", return_value=(report, before, b"XYZdefgh")),
+            patch.object(boot, "trusted_path"),
+            patch.object(boot, "backup", return_value={"target": target, "sha256": boot.sha(before)}),
+            patch.object(boot, "recovery_runtime"),
+            patch.object(boot, "approval_receipt"),
+            patch.object(boot, "MtdWriter", return_value=nullcontext()),
+            patch.object(boot, "apply_sectors", side_effect=ValueError("mock erase failed")),
+            patch.object(boot, "journal", side_effect=[None, None, OSError("mock disk full")]) as journal,
+            patch.object(boot.sys, "stderr"),
+        ):
+            with self.assertRaisesRegex(ValueError, "mock erase failed"):
+                boot.execute_transaction("update", "mtd0", None, None, Path(tmp) / "snapshot", "token")
+            self.assertIn("mock erase failed", journal.call_args.args[-1])
+
+    def test_update_range_preserves_final_sector_tail_and_remainder(self):
+        original = b"O" * 0x1000000
+        payload = b"N" * 0x1B1600
+        plan, desired = boot.plan_bytes(original, payload, 4096)
+        self.assertEqual((plan["erase_start"], plan["erase_extent"]), (0, 0x1B2000))
+        self.assertEqual(desired[:0x1B1600], payload)
+        self.assertEqual(desired[0x1B1600:0x1B2000], b"O" * 2560)
+        self.assertEqual(desired[0x1B2000:], original[0x1B2000:])
+
+    def test_console_guard_refuses_remote_and_background_sessions(self):
+        with (patch.object(boot.os, "ttyname", return_value="/dev/tty1") as tty,
+              patch.object(boot.os, "tcgetpgrp", return_value=42) as foreground,
+              patch.object(boot.os, "getpgrp", return_value=42),
+              patch.dict(boot.os.environ, {}, clear=True)):
+            boot.local_console()
+            with patch.dict(boot.os.environ, {"SSH_TTY": "/dev/pts/1"}):
+                with self.assertRaises(ValueError):
+                    boot.local_console()
+            foreground.return_value = 41
+            with self.assertRaises(ValueError):
+                boot.local_console()
+            foreground.return_value = 42
+            tty.return_value = "/dev/pts/1"
+            with self.assertRaises(ValueError):
+                boot.local_console()
 
     def test_mtd_io_bounds(self):
         t = {"size": 8, "erasesize": 4}
