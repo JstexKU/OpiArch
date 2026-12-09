@@ -52,3 +52,5 @@ Separate pinned MaskROM RAM-boot candidate and focused CI implemented; CI 482136
 
 ### OPI-010-SPI-WRITE
 Guarded MTD transaction backend, signed approval contract, full readback and TUI entry implemented; targeted CI pending. No signer enrolled, layout not authorized, physical write/restore not accepted. [Procedure](docs/spi-write.md).
+
+SPI-WRITE baseline 8e3d2ad: all six CI passed. Offline layout evidence and unsigned approval preparation; independent Codex review and old layout remain pending, no signer enrolled. [Review task](docs/codex-spi-review.md).

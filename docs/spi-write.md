@@ -17,3 +17,5 @@ A future authorized operator runs write-plan with --operation update or restore,
 The backend rechecks the plan and signature after creating and syncing a full snapshot and durable journal, verifies character device and kernel MTD geometry, erases changed sectors only, preserves the partial final sector and every byte outside the update range, verifies each erase/write and the full device, closes the MTD handle and re-reads independently twice. Restore uses the full extent. No automatic retry, unlock, rollback or reboot. On any failure stop, preserve snapshot/journal, power carefully and use qualified RAM Recovery for further diagnosis; a failed write may leave the SPI unbootable. Journaling cannot guarantee recovery from power loss. Actual physical write/readback and restore require separate approval and tests; current CI uses mock data only.
 
 [RAM Recovery qualification](ram-recovery.md)
+
+Offline scan, unsigned template and independent review task: [layout review](spi-layout-review.md). No signer enrolled.

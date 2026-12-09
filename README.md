@@ -201,3 +201,5 @@ Owner reported two matching full 16 MiB SPI reads and an independently transferr
 **Experimental RAM recovery (OPI-010-RECOVERY):** [read-only physical qualification procedure](docs/ram-recovery.md). Separate MaskROM candidate; independent RAM boot and normal return accepted on one physical board (11/11); SPI write/restore not accepted. Frozen Alpha images are unchanged.
 
 **SPI write/restore engineering backend:** [safety gates](docs/spi-write.md). No signer enrolled, no physical write authorized.
+
+SPI independent review pending: [layout evidence and unsigned authorization](docs/spi-layout-review.md).

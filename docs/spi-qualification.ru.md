@@ -5,3 +5,5 @@
 ### Проверка на плате после успешного CI
 
 `sudo opiarch-boot spi-layout`; `sudo opiarch-boot spi-audit --device mtd0`. Для новой штатной копии выберите отдельный новый каталог: `sudo opiarch-boot backup --device mtd0 --output /var/lib/opiarch/spi-backup-qualification`. Скопируйте её на независимый ПК, проверьте хеш, затем `sudo opiarch-boot restore-plan --device mtd0 --backup /var/lib/opiarch/spi-backup-qualification`. Не выполняйте запись. Сначала подтвердите доступ к UART/MaskROM или другой независимой процедуре восстановления и загрузку с NVMe без SD при текущем SPI. Никаких автоматических записей из Pacman или TUI.
+
+Обновление: независимая RAM-загрузка 11/11 PASS; защищённый backend в 8e3d2ad; запись заблокирована. [Анализ раскладки](spi-layout-review.ru.md).

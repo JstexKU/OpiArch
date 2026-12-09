@@ -5,3 +5,5 @@ Owner reported two matching full 16 MiB SPI reads and an independently transferr
 ### Board checks after passing CI
 
 Run `sudo opiarch-boot spi-layout`, `sudo opiarch-boot spi-audit --device mtd0`. For a managed backup choose a new directory: `sudo opiarch-boot backup --device mtd0 --output /var/lib/opiarch/spi-backup-qualification`. Copy it to independent storage, verify digest, then run `sudo opiarch-boot restore-plan --device mtd0 --backup /var/lib/opiarch/spi-backup-qualification`. Do not write flash. Prove UART/MaskROM or another independent recovery route and NVMe boot without SD with current SPI first. No automatic writes from Pacman or TUI.
+
+Update: physical independent RAM access passed 11/11; guarded backend introduced at 8e3d2ad; writes remain disabled. See [layout review](spi-layout-review.md).
