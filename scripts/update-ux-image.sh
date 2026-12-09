@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-only
-# FIX-04: overlay configuration frontend on accepted FIX-03 SD images. No package
+# FIX-04.1: overlay configuration frontend on accepted FIX-04 SD images. No package
 # transactions or kernel builds. Boot and loader gap stay byte-identical.
 set -euo pipefail
 umask 022
@@ -126,6 +126,6 @@ zstd -t "$output/opiarch-$variant-aarch64.img.zst"
 git -c safe.directory="$repo" rev-parse HEAD > "$output/git-commit.txt"
 cp installer/ux-inputs.json "$output/"
 cp firmware/confirmed.sha256 "$output/firmware-confirmed.sha256"
-printf '%s\n' 'Unsigned FIX-04 engineering candidate. Boot, loader gap and package inventory unchanged from accepted FIX-03. Local firmware importer included, payload not bundled. Physical retest and migration pending.' > "$output/STATUS.txt"
+printf '%s\n' 'Unsigned FIX-04.1 engineering candidate. Boot, loader gap and package inventory unchanged from accepted FIX-04. Local firmware importer included, payload not bundled. Physical retest and migration pending.' > "$output/STATUS.txt"
 (cd "$output"; sha256sum -- * > SHA256SUMS; sha256sum -c SHA256SUMS)
-echo "PASS: FIX-04 image, package inventory, boot and loader gap unchanged, filesystem and image checks"
+echo "PASS: FIX-04.1 image, package inventory, boot and loader gap unchanged, filesystem and image checks"

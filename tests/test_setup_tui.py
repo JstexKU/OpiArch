@@ -30,10 +30,10 @@ class WizardTests(unittest.TestCase):
 
     def test_cancel_and_password_output(self):
         wizard = w.Wizard()
-        with patch.object(w.subprocess, "run", return_value=Mock(returncode=1, stdout="")):
+        with patch.object(w, "compatible_term", return_value="xterm"), patch.object(w.subprocess, "run", return_value=Mock(returncode=1, stdout="")):
             with self.assertRaises(w.Back):
                 wizard.dialog("--menu", "Test", "0", "0", "4")
-        with patch.object(w.subprocess, "run", return_value=Mock(returncode=0, stdout=" secret ")) as run:
+        with patch.object(w, "compatible_term", return_value="xterm"), patch.object(w.subprocess, "run", return_value=Mock(returncode=0, stdout=" secret ")) as run:
             self.assertEqual(wizard.ask_password(Mock(), True), " secret ")
             self.assertNotIn(" secret ", run.call_args.args[0])
 

@@ -102,7 +102,9 @@ class Center:
         self.ui = frontend.Wizard("OpiArch Config")
         self.base = base
         self.desktop = desktop
-        self.ui.ru = os.environ.get("LANG", "").startswith("ru")
+        self.language_path = Path("/var/lib/opiarch/config-language")
+        saved = frontend.read_language(self.language_path)
+        self.ui.ru = saved == "ru" if saved else os.environ.get("LANG", "").startswith("ru")
 
     def tr(self, en, ru):
         return self.ui.tr(en, ru)
@@ -201,9 +203,9 @@ class Center:
         groups_data = self.desktop.read(self.desktop.MANIFEST)["groups"]
         groups = list(groups_data)
         args = ["--checklist", self.tr("Optional packages (Space)", "Дополнительные пакеты (пробел)"), "0", "0", "10"]
-        for i, group in enumerate(groups):
+        for i, group in enumerate(groups, 1):
             args += [str(i), group + ": " + ", ".join(groups_data[group]), "on" if group in status.get("groups", []) else "off"]
-        chosen = [groups[int(i)] for i in self.ui.dialog("--separate-output", *args).splitlines() if i.strip()]
+        chosen = self.frontend.checklist_values(groups, self.ui.dialog("--separate-output", *args))
         result = self.desktop.plan(profile, chosen)
         missing = self.desktop.missing_packages(result)
         args = ["opiarch-desktop", "apply", "--profile", profile, "--confirm"]
@@ -239,7 +241,8 @@ class Center:
                 ("r:system", self.tr("Current settings", "Текущие параметры")), ("r:time", self.tr("Time and NTP", "Время и NTP")),
                 ("s:hostname", self.tr("Hostname", "Имя устройства")), ("s:locale", self.tr("System language", "Язык системы")),
                 ("s:zone", self.tr("Time zone", "Часовой пояс")), ("s:keymap", self.tr("Console keyboard", "Раскладка консоли")),
-                ("font", self.tr("Refresh local console font", "Обновить шрифт локальной консоли"))]),
+                ("font", self.tr("Refresh local console font", "Обновить шрифт локальной консоли")),
+                ("language", self.tr("Interface language", "Язык интерфейса"))]),
             ("network", self.tr("Network", "Сеть"), [
                 ("r:network", self.tr("Interfaces", "Интерфейсы")), ("connect", self.tr("Connect Ethernet / Wi-Fi", "Подключить Ethernet / Wi-Fi")),
                 ("r:routes", self.tr("Routes", "Маршруты")), ("r:ssh", self.tr("SSH status", "Состояние SSH")),
@@ -283,6 +286,9 @@ class Center:
             self.parallel()
         elif action == "report":
             self.report()
+        elif action == "language":
+            if self.ui.select_language():
+                self.frontend.save_language(self.language_path, "ru" if self.ui.ru else "en")
         elif action == "font":
             if remote():
                 self.ui.message("Local Linux VT only.", "Только локальная Linux-консоль.")
@@ -297,8 +303,10 @@ class Center:
             raise ValueError("unknown action")
 
     def run(self):
-        if not self.ui.select_language():
-            return
+        if self.frontend.read_language(self.language_path) is None:
+            if not self.ui.select_language():
+                return
+            self.frontend.save_language(self.language_path, "ru" if self.ui.ru else "en")
         while True:
             try:
                 menus = self.menus()

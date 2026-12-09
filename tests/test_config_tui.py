@@ -32,10 +32,54 @@ class Tests(unittest.TestCase):
             w.sized_args(("--menu", "Choose", "0", "0", "12"), (30, 8))
 
     def test_ascii_and_locale(self):
-        with patch.object(w.subprocess, "run", return_value=Mock(returncode=0, stdout="1")) as run:
+        with patch.object(w, "compatible_term", return_value="xterm"), patch.object(w.subprocess, "run", return_value=Mock(returncode=0, stdout="1")) as run:
             w.Wizard().dialog("--menu", "Choose", "0", "0", "12")
             self.assertIn("--ascii-lines", run.call_args.args[0])
             self.assertEqual(run.call_args.kwargs["env"]["NCURSES_NO_UTF8_ACS"], "1")
+
+    def test_compact_short_menu_and_long_list(self):
+        def menu(n):
+            return ["--menu", "Language", "0", "0", "12", *[x for j in range(n) for x in (str(j+1), "Choice")]]
+        small = w.sized_args(menu(2), (160, 50))
+        large = w.sized_args(menu(100), (160, 50))
+        self.assertEqual(int(small[4]), 2)
+        self.assertLessEqual(int(small[2]), 12)
+        self.assertEqual(int(large[4]), 16)
+        viewer = ["--textbox", "/tmp/file", "48", "100"]
+        self.assertEqual(w.sized_args(viewer, (160, 50)), viewer)
+
+    def test_one_based_selection(self):
+        ui = w.Wizard()
+        with patch.object(ui, "dialog", return_value="2") as dialog:
+            self.assertEqual(ui.choose("Pick", [("en", "English"), ("ru", "Русский")], "ru"), "ru")
+            self.assertEqual(dialog.call_args.args[1], "2")
+            self.assertEqual(dialog.call_args.args[7], "1")
+        self.assertEqual(w.checklist_values(["a", "b"], "1\n2\n"), ["a", "b"])
+        with self.assertRaises(ValueError):
+            w.checklist_values(["a"], "0")
+
+    def test_term_fallback(self):
+        w.compatible_term.cache_clear()
+        with patch.object(w.subprocess, "run", side_effect=[Mock(returncode=1), Mock(returncode=0)]) as run:
+            self.assertEqual(w.compatible_term("unknown-terminal"), "xterm-256color")
+            self.assertEqual(run.call_args.args[0][-1], "xterm-256color")
+        w.compatible_term.cache_clear()
+        with patch.object(w.subprocess, "run", return_value=Mock(returncode=0)) as run:
+            self.assertEqual(w.compatible_term("xterm", True), "linux")
+            self.assertEqual(run.call_args.args[0][-1], "linux")
+        w.compatible_term.cache_clear()
+
+    def test_language_preference(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "language"
+            self.assertIsNone(w.read_language(path))
+            w.save_language(path, "ru")
+            self.assertEqual(w.read_language(path), "ru")
+            self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+            w.save_language(path, "en")
+            self.assertEqual(w.read_language(path), "en")
+            with self.assertRaises(ValueError):
+                w.save_language(path, "other")
 
     def test_no_remote_console_changes(self):
         with patch.object(w.sys.stdin, "isatty", return_value=True), patch.object(w.sys.stderr, "isatty", return_value=True), patch.object(w.os, "ttyname", return_value="/dev/pts/2"), patch.object(w.subprocess, "run") as run:

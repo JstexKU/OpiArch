@@ -1,4 +1,4 @@
-name: OPI-010-FIX-04 configuration center
+name: OPI-010-FIX-04.1 TUI polish
 on:
   pull_request:
     paths:
@@ -23,7 +23,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   candidate:
-    if: github.repository == 'JstexKU/OpiArch' && (github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository)
+    if: github.repository == 'JstexKU/OpiArch' && github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 60
     strategy:
@@ -75,7 +75,7 @@ jobs:
           rm /tmp/opiarch-ux.zip
           (cd ux-input; sha256sum -c SHA256SUMS)
           test "$(cat ux-input/git-commit.txt)" = "$commit"
-      - name: Overlay FIX-04 on verified FIX-03
+      - name: Overlay FIX-04.1 on verified FIX-04
         env:
           VARIANT: ${{ matrix.variant }}
         run: |
@@ -84,7 +84,7 @@ jobs:
       - name: Preserve engineering candidate
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: opiarch-${{ matrix.variant }}-fix04-${{ github.run_id }}
+          name: opiarch-${{ matrix.variant }}-fix041-${{ github.run_id }}
           path: ux-output/
           if-no-files-found: error
           retention-days: 7
@@ -108,9 +108,14 @@ jobs:
       - name: Validate and stage small local update
         run: |
           set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends dialog ncurses-bin
           python3 tests/test_config.py
           python3 tests/test_config_tui.py
           python3 tests/test_setup_tui.py
+          python3 tests/test_firstboot.py
+          python3 tests/test_fix02.py
+          python3 tests/dialog-smoke.py
           mkdir -p local-update/{config,desktop,scripts}
           cp config/opiarch-config.py local-update/config/
           cp desktop/{firstboot-entry.py,setup-tui.py,config-tui.py,dialogrc} local-update/desktop/
@@ -119,7 +124,7 @@ jobs:
           (cd local-update; sha256sum config/* desktop/* scripts/* git-commit.txt > SHA256SUMS; sha256sum -c SHA256SUMS)
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: opiarch-fix04-local-update-${{ github.run_id }}
+          name: opiarch-fix041-local-update-${{ github.run_id }}
           path: local-update/
           if-no-files-found: error
           retention-days: 7

@@ -8,6 +8,10 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
+import unicodedata
+import textwrap
+import functools
 
 # Shared frontend for local first boot and the persistent configurator.
 
@@ -75,34 +79,95 @@ def terminal_size():
     return os.terminal_size((80, 24))
 
 
+def columns(text):
+    return sum(0 if unicodedata.combining(c) else 2 if unicodedata.east_asian_width(c) in ("W", "F") else 1 for c in text)
+
+
 def sized_args(args, size):
-    """Bound menus to actual terminal geometry; dialog scrolls long lists."""
+    """Fit short menus to their contents, scroll longer ones, keep text viewers large."""
     args = list(args)
     for widget in ("--menu", "--checklist", "--inputbox", "--passwordbox", "--msgbox", "--yesno"):
-        if widget in args:
-            i = args.index(widget)
-            cols, rows = size
-            if cols < 40 or rows < 12:
-                raise ValueError("terminal too small (minimum 40 columns x 12 rows)")
-            # Let dialog size text boxes itself. Menus/checklists have bounded
-            # list height; on a small screen use scrollable choices.
-            if widget in ("--menu", "--checklist"):
-                args[i + 2:i + 5] = [str(rows - 2), str(min(cols - 4, 100)), str(max(1, rows - 9))]
-            else:
-                args[i + 2:i + 4] = ["0", str(min(cols - 4, 100))]
-            break
+        if widget not in args:
+            continue
+        i = args.index(widget)
+        cols, rows = size
+        if cols < 40 or rows < 12:
+            raise ValueError("terminal too small (minimum 40 columns x 12 rows)")
+        if widget in ("--menu", "--checklist"):
+            stride = 2 if widget == "--menu" else 3
+            entries = args[i + 5:]
+            count = len(entries) // stride
+            labels = entries[1::stride]
+            width = min(cols - 4, 100, max(36, columns(args[i + 1]) + 6,
+                        max((columns(label) + 12 for label in labels), default=0)))
+            prompt_rows = len(textwrap.wrap(args[i + 1], width=max(10, width - 6))) or 1
+            visible = max(1, min(count or 1, 16, rows - prompt_rows - 9))
+            height = min(rows - 2, max(10, visible + prompt_rows + 8))
+            args[i + 2:i + 5] = [str(height), str(width), str(visible)]
+        else:
+            width = min(cols - 4, 100, max(36, max((columns(line) for line in args[i + 1].splitlines()), default=0) + 8))
+            args[i + 2:i + 4] = ["0", str(width)]
+        break
     return args
+
+
+def local_vt():
+    try:
+        if not sys.stdin.isatty() or not sys.stderr.isatty():
+            return None
+        tty = os.ttyname(sys.stdin.fileno())
+        if re.fullmatch(r"/dev/tty[1-9][0-9]*", tty) and os.ttyname(sys.stderr.fileno()) == tty:
+            return tty
+    except OSError:
+        pass
+    return None
+
+
+@functools.lru_cache(maxsize=16)
+def compatible_term(requested, physical=False):
+    """Probe installed terminfo, never change the caller's environment."""
+    candidates = ("linux",) if physical else (requested, "xterm-256color", "xterm", "vt100")
+    for term in dict.fromkeys(candidates):
+        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.+-]{0,63}", term or "") or term == "dumb":
+            continue
+        try:
+            result = subprocess.run(["/usr/bin/infocmp", term], stdout=subprocess.DEVNULL,
+                                    stderr=subprocess.DEVNULL, timeout=3, check=False)
+            if result.returncode == 0:
+                return term
+        except (OSError, subprocess.TimeoutExpired):
+            continue
+    raise ValueError("no compatible terminfo; use authenticated text setup")
+
+
+def read_language(path):
+    try:
+        value = path.read_text().strip()
+        return value if value in ("en", "ru") else None
+    except OSError:
+        return None
+
+
+def save_language(path, language):
+    if language not in ("en", "ru"):
+        raise ValueError("unsupported language")
+    # Only a fixed non-secret preference in the existing root-owned state dir.
+    fd, tmp = tempfile.mkstemp(prefix=".language-", dir=path.parent)
+    try:
+        with os.fdopen(fd, "w") as stream:
+            stream.write(language + "\n")
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(tmp, path)
+    finally:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
 
 
 def prepare_console():
     """Only on the real Linux VT, never alter a remote terminal or PTY."""
-    if not sys.stdin.isatty() or not sys.stderr.isatty():
-        return
-    try:
-        tty = os.ttyname(sys.stdin.fileno())
-        if not re.fullmatch(r"/dev/tty[1-9][0-9]*", tty) or os.ttyname(sys.stderr.fileno()) != tty:
-            return
-    except OSError:
+    tty = local_vt()
+    if tty is None:
         return
     # Switch keyboard and display to Unicode before curses initializes.
     subprocess.run(["/usr/bin/kbd_mode", "-u", "-C", tty], check=False)
@@ -111,12 +176,20 @@ def prepare_console():
     # Use installed kbd fonts only. Prefer 32/24 px if provided, fall back
     # to the standard Cyrillic-capable 16 px font. No fonts downloaded.
     directory = Path("/usr/share/kbd/consolefonts")
+    # Only known Cyrillic-capable families. Do not select arbitrary Latin fonts.
     patterns = ("ter-v32n.psf*", "ter-v28n.psf*", "ter-v24n.psf*",
-                "LatArCyrHeb-16.psf*", "cyr-sun16.psf*")
+                "UniCyr_8x16.psf*", "LatArCyrHeb-16.psf*", "cyr-sun16.psf*")
     for pattern in patterns:
         for path in sorted(directory.glob(pattern)):
             if subprocess.run(["/usr/bin/setfont", "-C", tty, str(path)], check=False).returncode == 0:
                 return
+
+
+def checklist_values(values, answer):
+    indices = [int(i) for i in answer.splitlines() if i.strip()]
+    if any(not 1 <= i <= len(values) for i in indices):
+        raise ValueError("invalid checklist selection")
+    return [values[i - 1] for i in dict.fromkeys(indices)]
 
 
 class Wizard:
@@ -132,6 +205,9 @@ class Wizard:
         env = {**os.environ, "LC_ALL": "C.UTF-8", "DIALOGRC": "/usr/share/opiarch/dialogrc",
                "NCURSES_NO_UTF8_ACS": "1"}
         env.pop("DIALOGOPTS", None)
+        env.pop("TERMINFO", None)
+        env.pop("TERMINFO_DIRS", None)
+        env["TERM"] = compatible_term(os.environ.get("TERM", ""), bool(local_vt()))
         result = subprocess.run(
             ["/usr/bin/dialog", "--stdout", "--clear", "--no-collapse", "--ascii-lines",
              "--no-shadow", "--backtitle", self.title, "--ok-label", self.tr("Next", "Далее"),
@@ -156,11 +232,19 @@ class Wizard:
         if not choices:
             raise ValueError("no selectable options")
         values = [value for value, _ in choices]
-        initial = str(values.index(current)) if current in values else "0"
+        initial = str(values.index(current) + 1) if current in values else "1"
         args = ["--default-item", initial, "--menu", prompt, "0", "0", "12"]
-        for i, (_, label) in enumerate(choices):
-            args += [str(i), clean(label)]
-        return values[int(self.dialog(*args))]
+        # Dialog centers the tag/description block. Pad descriptions to a
+        # shared width so the block starts near the left edge, not the middle.
+        labels = [clean(label) for _, label in choices]
+        cols, _ = terminal_size()
+        target = min(max(24, max(columns(label) for label in labels)), max(10, min(cols - 16, 88)))
+        for i, label in enumerate(labels, 1):
+            args += [str(i), label + " " * max(0, target - columns(label))]
+        index = int(self.dialog(*args))
+        if not 1 <= index <= len(values):
+            raise ValueError("invalid menu selection")
+        return values[index - 1]
 
     def search(self, prompt, values, preferred, current):
         # Numeric dialog tags cannot be interpreted as switches, even for
@@ -184,7 +268,7 @@ class Wizard:
                 continue
 
     def language(self):
-        choice = self.choose("Wizard language / Язык мастера", [("en", "English"), ("ru", "Русский")],
+        choice = self.choose(self.tr("Interface language", "Язык интерфейса"), [("en", "English"), ("ru", "Русский")],
                              "ru" if self.ru else "en")
         self.ru = choice == "ru"
 
@@ -329,11 +413,11 @@ class Wizard:
                     args = ["--checklist", self.tr("7/8 Optional apps (Space selects)", "7/8 Приложения (пробел — выбор)"),
                             "0", "0", "10"]
                     groups = list(data["groups"])
-                    for i, group in enumerate(groups):
+                    for i, group in enumerate(groups, 1):
                         args += [str(i), group_labels.get(group, group) + " — " + ", ".join(data["groups"][group]),
                                  "on" if group in state["groups"] else "off"]
                     answer = self.dialog("--separate-output", *args)
-                    state["groups"] = [groups[int(i)] for i in answer.splitlines() if i.strip()]
+                    state["groups"] = checklist_values(groups, answer)
                 else:
                     result = desktop.plan(state["profile"], state["groups"])
                     missing = desktop.missing_packages(result)

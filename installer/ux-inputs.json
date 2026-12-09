@@ -1,16 +1,16 @@
 {
   "schema": 1,
-  "run_id": 48189744474,
-  "commit": "639093a3ebfe127fb33c1b3d9c1006e62e2dd1e4",
+  "run_id": 48198812938,
+  "commit": "ede296b0d27241abe2714d1ceb640d1b4cdb8bca",
   "variants": {
     "base": {
-      "artifact_id": 16231651018,
-      "zip_sha256": "3a4540f1e1b98675a843ad0f8a7107b12b0f345e38bcacff6af2e945b4bb35cc",
+      "artifact_id": 16235590613,
+      "zip_sha256": "ad666f0d6bbd02254663ff34dee0a1513df8f6e2086243f176c5604b05be237a",
       "image_gib": 5
     },
     "touch": {
-      "artifact_id": 16231687848,
-      "zip_sha256": "0a7c853c42b63f19b793e73507a9aeeb510707216e4798a6183d8f599639e793",
+      "artifact_id": 16236051575,
+      "zip_sha256": "541681eb3136507bf0a155301f00a5b09a3c5c4cd95684fb1945b37efff7bd7e",
       "image_gib": 8
     }
   }
