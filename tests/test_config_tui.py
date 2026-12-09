@@ -98,6 +98,14 @@ class Tests(unittest.TestCase):
         with self.assertRaises(ValueError):
             center.dispatch("arbitrary")
     
+    def test_spi_tui_disabled_before_command(self):
+        center = c.Center(w, Mock(), Mock())
+        with patch.object(center.ui, "message") as message, patch.object(c.subprocess, "run") as run:
+            center.spi_transaction({"write_policy_configured": False}, "mtd0")
+            message.assert_called_once()
+            run.assert_not_called()
+        self.assertNotIn("spi-write", c.WRITE)
+
     def test_parallel_preserves_signature_settings(self):
         original = "[options]\n#ParallelDownloads = 5\nSigLevel = Required DatabaseOptional\n[core]\nInclude = /etc/pacman.d/mirrorlist\n"
         self.assertEqual(c.parallel_config(original, 8), original.replace("#ParallelDownloads = 5", "ParallelDownloads = 8"))

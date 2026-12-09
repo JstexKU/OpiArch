@@ -2,7 +2,7 @@
 
 [Русский](ram-recovery.ru.md)
 
-Scope: Orange Pi 3B v2.1, RK3566 only. This is not a flash image or an authenticated release. Physical acceptance and redistribution review remain open. No SPI or NVMe writes are authorized by this procedure.
+Scope: Orange Pi 3B v2.1, RK3566 only. This is not a flash image or an authenticated release. Physical RAM boot and return to normal boot passed on one v2.1 board; actual flash/restore and redistribution review remain open. No SPI or NVMe writes are authorized by this procedure.
 
 ## Evidence and design
 
@@ -16,7 +16,7 @@ Sources:
 
 ## Host procedure (Linux, existing rkdeveloptool 1.32)
 
-Download the successful OPI-010-RECOVERY Actions artifact and verify the run head commit and artifact digest against GitHub metadata. Extract into a fresh private directory. Run:
+Download the successful OPI-010-RECOVERY Actions artifact and verify the run head commit and artifact digest against GitHub metadata. Keep the ZIP outside the new empty extraction directory (the validator rejects extra files). Verify the ZIP digest before extracting, then change into the extraction directory. Run:
 
 ```sh
 sha256sum -c SHA256SUMS
@@ -24,13 +24,12 @@ python3 check-ram-recovery.py .
 cat opiarch-commit.txt version-marker.txt
 ```
 
-Local hashes check integrity, not a signed release. Use the already tested MaskROM entry sequence and the board's documented USB recovery connection; disconnect other Rockchip devices. Use the existing trusted OpiArch SD; if necessary enter MaskROM without SD and insert the SD before uploading the RAM payload (do not remove a mounted card). If entry with SD fails or the cable is not safe for the USB role transition, stop. Keep the existing backup off-board. Ensure the board has stable independent power.
-
-```sh
-sudo rkdeveloptool ld
-```
-
-Require exactly one matching device, VID 0x2207, PID 0x350a, Maskrom. Only after these checks:
+Local hashes check integrity, not a signed release. The physically successful sequence on the reference v2.1 board was:
+1. Power off; remove microSD. Enter MaskROM using the documented recovery USB connection; disconnect other Rockchip devices.
+2. Run `sudo rkdeveloptool ld` and require exactly one 2207:350a Maskrom device. Release BOOT.
+3. Insert the trusted OpiArch microSD while still in MaskROM, before transferring RAM code. Re-run `sudo rkdeveloptool ld` and require the same device/mode; stop on any change. Never remove a mounted card.
+4. Keep stable board power; use separate display power if the recovery port also powers the display. Lack of display or network alone does not establish a boot failure. Never reconnect in a way that power-cycles the board during qualification.
+5. Keep the verified SPI backup off-board. Only then:
 
 ```sh
 sudo rkdeveloptool db opiarch-rk3566-ram-loader.bin
@@ -56,3 +55,7 @@ Require the exact recovery suffix in version-marker.txt (not the existing Armbia
 Run the separate recovery/build-ram-recovery.sh in the same x86_64 Linux toolchain as the existing U-Boot workflow. The dedicated Actions job publishes the two USB payloads, packed RAM loader, config, layout, checksums, pinned firmware input hashes, source archive and license evidence. It rejects corrupted or substituted files. Public release/distribution approval is separate from engineering artifacts; no raw backup is included. CI cannot prove hardware execution.
 
 The validator recognizes Rockchip BOOT and NEWIDB LDR containers, validates the Rockchip CRC and table bounds, and compares the actual USB471/472 payloads (allowing only bounded zero alignment padding). NEWIDB includes a separate UsbHead; the flash entries are not used by DownloadBoot. Reference: https://github.com/rockchip-linux/rkdeveloptool/blob/master/RKBoot.h and RKBoot.cpp.
+
+## Physical evidence — 2026-12-09
+
+Owner-provided console evidence: 11/11 checks passed on one Orange Pi 3B v2.1. Candidate commit 1c4495317d5c3319bde309fc29f365b2d77f2ada, [CI 48213690090](https://github.com/JstexKU/OpiArch/actions/runs/48213690090), artifact 16241518103, ZIP SHA256 6f84afad2dbdf765e7b380144a38bca04a075cccb3051805251cd9bece513917. MaskROM 2207:350a, successful DownloadBoot, runtime version 2026.01-opiarch-ram-recovery-1c4495317d5c+, root /dev/mmcblk1p2[/@], boot /dev/mmcblk1p1, NOR 16 MiB / 4096 B erase, NVMe unmounted, writes disabled. Full raw MTD SHA256 matched the private backup before, during and after recovery. Cold normal boot returned to the original Armbian U-Boot and SD root; SSH worked. No physical SPI/NVMe write performed. This qualifies independent read/access and boot, not write/restore or public release. Private backup digest and contents omitted.

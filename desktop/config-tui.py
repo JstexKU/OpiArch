@@ -264,7 +264,8 @@ class Center:
                 ("r:boot", self.tr("Bootloader status (read-only)", "Состояние загрузчика (без записи)")),
                 ("r:spi-layout", self.tr("SPI candidate layout", "Структура SPI-образа")),
                 ("spi-audit", self.tr("Compare installed SPI (read-only)", "Сравнить установленную SPI (чтение)")),
-                ("spi-backup", self.tr("Create verified SPI backup", "Создать проверенную копию SPI"))]),
+                ("spi-backup", self.tr("Create verified SPI backup", "Создать проверенную копию SPI")),
+                ("spi-write", self.tr("Guarded SPI update / restore", "Защищённое обновление / восстановление SPI"))]),
             ("diagnostics", self.tr("Diagnostics", "Диагностика"), [
                 ("r:failed", self.tr("Failed services", "Ошибки служб")), ("r:journal", self.tr("Recent errors", "Последние ошибки")),
                 ("r:packages", self.tr("Kernel package integrity", "Целостность пакетов ядра")), ("report", self.tr("Local diagnostic report", "Локальный диагностический отчёт"))]),
@@ -281,6 +282,11 @@ class Center:
         devices = [(d["device"], d["device"] + " — " + d["name"] + " — " + d["size"] + " bytes")
                    for d in status["mtd"] if d.get("type") == "nor" and re.fullmatch(r"mtd[0-9]+", d["device"])]
         dev = self.ui.choose(self.tr("Select explicit NOR device", "Выберите NOR-устройство"), devices)
+        if not dev:
+            return
+        if action == "spi-write":
+            self.spi_transaction(status, dev)
+            return
         if action == "spi-audit":
             p = subprocess.run(command(("opiarch-boot", "spi-audit", "--device", dev)),
                                capture_output=True, text=True, errors="replace", timeout=60)
@@ -298,8 +304,46 @@ class Center:
                            capture_output=True, text=True, errors="replace", timeout=60)
         self.view("SPI backup", f"{destination}\nExit: {p.returncode}\n{p.stdout}\n{p.stderr}")
 
+
+    def spi_transaction(self, status, dev):
+        # The production backend owns all security decisions. No generic WRITE entry.
+        if not status.get("write_policy_configured"):
+            self.ui.message("SPI writes are blocked: no pinned release/owner signing key or approved layout. RAM Recovery access is qualified.",
+                            "Запись SPI заблокирована: нет закреплённого ключа владельца/релиза и утверждённой раскладки. Доступ через RAM Recovery подтверждён.")
+            return
+        operation = self.ui.choose(self.tr("SPI operation", "Операция SPI"),
+                                   [("update", self.tr("Update", "Обновление")),
+                                    ("restore", self.tr("Restore full original", "Полное восстановление"))])
+        if operation not in ("update", "restore"):
+            return
+        backup_dir = self.ui.dialog("--inputbox", self.tr("Private verified original backup directory", "Каталог приватной проверенной исходной копии"), "0", "0")
+        approval = self.ui.dialog("--inputbox", self.tr("Signed approval directory", "Каталог подписанного разрешения"), "0", "0")
+        snapshot = self.ui.dialog("--inputbox", self.tr("New pre-operation snapshot directory", "Новый каталог копии перед операцией"), "0", "0")
+        if not all((backup_dir, approval, snapshot)):
+            return
+        args = ("--device", dev, "--backup", backup_dir, "--approval", approval)
+        p = subprocess.run(command(("opiarch-boot", "write-plan", "--operation", operation, *args)),
+                           capture_output=True, text=True, timeout=60)
+        self.view("SPI plan", f"Exit: {p.returncode}\n{p.stdout}\n{p.stderr}")
+        if p.returncode:
+            return
+        plan = json.loads(p.stdout)
+        if not plan.get("ready"):
+            return
+        if not self.ui.confirm(self.tr("DANGER: permanent SPI write. Confirm stable power and off-board backup. Do not disconnect or reboot.",
+                                       "ОПАСНО: запись SPI. Подтвердите стабильное питание и внешнюю копию. Не отключайте питание и не перезагружайте.")):
+            return
+        confirmation = self.ui.dialog("--inputbox", self.tr("Type the exact confirmation from the plan", "Введите точный код подтверждения из плана"), "0", "0")
+        if not confirmation or confirmation != plan.get("confirmation"):
+            return
+        # No timeout: never terminate a live erase/program operation.
+        p = subprocess.run(command(("opiarch-boot", operation, *args, "--snapshot", snapshot, "--confirm", confirmation)),
+                           capture_output=True, text=True)
+        self.view("SPI result", f"Exit: {p.returncode}\n{p.stdout}\n{p.stderr}")
+
+
     def dispatch(self, action):
-        if action in ("spi-audit", "spi-backup"):
+        if action in ("spi-audit", "spi-backup", "spi-write"):
             self.spi_action(action)
         elif action.startswith("r:"):
             self.read(action[2:])

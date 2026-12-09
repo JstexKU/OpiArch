@@ -4,7 +4,6 @@ on:
     paths:
       - 'recovery/**'
       - '.github/workflows/ram-recovery.yml'
-      - 'docs/ram-recovery*.md'
   workflow_dispatch:
 permissions:
   contents: read
@@ -12,8 +11,29 @@ concurrency:
   group: opiarch-ram-recovery-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  recovery:
+  build-needed:
+    runs-on: ubuntu-latest
     if: github.repository == 'JstexKU/OpiArch' && (github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository)
+    outputs:
+      needed: ${{ steps.check.outputs.needed }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - id: check
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [[ "$EVENT" == workflow_dispatch || "$(git rev-parse 'HEAD^{tree}:recovery')" != df8d5922a373655735e206687380eaf5b892ae50 ]]; then
+            echo needed=true >> "$GITHUB_OUTPUT"
+          else
+            echo needed=false >> "$GITHUB_OUTPUT"
+            echo 'Qualified RAM Recovery inputs unchanged; reuse CI 48213690090.'
+          fi
+  recovery:
+    needs: build-needed
+    if: needs.build-needed.outputs.needed == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:

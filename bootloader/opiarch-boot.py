@@ -1,7 +1,11 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
-"""Board inventory, verified local backup and update preflight. No live flashing."""
+"""Board inventory and fail-closed, explicitly authorized SPI transactions."""
 import argparse
+import contextlib
+import fcntl
+import hmac
+import tempfile
 import hashlib
 import json
 import os
@@ -23,6 +27,12 @@ APPROVED_SPI_LAYOUTS = ()
 # Exact engineering candidate, not an authenticated public release.
 SPI_SHA256 = "4bcba12431dbb8ed1c5140e8307b39b68f7e66a494e9f2670cf87107bcf07c12"
 SPI_BYTES = 1775104
+RECOVERY_VERSION = "2026.01-opiarch-ram-recovery-1c4495317d5c+"
+# Physical recovery access passed; release/owner authorization has NOT been enrolled.
+# No command-line key, fingerprint or bypass. Enroll only in a reviewed commit.
+TRUSTED_SPI_SIGNERS = ()
+SPI_KEYRING = Path("/usr/share/opiarch/keys/spi-release.gpg")
+SPI_LOCK = Path("/run/lock/opiarch-spi.lock")
 
 
 def read_text(path):
@@ -45,7 +55,9 @@ def inventory(dt=Path("/sys/firmware/devicetree/base"), mtd=Path("/sys/class/mtd
         devices.append({k: read_text(p / k) for k in ("name", "type", "size", "erasesize")} | {"device": p.name})
     return {"model": model, "compatible": compatible, "v2_1_detected": supported,
             "bootloader_version": read_text(dt / "chosen/u-boot,version"),
-            "mtd": devices, "writes_enabled": False}
+            "mtd": devices, "writes_enabled": False,
+            "recovery_access_qualified": True,
+            "write_policy_configured": bool(TRUSTED_SPI_SIGNERS)}
 
 
 def digest(path):
@@ -187,8 +199,8 @@ def update_plan(directory, medium, device=None, backup_dir=None):
     candidate = check(directory, medium)
     board = inventory()
     blockers = ["authenticated release and pinned release key unavailable",
-                "physical boot and recovery not accepted",
-                "live flash backend disabled"]
+                "candidate SPI boot and write/restore not accepted",
+                "signed SPI authorization required"]
     target = None
     if not board["v2_1_detected"]:
         blockers.append("board revision not positively identified")
@@ -301,7 +313,15 @@ def plan_bytes(before, payload, erase_size, *, restore=False):
 
 def current_bytes(target):
     with open_spi_read(target) as src:
-        data = src.read(target["size"])
+        blocks = []
+        remaining = target["size"]
+        while remaining:
+            block = src.read(min(CHUNK, remaining))
+            if not block:
+                raise ValueError("short read from SPI")
+            blocks.append(block)
+            remaining -= len(block)
+        data = b"".join(blocks)
     if len(data) != target["size"] or spi_target(target["device"]) != target:
         raise ValueError("short read or changed MTD identity")
     return data
@@ -323,7 +343,7 @@ def spi_audit(directory, device, backup_dir=None):
             "prefix_matches": before[:len(payload)] == payload, "plan": plan,
             "backup_matches_current": True if backup_dir is not None else None,
             "blockers": ["existing SPI environment/layout not approved",
-                         "authenticated release unavailable", "independent recovery unverified"],
+                         "authenticated release unavailable", "qualified RAM Recovery must be running for writes"],
             "writes_enabled": False}
 
 
@@ -334,7 +354,7 @@ def restore_plan(device, directory):
     payload = (directory / info["file"]).read_bytes()
     plan, _ = plan_bytes(before, payload, target["erasesize"], restore=True)
     return {"target": target, "backup": info, "plan": plan,
-            "writes_enabled": False, "blocker": "independent recovery not approved"}
+            "writes_enabled": False, "blocker": "signed restore authorization and qualified RAM Recovery required"}
 
 
 def simulate_restore(before, payload, erase_size, *, confirmed=False,
@@ -346,6 +366,312 @@ def simulate_restore(before, payload, erase_size, *, confirmed=False,
                            confirmed=confirmed, authenticated=authenticated,
                            layout_approved=layout_approved, recovery_verified=recovery_verified,
                            backend=backend)
+
+
+
+def sha(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def trusted_path(path, directory=False):
+    """Privileged inputs must live in root-controlled, non-symlink paths."""
+    path = Path(os.path.abspath(path))
+    for component in (path, *path.parents):
+        st = component.lstat()
+        is_directory = component != path or directory
+        if (st.st_uid != 0 or st.st_mode & 0o022 or
+                not (stat.S_ISDIR(st.st_mode) if is_directory else stat.S_ISREG(st.st_mode))):
+            raise ValueError("unsafe privileged path: " + str(component))
+    return path
+
+
+def private_backup(directory, target):
+    directory = trusted_path(directory, directory=True)
+    for p in (directory, directory / "backup.json", directory / "spi-backup.bin"):
+        if p.lstat().st_mode & 0o077:
+            raise ValueError("backup is not private")
+        trusted_path(p, directory=p == directory)
+    info = verify_backup(directory, target)
+    data = (directory / "spi-backup.bin").read_bytes()
+    if len(data) != target["size"] or sha(data) != info["sha256"]:
+        raise ValueError("backup changed during verification")
+    return info, data
+
+
+def qualified_target(target):
+    # This is the single whole NOR extent observed in the physical qualification.
+    if (target["board"], target["device"], target["name"], target["type"],
+        target["size"], target["erasesize"], target["offset"], target["sysfs"]) != (
+        BOARD, "mtd0", "spi4.0", "nor", 16 * 1024 * 1024, 4096, None,
+        "/sys/devices/platform/fe300000.spi/spi_master/spi4/spi4.0/mtd/mtd0"):
+        raise ValueError("target is not the qualified whole SPI NOR")
+    if len(inventory()["mtd"]) != 1:
+        raise ValueError("ambiguous MTD topology")
+
+
+def recovery_runtime():
+    board = inventory()
+    if not board["v2_1_detected"] or board["bootloader_version"] != RECOVERY_VERSION:
+        raise ValueError("boot the physically qualified RAM Recovery first")
+    for mount, expected in (("/", "/dev/mmcblk1p2[/@]"), ("/boot", "/dev/mmcblk1p1")):
+        actual = subprocess.check_output(
+            ["/usr/bin/findmnt", "-rn", "-o", "SOURCE", "--mountpoint", mount], text=True).strip()
+        if actual != expected:
+            raise ValueError("recovery root/boot is not the qualified SD")
+    tree = json.loads(subprocess.check_output(
+        ["/usr/bin/lsblk", "--json", "--output", "NAME,MOUNTPOINTS"], text=True))
+    def mounted(node):
+        return any(node.get("mountpoints") or []) or any(mounted(c) for c in node.get("children", []))
+    if any(mounted(n) for n in tree["blockdevices"] if n["name"].startswith("nvme")):
+        raise ValueError("NVMe must remain unmounted")
+
+
+def signed_approval(directory):
+    if not TRUSTED_SPI_SIGNERS:
+        raise ValueError("no pinned SPI release/owner signer enrolled")
+    if os.geteuid() != 0:
+        raise ValueError("SPI authorization requires root")
+    directory = trusted_path(directory, directory=True)
+    manifest_path = trusted_path(directory / "approval.json")
+    signature_path = trusted_path(directory / "approval.json.sig")
+    keyring = trusted_path(SPI_KEYRING)
+    data = manifest_path.read_bytes()
+    signature = signature_path.read_bytes()
+    if len(data) > 65536 or len(signature) > 65536:
+        raise ValueError("oversized SPI authorization")
+    # Verify an immutable in-memory snapshot, not a path re-read after verification.
+    with tempfile.TemporaryDirectory(prefix="opiarch-spi-verify-") as home:
+        payload = Path(home) / "approval.json"
+        sig = Path(home) / "approval.json.sig"
+        payload.write_bytes(data)
+        sig.write_bytes(signature)
+        result = subprocess.run(
+            ["/usr/bin/gpgv", "--homedir", home, "--keyring", str(keyring),
+             "--status-fd", "1", str(sig), str(payload)], capture_output=True, text=True)
+    records = [line.split()[1:] for line in result.stdout.splitlines()
+               if line.startswith("[GNUPG:] ")]
+    valid = [r for r in records if r and r[0] == "VALIDSIG"]
+    bad = {"BADSIG", "ERRSIG", "EXPSIG", "EXPKEYSIG", "REVKEYSIG", "KEYEXPIRED",
+           "SIGEXPIRED", "NO_PUBKEY", "KEYREVOKED"}
+    if (result.returncode or len(valid) != 1 or len(valid[0]) < 10 or
+            not (valid[0][1] in TRUSTED_SPI_SIGNERS or valid[0][-1] in TRUSTED_SPI_SIGNERS)
+            or any(r and r[0] in bad for r in records)):
+        raise ValueError("SPI approval signature or signer rejected")
+    return json.loads(data)
+
+
+def validate_approval(approval, target, original, operation):
+    expected = {"schema": 1, "target": target, "original_sha256": sha(original),
+                "candidate_sha256": SPI_SHA256, "recovery_version": RECOVERY_VERSION,
+                "layout_reviewed": True, "offboard_backup_verified": True,
+                "operations": ["update", "restore"]}
+    if approval != expected or operation not in expected["operations"]:
+        raise ValueError("signed approval does not bind this layout, backup and candidate")
+    # bool and integer compare equal in Python; require actual JSON booleans.
+    if approval["layout_reviewed"] is not True or approval["offboard_backup_verified"] is not True:
+        raise ValueError("invalid signed approval flags")
+
+
+def transaction_plan(operation, device, backup_dir, approval_dir, directory=INSTALLED):
+    if operation not in ("update", "restore"):
+        raise ValueError("unknown SPI operation")
+    target = spi_target(device)
+    qualified_target(target)
+    info, original = private_backup(backup_dir, target)
+    before = current_bytes(target)
+    if current_bytes(target) != before:
+        raise ValueError("SPI changed between reads")
+    if operation == "update":
+        spi_layout(directory)
+        payload = (directory / IMAGES["spi"]).read_bytes()
+        if len(payload) != SPI_BYTES or sha(payload) != SPI_SHA256:
+            raise ValueError("candidate changed after validation")
+        if before != original:
+            raise ValueError("update requires original backup matching current SPI")
+    else:
+        payload = original
+    plan, desired = plan_bytes(before, payload, target["erasesize"], restore=operation == "restore")
+    blockers = []
+    try:
+        recovery_runtime()
+    except (OSError, ValueError, subprocess.SubprocessError) as exc:
+        blockers.append(str(exc))
+    if not TRUSTED_SPI_SIGNERS:
+        blockers.append("no pinned SPI release/owner signer enrolled")
+    elif approval_dir is None:
+        blockers.append("signed SPI authorization required")
+    else:
+        validate_approval(signed_approval(approval_dir), target, original, operation)
+    if os.geteuid() != 0:
+        blockers.append("root required")
+    token_data = {"operation": operation, "target": target, "before": sha(before),
+                  "desired": sha(desired), "original": info["sha256"]}
+    token = sha(json.dumps(token_data, sort_keys=True, separators=(",", ":")).encode())
+    report = {"operation": operation, "target": target, "plan": plan,
+              "blockers": blockers, "ready": not blockers, "writes_enabled": False,
+              "confirmation": "SPI-" + operation.upper() + "-" + token}
+    return report, before, desired
+
+
+@contextlib.contextmanager
+def spi_lock():
+    if os.geteuid() != 0:
+        raise ValueError("root required")
+    fd = os.open(SPI_LOCK, os.O_CREAT | os.O_RDWR | os.O_CLOEXEC | os.O_NOFOLLOW, 0o600)
+    try:
+        st = os.fstat(fd)
+        if not stat.S_ISREG(st.st_mode) or st.st_uid != 0 or st.st_mode & 0o077 or st.st_nlink != 1:
+            raise ValueError("unsafe SPI lock")
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        yield
+    finally:
+        os.close(fd)
+
+
+class MtdWriter:
+    """Linux AArch64/x86_64 MTD UAPI, never opens a block device."""
+    INFO = struct.Struct("=B3xIIIIIQ")
+    MEMGETINFO = 0x80204d01
+    MEMERASE = 0x40084d02
+
+    def __init__(self, target):
+        self.target = target
+        self.fd = None
+
+    def __enter__(self):
+        target = self.target
+        qualified_target(target)
+        if spi_target(target["device"]) != target:
+            raise ValueError("MTD identity changed before opening")
+        fd = os.open("/dev/" + target["device"], os.O_RDWR | os.O_CLOEXEC | os.O_NOFOLLOW)
+        try:
+            st = os.fstat(fd)
+            if not stat.S_ISCHR(st.st_mode) or f"{os.major(st.st_rdev)}:{os.minor(st.st_rdev)}" != target["dev"]:
+                raise ValueError("MTD character identity mismatch")
+            buf = bytearray(self.INFO.size)
+            fcntl.ioctl(fd, self.MEMGETINFO, buf, True)
+            kind, flags, size, erase, write, oob, _ = self.INFO.unpack(buf)
+            if (kind, size, erase, write, oob) != (3, target["size"], target["erasesize"], 1, 0) or not flags & 0x400 or flags & 0x1000:
+                raise ValueError("unsupported or read-only kernel MTD geometry")
+            self.fd = fd
+            return self
+        except BaseException:
+            os.close(fd)
+            raise
+
+    def __exit__(self, *exc):
+        os.close(self.fd)  # mtdchar release calls mtd_sync for writable handles
+        self.fd = None
+
+    def read_at(self, offset, size):
+        if not 0 <= offset <= self.target["size"] or not 0 <= size <= self.target["size"] - offset:
+            raise ValueError("read outside MTD")
+        data = bytearray()
+        while len(data) < size:
+            part = os.pread(self.fd, min(CHUNK, size-len(data)), offset+len(data))
+            if not part:
+                raise ValueError("short MTD read")
+            data.extend(part)
+        return bytes(data)
+
+    def erase_sector(self, offset):
+        erase = self.target["erasesize"]
+        if offset < 0 or offset % erase or offset + erase > self.target["size"]:
+            raise ValueError("erase outside MTD")
+        fcntl.ioctl(self.fd, self.MEMERASE, struct.pack("=II", offset, erase))
+
+    def write_sector(self, offset, data):
+        erase = self.target["erasesize"]
+        if offset < 0 or offset % erase or len(data) != erase or offset + erase > self.target["size"]:
+            raise ValueError("write outside MTD")
+        if os.pwrite(self.fd, data, offset) != len(data):
+            raise ValueError("short MTD write: stop and recover")
+
+
+def apply_sectors(backend, before, desired, extent, erase):
+    """Shared real/mock transaction engine; no retry or automatic rollback."""
+    if not (len(before) == len(desired) and 0 < extent <= len(before)
+            and 0 < erase <= extent and extent % erase == 0
+            and len(before) % erase == 0 and before[extent:] == desired[extent:]):
+        raise ValueError("invalid transaction extent")
+    if backend.read_at(0, len(before)) != before:
+        raise ValueError("SPI changed before erase")
+    count = 0
+    for pos in range(0, extent, erase):
+        old, new = before[pos:pos+erase], desired[pos:pos+erase]
+        if old == new:
+            continue
+        if backend.read_at(pos, erase) != old:
+            raise ValueError("SPI changed during transaction")
+        backend.erase_sector(pos)
+        if backend.read_at(pos, erase) != b"\xff" * erase:
+            raise ValueError("erase verification failed")
+        if new != b"\xff" * erase:
+            backend.write_sector(pos, new)
+        if backend.read_at(pos, erase) != new:
+            raise ValueError("sector readback mismatch: stop and recover")
+        count += 1
+    if backend.read_at(0, len(before)) != desired:
+        raise ValueError("full readback mismatch: stop and recover")
+    return count
+
+
+def journal(directory, report, phase):
+    # Durable write-ahead record in the separate pre-operation backup directory.
+    path = directory / "transaction.json"
+    temp = directory / "transaction.pending"
+    with temp.open("x") as f:
+        os.fchmod(f.fileno(), 0o600)
+        json.dump({"phase": phase, "transaction": report}, f, indent=2)
+        f.write("\n")
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(temp, path)
+    fd = os.open(directory, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
+def execute_transaction(operation, device, backup_dir, approval_dir, snapshot, confirmation, directory=INSTALLED):
+    # Missing trust is rejected before opening *any* writable device.
+    if not TRUSTED_SPI_SIGNERS:
+        raise ValueError("no pinned SPI release/owner signer enrolled; write disabled")
+    with spi_lock():
+        report, before, desired = transaction_plan(operation, device, backup_dir, approval_dir, directory)
+        if not report["ready"]:
+            raise ValueError("SPI write blocked: " + "; ".join(report["blockers"]))
+        if not hmac.compare_digest(confirmation, report["confirmation"]):
+            raise ValueError("confirmation does not match exact transaction")
+        snapshot = Path(os.path.abspath(snapshot))
+        trusted_path(snapshot.parent, directory=True)
+        if snapshot.exists() or snapshot.is_symlink():
+            raise ValueError("pre-operation snapshot must be a new directory")
+        target = report["target"]
+        info = backup(device, snapshot)
+        if info["target"] != target or info["sha256"] != sha(before):
+            raise ValueError("pre-operation snapshot does not match approved plan")
+        journal(snapshot, report, "prepared")
+        try:
+            recovery_runtime()
+            # Recheck signature and runtime state after durable backup and before erase.
+            new_report, new_before, new_desired = transaction_plan(operation, device, backup_dir, approval_dir, directory)
+            if not new_report["ready"] or new_report != report or new_before != before or new_desired != desired:
+                raise ValueError("transaction changed after snapshot")
+            journal(snapshot, report, "writing")
+            with MtdWriter(target) as backend:
+                count = apply_sectors(backend, before, desired, report["plan"]["erase_extent"], target["erasesize"])
+            if current_bytes(target) != desired or current_bytes(target) != desired:
+                raise ValueError("independent post-close readback mismatch")
+            journal(snapshot, report, "verified")
+            return {"operation": operation, "changed_sectors": count, "readback": "pass",
+                    "sha256": sha(desired), "snapshot": str(snapshot)}
+        except BaseException:
+            # Never auto-restore after a failed erase, write or interrupted process.
+            # If journaling itself fails, the previous 'writing' record remains.
+            journal(snapshot, report, "failed-stop-and-recover")
+            raise
 
 
 def main():
@@ -374,8 +700,17 @@ def main():
     restore = sub.add_parser("restore-plan", help="verify full backup and calculate restore; no writes")
     restore.add_argument("--device", required=True)
     restore.add_argument("--backup", type=Path, required=True)
-    for name in ("update", "restore"):
-        sub.add_parser(name, help="unavailable until physical recovery acceptance")
+    for name in ("write-plan", "update", "restore"):
+        a = sub.add_parser(name, help="guarded SPI transaction; no writes without signed approval")
+        if name == "write-plan":
+            a.add_argument("--operation", choices=("update", "restore"), required=True)
+        a.add_argument("--device", required=True)
+        a.add_argument("--backup", type=Path, required=True)
+        a.add_argument("--approval", type=Path, required=name != "write-plan")
+        a.add_argument("--candidate", type=Path, default=INSTALLED)
+        if name != "write-plan":
+            a.add_argument("--snapshot", type=Path, required=True)
+            a.add_argument("--confirm", required=True)
     args = parser.parse_args()
     try:
         if args.command == "status":
@@ -394,17 +729,21 @@ def main():
         elif args.command == "plan":
             result = update_plan(args.directory, args.medium, args.device, args.backup)
         elif args.command == "backup":
-            result = backup(args.device, args.output)
+            with spi_lock():
+                result = backup(args.device, args.output)
         elif args.command == "spi-layout":
             result = spi_layout(args.directory)
         elif args.command == "spi-audit":
             result = spi_audit(args.directory, args.device, args.backup)
         elif args.command == "restore-plan":
             result = restore_plan(args.device, args.backup)
-        else:
-            parser.exit(2, "Unavailable: no approved physical flash/recovery procedure.\n")
+        elif args.command == "write-plan":
+            result, _, _ = transaction_plan(args.operation, args.device, args.backup, args.approval, args.candidate)
+        elif args.command in ("update", "restore"):
+            result = execute_transaction(args.command, args.device, args.backup, args.approval,
+                                         args.snapshot, args.confirm, args.candidate)
         print(json.dumps(result, indent=2))
-    except (OSError, ValueError) as exc:
+    except (OSError, ValueError, subprocess.SubprocessError) as exc:
         parser.exit(1, f"ERROR: {exc}\n")
 
 

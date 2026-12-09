@@ -4,6 +4,8 @@ on:
     paths:
       - 'bootloader/**'
       - 'tests/test_bootloader.py'
+      - 'tests/test_config_tui.py'
+      - 'docs/spi-write*.md'
       - 'desktop/config-tui.py'
       - '.github/workflows/spi-qualification.yml'
   workflow_dispatch:
@@ -46,13 +48,14 @@ jobs:
           path: spi-evidence/
           if-no-files-found: error
           retention-days: 7
-      - name: Stage read-only local tools (no firmware binaries)
+      - name: Stage fail-closed local tools (no firmware binaries)
         run: |
-          mkdir -p spi-update/{bootloader,desktop}
+          mkdir -p spi-update/{bootloader,desktop,docs}
           cp bootloader/opiarch-boot.py spi-update/bootloader/
           cp desktop/config-tui.py spi-update/desktop/
+          cp docs/{ram-recovery,ram-recovery.ru,spi-write,spi-write.ru}.md spi-update/docs/
           git rev-parse HEAD > spi-update/git-commit.txt
-          (cd spi-update; sha256sum bootloader/* desktop/* git-commit.txt > SHA256SUMS; sha256sum -c SHA256SUMS)
+          (cd spi-update; sha256sum bootloader/* desktop/* docs/* git-commit.txt > SHA256SUMS; sha256sum -c SHA256SUMS)
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: opiarch-spi-local-tools-${{ github.run_id }}
