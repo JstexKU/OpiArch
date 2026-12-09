@@ -19,3 +19,5 @@ The backend rechecks the plan and signature after creating and syncing a full sn
 [RAM Recovery qualification](ram-recovery.md)
 
 Offline scan, unsigned template and independent review task: [layout review](spi-layout-review.md). No signer enrolled.
+
+For pinned artifact 16177464299 the update policy is fixed to payload [0,0x1b1600), maximum erase [0,0x1b2000), preserving the 2560-byte sector tail and all remaining bytes. The two vendor FIT slots and both residual GPT arrays/headers must remain unchanged. No cleanup or GPT repair. See [owner-reported layout evidence](spi-layout-review.md#owner-reported-original-spi-evidence--2026-12-09). The original environment is unresolved; this engineering policy does not approve the layout or authorize writes.

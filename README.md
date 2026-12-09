@@ -196,10 +196,12 @@ Freeze feature scope at FIX-04.1; only confirmed release blockers, safety and do
 
 ## OPI-010-SPI qualification
 
-Owner reported two matching full 16 MiB SPI reads and an independently transferred matching backup. Installed prefix differs from pinned candidate; actual boot source and independent recovery are not established. Original candidate 16177464299 is reused without rebuilding U-Boot. New spi-layout, spi-audit and restore-plan commands verify exact pinned image/map/config, compare current SPI twice and compute erase-rounded intended bytes and full readback hash; update/restore remain blocked. Tests exercise full restore with an injected NOR backend only. Configurator exposes read-only audit and explicit local verified backup. No live MTD write backend enabled; do not flash until independent recovery and layout/authentication are approved. Frozen Alpha images remain tied to 8f8885a; SPI tooling is a separate qualification overlay, not physically accepted. Keep backups private.
+Owner reported two matching full 16 MiB SPI reads and an independently transferred matching backup. Installed prefix differs from pinned candidate; ordinary boot version matches the modern SPI FIT and independent RAM access passed; physical restore remains untested. Original candidate 16177464299 is reused without rebuilding U-Boot. New spi-layout, spi-audit and restore-plan commands verify exact pinned image/map/config, compare current SPI twice and compute erase-rounded intended bytes and full readback hash; update/restore remain blocked. Tests exercise full restore with an injected NOR backend only. Configurator exposes read-only audit and explicit local verified backup. The guarded MTD backend is implemented but live writes remain disabled until independent review, layout/authentication and explicit physical authorization. Frozen Alpha images remain tied to 8f8885a; SPI tooling is a separate qualification overlay, not physically accepted. Keep backups private.
 
 **Experimental RAM recovery (OPI-010-RECOVERY):** [read-only physical qualification procedure](docs/ram-recovery.md). Separate MaskROM candidate; independent RAM boot and normal return accepted on one physical board (11/11); SPI write/restore not accepted. Frozen Alpha images are unchanged.
 
 **SPI write/restore engineering backend:** [safety gates](docs/spi-write.md). No signer enrolled, no physical write authorized.
 
 SPI independent review pending: [layout evidence and unsigned authorization](docs/spi-layout-review.md).
+
+Owner-reported SPI FIT/GPT layout recorded; fixed engineering update erase ceiling 0x1b2000, preserve all later bytes and last-sector tail. [Evidence](docs/spi-layout-review.md). No independent Codex report yet; old environment and write approval remain open.

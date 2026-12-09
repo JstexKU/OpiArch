@@ -45,12 +45,14 @@ Freeze feature scope at FIX-04.1; only confirmed release blockers, safety and do
 
 ## OPI-010-SPI qualification
 
-Owner reported two matching full 16 MiB SPI reads and an independently transferred matching backup. Installed prefix differs from pinned candidate; actual boot source and independent recovery are not established. Original candidate 16177464299 is reused without rebuilding U-Boot. New spi-layout, spi-audit and restore-plan commands verify exact pinned image/map/config, compare current SPI twice and compute erase-rounded intended bytes and full readback hash; update/restore remain blocked. Tests exercise full restore with an injected NOR backend only. Configurator exposes read-only audit and explicit local verified backup. No live MTD write backend enabled; do not flash until independent recovery and layout/authentication are approved. Frozen Alpha images remain tied to 8f8885a; SPI tooling is a separate qualification overlay, not physically accepted. Keep backups private.
+Owner reported two matching full 16 MiB SPI reads and an independently transferred matching backup. Installed prefix differs from pinned candidate; ordinary boot version matches the modern SPI FIT and independent RAM access passed; physical restore remains untested. Original candidate 16177464299 is reused without rebuilding U-Boot. New spi-layout, spi-audit and restore-plan commands verify exact pinned image/map/config, compare current SPI twice and compute erase-rounded intended bytes and full readback hash; update/restore remain blocked. Tests exercise full restore with an injected NOR backend only. Configurator exposes read-only audit and explicit local verified backup. The guarded MTD backend is implemented but live writes remain disabled until independent review, layout/authentication and explicit physical authorization. Frozen Alpha images remain tied to 8f8885a; SPI tooling is a separate qualification overlay, not physically accepted. Keep backups private.
 
 ### OPI-010-RECOVERY
 Separate pinned MaskROM RAM-boot candidate and focused CI implemented; CI 48213690090 passed; physical independent RAM boot and normal return 11/11 PASS. See [RAM recovery](docs/ram-recovery.md). SPI writes remain blocked; no rebuild of frozen Alpha images.
 
 ### OPI-010-SPI-WRITE
-Guarded MTD transaction backend, signed approval contract, full readback and TUI entry implemented; targeted CI pending. No signer enrolled, layout not authorized, physical write/restore not accepted. [Procedure](docs/spi-write.md).
+Guarded MTD transaction backend, signed approval contract, full readback and TUI entry implemented; targeted CI 48219454945 passed. No signer enrolled, layout not authorized, physical write/restore not accepted. [Procedure](docs/spi-write.md).
 
-SPI-WRITE baseline 8e3d2ad: all six CI passed. Offline layout evidence and unsigned approval preparation; independent Codex review and old layout remain pending, no signer enrolled. [Review task](docs/codex-spi-review.md).
+SPI-WRITE baseline 8e3d2ad: all six CI passed. Offline layout evidence and unsigned approval preparation; independent Codex review and old environment approval remain pending, no signer enrolled. [Review task](docs/codex-spi-review.md).
+
+2026-12-09: b9e635c CI 6/6 PASS (SPI 34/34); owner-reported original FIT/GPT layout recorded with fixed minimal update erase ceiling 0x1b2000. [Evidence](docs/spi-layout-review.md). Old environment not approved; independent Codex review pending. No signer enrolled, no write authorized.
