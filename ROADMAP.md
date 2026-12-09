@@ -46,3 +46,6 @@ Freeze feature scope at FIX-04.1; only confirmed release blockers, safety and do
 ## OPI-010-SPI qualification
 
 Owner reported two matching full 16 MiB SPI reads and an independently transferred matching backup. Installed prefix differs from pinned candidate; actual boot source and independent recovery are not established. Original candidate 16177464299 is reused without rebuilding U-Boot. New spi-layout, spi-audit and restore-plan commands verify exact pinned image/map/config, compare current SPI twice and compute erase-rounded intended bytes and full readback hash; update/restore remain blocked. Tests exercise full restore with an injected NOR backend only. Configurator exposes read-only audit and explicit local verified backup. No live MTD write backend enabled; do not flash until independent recovery and layout/authentication are approved. Frozen Alpha images remain tied to 8f8885a; SPI tooling is a separate qualification overlay, not physically accepted. Keep backups private.
+
+### OPI-010-RECOVERY
+Separate pinned MaskROM RAM-boot candidate and focused CI implemented; build and physical acceptance pending. See [RAM recovery](docs/ram-recovery.md). SPI writes remain blocked; no rebuild of frozen Alpha images.
