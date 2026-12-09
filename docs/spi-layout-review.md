@@ -10,6 +10,8 @@ For an unsigned approval template only, collect a managed private backup (existi
 
 [Independent review task](codex-spi-review.md)
 
+The schema-2 template binds the update only. Board identity, expiry and unique grant ID are intentionally blank and both verification flags are false. Restore needs a separate grant tied to its exact pre-operation readback.
+
 ## Owner-reported original SPI evidence — 2026-12-09
 
 Scope: one reference Orange Pi 3B v2.1, original 16 MiB Linux MTD backup, 4096-byte erase sectors. Evidence is the owner's console output from the offline scanner, fdtget inspection of extracted FDT headers, byte comparison of FIT slots, and GPT CRC/entry parsing. No raw dump, private hash, GPT GUID, environment value or identifying data is included. This is not a second independent examination of the raw dump. All ranges below are half-open [start,end), with byte offsets from the start of the raw MTD extent.
@@ -54,3 +56,5 @@ For the pinned candidate 16177464299 only:
 The scanner reported zero CRC-valid environment candidates at the scanned aligned offsets/sizes. That does not exclude other sizes/offsets, formats, redundancy schemes, a corrupted environment or a different storage backend. The old exact Armbian environment configuration and possible metadata inside the update area remain unresolved; the candidate's volatile environment is not evidence about the old build. Require independent Codex review and sufficient old-build/environment evidence before any signer enrollment or write authorization. No production key enrolled; layout_approved=false; physical write/restore NO-GO. No hardware writes or new image builds in this analysis.
 
 Prior CI for b9e635c: 48220350625 (SPI, 34 tests), 48220350593 (Base/Touch firmware), 48220350580 (repository), 48220350582 (wizard), 48220350609 (Recovery freeze), 48220350705 (Alpha freeze) all completed successfully. Freeze checks skipped rebuild jobs.
+
+Follow-up acceptance: exact original ZIP 16177464299 was downloaded and SHA256-verified (da23a481cb4a577ec7b019e8f8a10a5c742ab22c65981e98b51507d8288cd6b5). Config SHA256 6d553ec40f121f94cbee616d2681ca2478ce6fddaa5397e4e8fcb0210f00dc90; SPI binman map SHA256 814ff60f316f756f8ad73b75e8b156005fe34f47058fee0c2349aafb007d971c. Both pinned; volatile environment and exact FIT/mkimage geometry checked. Privileged file reads walk anchored descriptors, reject symlinks and untrusted ancestors, enforce bounded regular files and check metadata stability. The independent physical-write gate remains false even if keys/board identities are later populated. This is software hardening, not proof of mount isolation, trusted time/key revocation distribution, exclusive writer control, persistence or old Armbian environment. Both enrollment and physical writes remain NO-GO.

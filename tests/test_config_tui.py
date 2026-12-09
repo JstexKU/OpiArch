@@ -106,6 +106,17 @@ class Tests(unittest.TestCase):
             run.assert_not_called()
         self.assertNotIn("spi-write", c.WRITE)
 
+    def test_spi_tui_refuses_remote_before_collecting_approval(self):
+        center = c.Center(w, Mock(), Mock())
+        with (patch.object(c, "remote", return_value=True),
+              patch.object(center.ui, "message") as message,
+              patch.object(center.ui, "choose") as choose,
+              patch.object(c.subprocess, "run") as run):
+            center.spi_transaction({"write_policy_configured": True}, "mtd0")
+        message.assert_called_once()
+        choose.assert_not_called()
+        run.assert_not_called()
+
     def test_parallel_preserves_signature_settings(self):
         original = "[options]\n#ParallelDownloads = 5\nSigLevel = Required DatabaseOptional\n[core]\nInclude = /etc/pacman.d/mirrorlist\n"
         self.assertEqual(c.parallel_config(original, 8), original.replace("#ParallelDownloads = 5", "ParallelDownloads = 8"))

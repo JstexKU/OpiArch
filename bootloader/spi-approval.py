@@ -100,10 +100,12 @@ def template(audit, metadata, raw):
         plan.get("before_sha256") != original or plan.get("erase_start") != 0 or
         plan.get("erase_extent") != EXTENT or audit.get("backup_matches_current") is not True):
         raise ValueError("audit does not bind exact candidate/current backup")
-    return {"schema": 1, "target": target, "original_sha256": original,
+    return {"schema": 2, "target": target, "board_id": None, "original_sha256": original,
             "candidate_sha256": CANDIDATE, "recovery_version": RECOVERY,
-            "layout_reviewed": False, "offboard_backup_verified": False,
-            "operations": ["update", "restore"]}
+            "operation": "update", "before_sha256": original,
+            "desired_sha256": plan["desired_sha256"], "erase_start": 0, "erase_extent": EXTENT,
+            "id": None, "expires_at": None,
+            "layout_reviewed": False, "offboard_backup_verified": False}
 
 
 def main():
