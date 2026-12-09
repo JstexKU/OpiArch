@@ -25,19 +25,16 @@
 ```fish
 cd ~/ssd/opi3b-arch/
 set tools $PWD/readonly-tools-VERIFIED_RUN
-set original $PWD/backups/spi/spi-original.bin
-test (stat -c %s -- "$original") = 16777216; and test -d "$tools"; or exit 1
-set stage (ssh andrew@opiarch 'd=/run/user/$(id -u); [ "$(findmnt -rn -T "$d" -o FSTYPE)" = tmpfs ] || exit 1; umask 077; mktemp -d "$d/opiarch-spi.XXXXXX"')
-string match -rq '^/run/user/[0-9]+/opiarch-spi\.[A-Za-z0-9]+$' -- "$stage"; or exit 1
-scp "$tools/SHA256SUMS" "$tools/git-commit.txt" \
-    "$tools/bootloader/opiarch-boot.py" "$tools/bootloader/opiarch-spi-readonly-qualification.sh" \
-    "andrew@opiarch:$stage/"; or exit 1
-sha256sum < "$original" | string split -f1 ' ' | ssh andrew@opiarch "umask 077; cat > '$stage/original.sha256'"
-set transfer_status $pipestatus
-for code in $transfer_status
-    test "$code" = 0; or exit 1
-end
-printf '%s\n' "$stage"
+set original $PWD/spi-original.bin
+set public_manifest REPLACE_WITH_PUBLIC_CI_SHA256SUMS_DIGEST
+set commit REPLACE_WITH_EXACT_PUBLIC_TOOLS_COMMIT
+printf '%s  %s\n' "$public_manifest" "$tools/SHA256SUMS" | sha256sum --strict --check --status -
+# Continue only if the previous command succeeded.
+begin; cd "$tools"; and sha256sum --strict --check --status SHA256SUMS; end
+# Continue only if the previous command succeeded.
+bash "$tools/scripts/stage-spi-qualification.sh" "$tools" "$public_manifest" "$commit" "$original" andrew@opiarch
+python3 -I -S -B "$tools/bootloader/opiarch-spi-evidence.py" host-backup \
+    "$original" "$HOME/nvme/opiarch-spi-emergency-backup/spi-original.bin"
 ```
 
 ### Orange Pi · Bash на локальной HDMI-консоли
@@ -60,7 +57,7 @@ commit=REPLACE_WITH_EXACT_PUBLIC_TOOLS_COMMIT
 umask 077
 root=$(mktemp -d /run/opiarch-spi-isolation.XXXXXX) || exit 1
 mkdir -m 700 -- "$root/bootloader" || exit 1
-for file in SHA256SUMS git-commit.txt original.sha256 opiarch-boot.py opiarch-spi-readonly-qualification.sh; do
+for file in SHA256SUMS git-commit.txt original.sha256 opiarch-boot.py opiarch-spi-evidence.py opiarch-spi-readonly-qualification.sh; do
     case $file in
         opiarch-*) target="$root/bootloader/$file" ;;
         *) target="$root/$file" ;;
@@ -77,7 +74,8 @@ printf '%s  %s\n' "$public_manifest" "$root/SHA256SUMS" | sha256sum --strict --c
 set -o pipefail
 if /bin/bash -p "$root/bootloader/opiarch-spi-readonly-qualification.sh" \
       --bundle "$root" --manifest-sha256 "$public_manifest" --commit "$commit" \
-      --reference-file "$root/original.sha256" | tee -- "$root/report.txt"; then
+      --reference-file "$root/original.sha256" \
+      --backup /var/lib/opiarch/backups/spi-qualification-20261209T043919Z | tee -- "$root/report.txt"; then
     rc=("${PIPESTATUS[@]}")
 else
     rc=("${PIPESTATUS[@]}")
@@ -94,7 +92,7 @@ printf 'report=%s/report.txt\n' "$root"
 ssh -t andrew@opiarch 'sudo cat -- /run/opiarch-spi-isolation.REPLACE/report.txt'
 ```
 
-Вместе с итоговой таблицей A–G передай строки A.installed/A.temporary и подэтапы B. Этап B фиксирует состояние на момент осмотра. Пустой вывод `fuser` не доказывает исключительный доступ.
+Вместе с таблицей A–G передай A.installed/A.temporary, подэтапы B, D.otp, E.readiness/E.backup/E.durability и отдельный результат G.host. Этап B фиксирует состояние на момент осмотра. Пустой вывод `fuser` не доказывает исключительный доступ.
 
 ## Как читать отчёт
 
@@ -104,7 +102,7 @@ ssh -t andrew@opiarch 'sudo cat -- /run/opiarch-spi-isolation.REPLACE/report.txt
 | B · Изоляция | Устройства, swap, видимые пространства монтирования, физические устройства под bind mounts и device mapper, участники Btrfs, holders и процессы с открытыми устройствами NVMe/MTD. Пропущенные или недоступные проверки дают **NOT PROVEN**. Это снимок состояния видимой системы, без гарантии исключительного контроля записи. |
 | C · NOR | Точная геометрия целой NOR, подтверждённое символьное устройство только для чтения и два полных чтения по 16 МиБ. Для сравнения с оригиналом требуется корректный SHA256, введённый приватно. |
 | D · Плата | Сверка с приватным DT-эталоном при наличии. Даже при совпадении аппаратный источник и привязка к экземпляру остаются **NOT PROVEN**. |
-| E · Хранилище | Отдельный результат для родителя снимка, существующего снимка, существующих фаз журнала и каталога отметок разрешений. Проверяются владельцы, права, симлинки и фактическая привязка к microSD с одним физическим устройством. Отсутствие снимка или журнала даёт **NOT PROVEN**. Сохранность при потере питания здесь не проверяется. |
+| E · Хранилище | Отдельный результат для родителя снимка, существующего снимка, существующих фаз журнала и каталога отметок разрешений. Проверяются владельцы, права, симлинки и фактическая привязка к microSD с одним физическим устройством. Отсутствие снимка или журнала оставляет долговечность **NOT PROVEN**. Готовность места проверяется отдельно. |
 | F · Консоль | Локальная Linux VT на переднем плане. SSH, последовательная консоль и псевдотерминал не подходят. |
 | G · Копия | Требуется проверка на рабочей станции. Совпадение хеша NOR не доказывает наличие второй внешней копии. |
 
@@ -130,3 +128,31 @@ ssh -t andrew@opiarch 'sudo cat -- /run/opiarch-spi-isolation.REPLACE/report.txt
 B.access завершался кодом 127: старый сборщик запускал `cat` через `nsenter`, а в корне процесса `kdevtmpfs` этого исполняемого файла не было. Из пространства наблюдателя файл `/proc/PID/mountinfo` читался и содержал одну строку. Теперь сборщик напрямую читает procfs с тайм-аутом, сверяет PID, время запуска, namespace и корневое монтирование до и после чтений и обрабатывает каждую запись. Linux ограничивает mountinfo корнем целевого процесса. Отличающийся или непроверенный корень другого видимого процесса в том же namespace сохраняет **NOT PROVEN**. Однострочный вывод проходит только после проверки полноты, корня и backing.
 
 Физический `fuser -- DEVICE` возвращал код 1 со справкой. `fuser DEVICE` на семи проверенных узлах вернул код 1 без вывода. Теперь разделитель убран. Перед вызовом проверяются абсолютный путь, тип символьного или блочного устройства и major/minor по sysfs. Пустой вывод даёт только ограниченное наблюдение. Любые ошибки, тайм-ауты и неожиданный вывод сохраняют **NOT PROVEN**. Успешный B не доказывает исключительный контроль записи. Физической записи не было.
+
+## Финальная квалификация B/D/E/G
+
+### B · Namespace, корни и дескрипторы
+
+В двух обходах владельца наблюдались 14 пространств имён и 15 сочетаний namespace/корень. Пустые представления 129 потоков ядра образуют одну группу. Отдельное представление devtmpfs проверяется как обычный набор записей. Сборщик перечисляет отдельные задачи в /proc/PID/task/TID, группирует их по namespace, mount ID и inode корня, проверяет starttime и корни, читает mountinfo представителей через procfs и сравнивает два обхода. Пустой вид допускается только для подтверждённого потока ядра без root и cwd либо с доказанным корнем ramfs/tmpfs, если в том же namespace есть независимое полное представление. Исключения по имени, PID или одному PF_KTHREAD отсутствуют. Linux mounts_open_common получает корень из task->real_fs, а show_mountinfo фильтрует вид этим корнем. Пустого вывода для доказательства покрытия недостаточно.
+
+Проверка дескрипторов идёт по отдельным задачам и сверяет тип и major/minor, в том числе через псевдонимы. Для обычных файлов проверяется известное устройство ФС. При исчезновении дескриптора обход повторяется. До трёх ограниченных попыток должны дать два полных совпавших наблюдения. Ранее обнаруженный потребитель сохраняет STOP. Это наблюдение, без доказательства эксклюзивного контроля записи. Раздел без каталога slaves допустим, его связь с родителем сверяется отдельно.
+
+GVFS FUSE открывает POSIX-доступ к ресурсам GIO, а Document Portal может проксировать файлы с других ФС. При неизвестном backing fuse.gvfsd-fuse и fuse.portal дают **NOT PROVEN**. Обнаруженный NVMe backing монтирования или открытого файла даёт **STOP**. Минимальный режим для отдельной квалификации — согласованная локальная текстовая VT до запуска Phosh/GVFS/Portal либо штатный выход пользователя из графической сессии после сохранения работы. Сборщик не останавливает службы. После перехода проверь отсутствие обоих типов FUSE во всех видимых корнях и полноту проверок монтирований и дескрипторов. [GVFS](https://wiki.gnome.org/Projects/gvfs/doc) · [Document Portal](https://flatpak.github.io/xdg-desktop-portal/docs/documents-and-fuse.html)
+
+### D · Минимальный инженерный модуль OTP
+
+В проверенном Linux 7.3.8 драйвер rockchip-otp поддерживает rockchip,rk3568-otp, нужные четыре clock/reset и провайдер NVMEM только для чтения. Зависимости Kconfig — ARCH_ROCKCHIP или COMPILE_TEST и HAS_IOMEM. В наблюдавшемся ядре NVMEM и NVMEM_SYSFS включены, eFuse включён, а отдельный драйвер OTP выключен. Для существующего DT node без status это объясняет отсутствие привязки и провайдера.
+
+Выбран изолированный CONFIG_NVMEM_ROCKCHIP_OTP=m. Скрипт scripts/build-spi-otp-module.sh PREPARED_KERNEL_TREE на рабочей станции собирает только ARM64-модуль из точного подготовленного дерева с Module.symvers и проверяет OF alias. Полное ядро пришлось бы собирать для встроенного =y либо при отсутствии совместимого подготовленного дерева. Закреплённые release config и пакеты не менялись. Модуль не включён в CI-артефакт, сборщик его не загружает. Установка или загрузка требуют отдельного согласования.
+
+Проба допускает только ожидаемые DT-узел и драйвер, привязанный к единственному соответствующему провайдеру. Два pread читают только id@a, offset 0x0a, длина 16 байт. U-Boot rockchip_cpuid_set формирует serial двумя CRC32 из чётных и нечётных байтов, если serial# ещё не задан. fdt_support.c публикует текущее serial# в DT. Поэтому 17 сырых байт сами по себе источник не доказывают. Совпадение может подтвердить D.otp, но не аппаратную аттестацию. Идентификаторы и их хеши не раскрываются.
+
+### E · Размещение и будущая проверка долговечности
+
+Используется существующий /var/lib/opiarch/backups. E.readiness оценивает приватный путь, единственный SD-участник Btrfs и запас свободного места. E.backup сверяет имеющуюся копию 16 МиБ с метаданными MTD. Готовность размещения не требует создания фаз журнала, снимка и receipts. E.durability — **NOT PROVEN**. Backup JSON и журнальные записи публикуются через завершённый временный файл, fsync, атомарную ссылку без перезаписи и fsync каталога. Сбой до публикации не выдаёт частичный JSON за готовую запись. Видимое имя после ошибки fsync не гарантирует сохранность. Отметки на Btrfs сами по себе не защищают от отката тома.
+
+Будущий протокол с отдельным согласованием: на изолированном тестовом томе вне production каталогов воспроизвести короткую запись и ENOSPC, прерывание до/после fsync файла и каталога, отключение тестовой системы, холодный старт и попытку повторного использования после отката snapshot. Использовать только тестовые данные и имитацию NOR. До открытия гейта нужно отдельно доказать долговечность и выбрать хранилище отметок или внешний монотонный журнал, не откатывающийся вместе с Btrfs. На рабочей плате этот протокол пока не выполнялся.
+
+### G · Независимое хранение
+
+G.host на gigarch проверяет приватность, размер, стабильность, полное совпадение и разные наблюдавшиеся устройства через ext4 и sysfs. Поддержаны прямые ATA и PCI NVMe. Неизвестный и виртуальный backing дают **NOT PROVEN**. Зафиксируй G.host отдельно вместе с датой проверки и сверкой с доверенным исходным эталоном. На Orange Pi G остаётся **NOT PROVEN** до приёмки внешнего доказательства. Два файла на одном диске или одинаковый SHA256 сами по себе не доказывают независимость и долговечность.

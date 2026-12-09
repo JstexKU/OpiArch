@@ -25,19 +25,16 @@ Extract the verified local-tools artifact on gigarch at the `tools` path below. 
 ```fish
 cd ~/ssd/opi3b-arch/
 set tools $PWD/readonly-tools-VERIFIED_RUN
-set original $PWD/backups/spi/spi-original.bin
-test (stat -c %s -- "$original") = 16777216; and test -d "$tools"; or exit 1
-set stage (ssh andrew@opiarch 'd=/run/user/$(id -u); [ "$(findmnt -rn -T "$d" -o FSTYPE)" = tmpfs ] || exit 1; umask 077; mktemp -d "$d/opiarch-spi.XXXXXX"')
-string match -rq '^/run/user/[0-9]+/opiarch-spi\.[A-Za-z0-9]+$' -- "$stage"; or exit 1
-scp "$tools/SHA256SUMS" "$tools/git-commit.txt" \
-    "$tools/bootloader/opiarch-boot.py" "$tools/bootloader/opiarch-spi-readonly-qualification.sh" \
-    "andrew@opiarch:$stage/"; or exit 1
-sha256sum < "$original" | string split -f1 ' ' | ssh andrew@opiarch "umask 077; cat > '$stage/original.sha256'"
-set transfer_status $pipestatus
-for code in $transfer_status
-    test "$code" = 0; or exit 1
-end
-printf '%s\n' "$stage"
+set original $PWD/spi-original.bin
+set public_manifest REPLACE_WITH_PUBLIC_CI_SHA256SUMS_DIGEST
+set commit REPLACE_WITH_EXACT_PUBLIC_TOOLS_COMMIT
+printf '%s  %s\n' "$public_manifest" "$tools/SHA256SUMS" | sha256sum --strict --check --status -
+# Continue only if the previous command succeeded.
+begin; cd "$tools"; and sha256sum --strict --check --status SHA256SUMS; end
+# Continue only if the previous command succeeded.
+bash "$tools/scripts/stage-spi-qualification.sh" "$tools" "$public_manifest" "$commit" "$original" andrew@opiarch
+python3 -I -S -B "$tools/bootloader/opiarch-spi-evidence.py" host-backup \
+    "$original" "$HOME/nvme/opiarch-spi-emergency-backup/spi-original.bin"
 ```
 
 ### Orange Pi · Bash on a local HDMI VT
@@ -60,7 +57,7 @@ commit=REPLACE_WITH_EXACT_PUBLIC_TOOLS_COMMIT
 umask 077
 root=$(mktemp -d /run/opiarch-spi-isolation.XXXXXX) || exit 1
 mkdir -m 700 -- "$root/bootloader" || exit 1
-for file in SHA256SUMS git-commit.txt original.sha256 opiarch-boot.py opiarch-spi-readonly-qualification.sh; do
+for file in SHA256SUMS git-commit.txt original.sha256 opiarch-boot.py opiarch-spi-evidence.py opiarch-spi-readonly-qualification.sh; do
     case $file in
         opiarch-*) target="$root/bootloader/$file" ;;
         *) target="$root/$file" ;;
@@ -77,7 +74,8 @@ printf '%s  %s\n' "$public_manifest" "$root/SHA256SUMS" | sha256sum --strict --c
 set -o pipefail
 if /bin/bash -p "$root/bootloader/opiarch-spi-readonly-qualification.sh" \
       --bundle "$root" --manifest-sha256 "$public_manifest" --commit "$commit" \
-      --reference-file "$root/original.sha256" | tee -- "$root/report.txt"; then
+      --reference-file "$root/original.sha256" \
+      --backup /var/lib/opiarch/backups/spi-qualification-20261209T043919Z | tee -- "$root/report.txt"; then
     rc=("${PIPESTATUS[@]}")
 else
     rc=("${PIPESTATUS[@]}")
@@ -94,7 +92,7 @@ After collection, retrieve the sanitized report from gigarch using SSH. Substitu
 ssh -t andrew@opiarch 'sudo cat -- /run/opiarch-spi-isolation.REPLACE/report.txt'
 ```
 
-Share the A.installed/A.temporary and B subcheck lines as well as the final A–G table. B reports observed conditions only. Empty `fuser` output does not establish exclusive access.
+Share A.installed/A.temporary, B subchecks, D.otp, E.readiness/E.backup/E.durability, the final A–G table and a separate G.host result. B reports observed conditions only. Empty `fuser` output does not establish exclusive access.
 
 ## Interpret the report
 
@@ -104,7 +102,7 @@ Share the A.installed/A.temporary and B subcheck lines as well as the final A–
 | B · Isolation | Block inventory, swap, visible mount namespaces, bind and device-mapper backing, Btrfs members, holders and NVMe/MTD consumers. Missing or inaccessible observations are **NOT PROVEN**. This is point-in-time evidence for the visible system, not an exclusive writer lock. |
 | C · NOR | Exact whole-chip identity and geometry, verified read-only character device and two complete 16 MiB reads. Comparison to the original requires a valid privately entered SHA256. |
 | D · Board | Private DT reference comparison, when supplied. A match still leaves hardware source and instance binding **NOT PROVEN**. |
-| E · Storage | Independently reports the intended snapshot parent, an existing snapshot, existing backend journal phase records and approval-receipt directory. It checks path ownership/permissions, symlinks and actual single-device microSD backing. Missing snapshot or journal remains **NOT PROVEN**. Power-loss durability is outside the observation. |
+| E · Storage | Independently reports the intended snapshot parent, an existing snapshot, existing backend journal phase records and approval-receipt directory. It checks path ownership/permissions, symlinks and actual single-device microSD backing. A missing snapshot or journal leaves durability **NOT PROVEN**. Placement readiness is independent. |
 | F · Console | Foreground local Linux VT. SSH, serial and pseudo-terminal sessions are not suitable. |
 | G · Backup | Workstation evidence required. A matching NOR digest does not independently prove a second off-board copy. |
 
@@ -130,3 +128,31 @@ On Orange Pi 3B v2.1, A.installed remained **NOT PROVEN** because of the old bac
 B.access returned 127 because the old collector tried to run `cat` through `nsenter` and that executable was absent under the `kdevtmpfs` process root. The observer could directly read its one-record `/proc/PID/mountinfo`. The updated collector reads procfs from the observer with a timeout, checks PID, start time, namespace and root mount before and after the reads, then evaluates every entry. Linux filters mountinfo to the target process root. A different or unverified root for another visible process in the same namespace remains **NOT PROVEN**. One record can pass only after completeness, root and backing checks.
 
 On the board `fuser -- DEVICE` returned exit 1 with usage text. `fuser DEVICE` on seven verified nodes returned exit 1 with empty output. The collector omits the separator and verifies the absolute device path, character/block type and sysfs major/minor. Empty output is limited observational evidence. Errors, timeouts and unexpected output remain **NOT PROVEN**. A successful B cannot prove exclusive write control. No physical write was performed.
+
+## Final B/D/E/G qualification
+
+### B · Namespaces, roots and descriptors
+
+Two owner sweeps observed 14 mount namespaces and 15 namespace/root combinations. The 129 empty kernel-thread views form one group. The separate devtmpfs view is read and checked as an ordinary mount table. The collector enumerates individual tasks in /proc/PID/task/TID, groups them by namespace, root mount ID and inode, checks start time and roots, reads representative mountinfo via procfs and compares two observations. An empty view is accepted only for a confirmed kernel thread with verified absence of root and cwd or a verified ramfs/tmpfs root, and an independent complete view in the same namespace. No exclusions by PF_KTHREAD alone, name or PID. Linux mounts_open_common captures the root from task->real_fs and show_mountinfo filters by that root. Empty output alone cannot establish coverage.
+
+Descriptor scans inspect individual tasks and compare character/block type and major/minor even through aliases. Regular files on known NVMe-backed filesystems are also detected. A disappearing descriptor invalidates the sweep. Up to three bounded attempts seek two complete identical observations, and an earlier consumer preserves STOP. This does not establish exclusive write control. Ordinary partitions without a slaves directory are supported; their parent relationship is checked separately.
+
+GVFS FUSE exposes GIO resources and the Document Portal can proxy files from other filesystems. fuse.gvfsd-fuse and fuse.portal remain **NOT PROVEN** for unknown backing. Detected NVMe mounts or NVMe-backed open files give **STOP**. A minimal mode for separate qualification is an agreed local text session before Phosh/GVFS/Portal starts or an orderly logout after saving the user's work. The collector stops no services. Recheck that both FUSE types are absent from all visible roots and that mount and descriptor coverage is complete. [GVFS](https://wiki.gnome.org/Projects/gvfs/doc) · [Document Portal](https://flatpak.github.io/xdg-desktop-portal/docs/documents-and-fuse.html)
+
+### D · Minimal engineering OTP module
+
+The verified Linux 7.3.8 rockchip-otp driver supports rockchip,rk3568-otp, uses the four specified clocks/resets and exposes a read-only NVMEM provider. Kconfig requires ARCH_ROCKCHIP or COMPILE_TEST and HAS_IOMEM. The observed kernel has NVMEM, NVMEM_SYSFS and the separate eFuse driver, with the OTP driver disabled. This explains the missing binding and provider for the observed DT node without a status override.
+
+The isolated engineering alternative uses CONFIG_NVMEM_ROCKCHIP_OTP=m. On a workstation, scripts/build-spi-otp-module.sh PREPARED_KERNEL_TREE builds only the ARM64 module against the exact prepared tree and Module.symvers, then checks the OF alias. A full kernel build is necessary for built-in =y or if the compatible prepared tree is unavailable. The pinned release config and packages are unchanged. The module is not shipped with the CI artifact or loaded by the collector. Installation or loading requires separate agreement.
+
+The probe permits only the expected DT node, bound driver and a unique associated provider. Two pread calls access only id@a, offset 0x0a, length 16 bytes. U-Boot rockchip_cpuid_set derives a serial with two CRC32 passes over odd and even bytes if serial# is absent. fdt_support.c exports the current serial# to DT. The 17 raw bytes alone cannot establish their origin. A match establishes a D.otp observation only, without production enrollment or hardware attestation. IDs and their hashes are never printed.
+
+### E · Placement and a future durability check
+
+Use the existing /var/lib/opiarch/backups. E.readiness checks the private path, single SD-backed Btrfs and free-space headroom. E.backup checks an existing 16 MiB image and its MTD metadata. Placement readiness does not require creating journal phases, snapshots or receipts. E.durability remains **NOT PROVEN**. A completed temporary file, fsync, atomic no-clobber link and directory fsync publish backup metadata and journal records. Failure before publication cannot promote partial JSON. A visible record after a failed directory fsync is not a durability guarantee. Btrfs receipts alone cannot resist subvolume rollback.
+
+Future protocol, with separate approval: use an isolated test volume outside production directories to inject partial writes and ENOSPC, interrupt before and after file/directory fsync, power-cycle the test system, verify records after cold boot and attempt reuse after a snapshot rollback. Use synthetic data and mocked NOR only. Before enabling writes, independently qualify durability and select a receipt store or external monotonic ledger that cannot roll back with Btrfs. This protocol has not run on the reference board.
+
+### G · Independent custody
+
+G.host on gigarch checks private file modes, size, stability, full equality and distinct observed physical backing through ext4 and sysfs. Direct ATA and PCI NVMe are supported. Unknown or virtual backing remains **NOT PROVEN**. Record G.host separately with its observation date and comparison against a trusted original reference. On Orange Pi G remains **NOT PROVEN** pending external evidence review. Two copies on one physical disk or identical hashes alone do not prove independent custody or durability.

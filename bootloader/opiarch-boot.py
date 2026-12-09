@@ -197,13 +197,7 @@ def backup(device, output):
     info = {"schema": 1, "target": target, "bytes": target["size"],
             "sha256": expected, "file": image.name,
             "scope": "exact MTD device extent; not necessarily whole SPI flash"}
-    with (output / "backup.json").open("x") as f:
-        os.fchmod(f.fileno(), 0o600)
-        json.dump(info, f, indent=2)
-        f.write("\n")
-        f.flush()
-        os.fsync(f.fileno())
-    sync_directory(output)
+    publish_json(output, "backup.json", info)
     sync_directory(output.parent)
     return info
 
@@ -773,15 +767,29 @@ def apply_sectors(backend, before, desired, extent, erase):
     return count
 
 
+def publish_json(directory, name, value):
+    """Publish a complete record without clobbering an earlier one."""
+    fd = os.open(directory, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC)
+    pending = "." + name + "." + os.urandom(8).hex()
+    try:
+        temporary = os.open(pending, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC,
+                            0o600, dir_fd=fd)
+        try:
+            with os.fdopen(temporary, "w") as stream:
+                json.dump(value, stream, indent=2)
+                stream.write("\n")
+                stream.flush()
+                os.fsync(stream.fileno())
+            os.link(pending, name, src_dir_fd=fd, dst_dir_fd=fd, follow_symlinks=False)
+        finally:
+            os.unlink(pending, dir_fd=fd)
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
 def journal(directory, report, phase, failure=None):
-    # Keep completed phase records even after a later failure or interruption.
-    with (directory / (phase + ".json")).open("x") as f:
-        os.fchmod(f.fileno(), 0o600)
-        json.dump({"phase": phase, "transaction": report, "failure": failure}, f, indent=2)
-        f.write("\n")
-        f.flush()
-        os.fsync(f.fileno())
-    sync_directory(directory)
+    publish_json(directory, phase + ".json", {"phase": phase, "transaction": report, "failure": failure})
 
 
 def execute_transaction(operation, device, backup_dir, approval_dir, snapshot, confirmation, directory=INSTALLED):

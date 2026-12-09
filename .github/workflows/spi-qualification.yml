@@ -6,6 +6,10 @@ on:
       - 'tests/test_bootloader.py'
       - 'tests/test_spi_approval.py'
       - 'tests/test_spi_readonly_qualification.py'
+      - 'tests/test_spi_evidence.py'
+      - 'scripts/stage-spi-qualification.sh'
+      - 'scripts/build-spi-otp-module.sh'
+      - 'kernel/rockchip-otp-qualification.config'
       - 'docs/spi-physical-qualification*.md'
       - 'docs/spi-layout-review*.md'
       - 'docs/codex-spi-review.md'
@@ -33,6 +37,8 @@ jobs:
           python3 tests/test_spi_approval.py
           bash -n bootloader/opiarch-spi-readonly-qualification.sh
           python3 tests/test_spi_readonly_qualification.py
+          OPIARCH_REQUIRE_MOUNT_TEST=1 python3 tests/test_spi_evidence.py
+          bash -n scripts/stage-spi-qualification.sh scripts/build-spi-otp-module.sh
           python3 tests/test_config_tui.py
           python3 tests/test_setup_tui.py
           python3 -m py_compile bootloader/opiarch-boot.py desktop/config-tui.py
@@ -58,12 +64,14 @@ jobs:
           retention-days: 7
       - name: Stage fail-closed local tools (no firmware binaries)
         run: |
-          mkdir -p spi-update/{bootloader,desktop,docs}
-          cp bootloader/{opiarch-boot,spi-approval}.py bootloader/opiarch-spi-readonly-qualification.sh spi-update/bootloader/
+          mkdir -p spi-update/{bootloader,desktop,docs,scripts,kernel}
+          cp bootloader/{opiarch-boot,spi-approval}.py bootloader/opiarch-spi-readonly-qualification.sh bootloader/opiarch-spi-evidence.py spi-update/bootloader/
+          cp scripts/{stage-spi-qualification,build-spi-otp-module}.sh spi-update/scripts/
+          cp kernel/rockchip-otp-qualification.config spi-update/kernel/
           cp desktop/config-tui.py spi-update/desktop/
           cp docs/{ram-recovery,ram-recovery.ru,spi-write,spi-write.ru,spi-layout-review,spi-layout-review.ru,spi-physical-qualification,spi-physical-qualification.ru,spi-binary-comparison,spi-binary-comparison.ru,codex-spi-review}.md spi-update/docs/
           git rev-parse HEAD > spi-update/git-commit.txt
-          (cd spi-update; sha256sum bootloader/* desktop/* docs/* git-commit.txt > SHA256SUMS; sha256sum -c SHA256SUMS)
+          (cd spi-update; sha256sum bootloader/* desktop/* docs/* scripts/* kernel/* git-commit.txt > SHA256SUMS; sha256sum -c SHA256SUMS)
           printf 'Reviewed tools commit: '
           cat spi-update/git-commit.txt
           printf 'Public tools manifest digest: '

@@ -25,33 +25,6 @@ have() {
 capture() {
     case $1 in
         lsblk) printf '179:2 mmcblk1p2 part\n259:0 nvme0n1 disk nvme\n253:0 dm-0 crypt\n251:0 zram0 disk\n' ;;
-        lsns)
-            if [[ $scenario == unstable-namespaces ]]; then
-                if [[ -e $fixture/namespace-first ]]; then printf '20 2\n10 1\n'; return; fi
-                touch "$fixture/namespace-first"
-            fi
-            printf '10 1\n20 2\n' ;;
-        nsenter) printf 'fixture namespace contains no executable cat\n' >&2; return 127 ;;
-        head)
-            if [[ ${*: -1} == "$PROC/2/mountinfo" ]]; then
-                if [[ $scenario == timeout-namespace ]]; then return 124; fi
-                if [[ $scenario == inaccessible-namespace ]]; then
-                    printf 'do-not-disclose-diagnostic' >&2
-                    return 1
-                fi
-                command "$@" || return
-                case $scenario in
-                    pid-disappeared) rm -- "$PROC/2/stat" ;;
-                    pid-reused) printf '2 (new task) S %s199\n' "$(printf '0 %.0s' {1..18})" > "$PROC/2/stat" ;;
-                    namespace-changed) ln -sfn 'mnt:[30]' "$PROC/2/ns/mnt" ;;
-                    root-changed) touch "$fixture/root-changed" ;;
-                    mountinfo-changed)
-                        if [[ ! -e $fixture/mount-changed ]]; then
-                            printf '%s\n' '22 21 179:2 / /new rw - ext4 /dev/mmcblk1p2 rw' >> "$PROC/2/mountinfo"
-                            touch "$fixture/mount-changed"
-                        fi ;;
-                esac
-            else command "$@"; fi ;;
         findmnt)
             if [[ $* == *'--mountpoint /boot' ]]; then printf '%s\n' '/dev/mmcblk1p1 vfat'
             elif [[ ${*: -1} == TARGET ]]; then printf '/\n'
@@ -71,6 +44,7 @@ capture() {
             if [[ ${4-} == "$SYS/class/mtd/mtd0" ]]; then printf '%s\n' "$mtd_sys"
             else command "$@"; fi ;;
         stat)
+            if [[ $2 == -f && $4 == '%a %S' ]]; then printf '500000 4096\n'; return; fi
             case $3:$5 in
                 '%t:%T':/dev/zram0) printf 'fb:0\n' ;;
                 '%t:%T':/dev/nvme0n1|'%t:%T':"$DEV/nvme0n1")
@@ -106,9 +80,24 @@ capture() {
     esac
 }
 
-process_root_view() {
-    if [[ $1 == 3 || ( $1 == 2 && -e $fixture/root-changed ) ]]; then printf '3:2:21\n'
-    else printf '3:1:21\n'; fi
+evidence_probe() {
+    case $1 in
+        proc)
+            printf '%s\n' 'B.namespaces | PASS | Fixture namespace coverage.'
+            case $scenario in
+                timeout-namespace|inaccessible-namespace|pid-disappeared|pid-reused|namespace-changed|mountinfo-changed|root-changed|different-process-root|partial-mountinfo|malformed-mountinfo|empty-mountinfo|missing-root-mount|unstable-namespaces)
+                    printf '%s\n' 'B.access | NOT PROVEN | Fixture procfs race.' ;;
+                *) printf '%s\n' 'B.access | PASS | Fixture rooted views.' ;;
+            esac
+            case $scenario in
+                remote-nvme|one-row-nvme) printf '%s\n' 'B.mounts | STOP | Fixture NVMe backing.' ;;
+                one-row-unknown) printf '%s\n' 'B.mounts | NOT PROVEN | Unknown backing.' ;;
+                *) printf '%s\n' 'B.mounts | PASS | Fixture known backing.' ;;
+            esac
+            printf '%s\n' 'B.btrfs | PASS | Fixture SD.' 'B.fd | PASS | Fixture readers.' ;;
+        otp) printf '%s\n' 'D.otp | NOT PROVEN | Fixture no OTP.' ;;
+        *) return 1 ;;
+    esac
 }
 
 readonly_nor_node() { [[ -f $DEV/mtd0ro ]]; }
@@ -155,17 +144,6 @@ case $scenario in
     extra-nor-sector) truncate -s 16781312 "$DEV/mtd0ro" ;;
     absent-original-hash) spi_digest= ;;
     zram) printf '/dev/zram0 partition 1048576 0 100\n' >> "$PROC/swaps" ;;
-    remote-nvme) printf '%s\n' '22 21 253:0 /subdir /bind rw - ext4 /dev/dm-0 rw' >> "$PROC/2/mountinfo" ;;
-    one-row-unknown) printf '%s\n' '21 20 0:42 / / rw - unknown none rw' > "$PROC/2/mountinfo" ;;
-    one-row-nvme) printf '%s\n' '21 20 253:0 / / rw - ext4 /dev/dm-0 rw' > "$PROC/2/mountinfo" ;;
-    partial-mountinfo) printf '%s' '22 21 179:2 / /partial rw - ext4 /dev/mmcblk1p2 rw' >> "$PROC/2/mountinfo" ;;
-    malformed-mountinfo) printf '%s\n' 'bad mountinfo record' >> "$PROC/2/mountinfo" ;;
-    empty-mountinfo) truncate -s 0 "$PROC/2/mountinfo" ;;
-    missing-root-mount) printf '%s\n' '29 20 179:2 / / rw - ext4 /dev/mmcblk1p2 rw' > "$PROC/2/mountinfo" ;;
-    different-process-root)
-        mkdir -p "$PROC/3/ns"
-        ln -s 'mnt:[20]' "$PROC/3/ns/mnt"
-        printf '3 (other root) S %s105\n' "$(printf '0 %.0s' {1..18})" > "$PROC/3/stat" ;;
     nvme-swap) printf '/dev/nvme0n1 partition 1048576 0 100\n' >> "$PROC/swaps" ;;
     holder) touch "$SYS/class/block/nvme0n1/holders/dm-0" ;;
     symlink-path)
@@ -228,15 +206,6 @@ class CollectorTests(unittest.TestCase):
                 p.parent.mkdir(parents=True, exist_ok=True)
                 p.write_bytes(data)
 
-            for pid, ns in [(1, 10), (2, 20)]:
-                link = d / f"proc/{pid}/ns/mnt"
-                link.parent.mkdir(parents=True)
-                link.symlink_to(f"mnt:[{ns}]")
-                write(f"proc/{pid}/stat", f"{pid} (kdev) test) S {'0 ' * 18}{100+pid}\n".encode())
-                # A one-record rooted view is valid only after parsing its device and filesystem.
-                mount = ("21 20 179:2 /@ / rw - ext4 /dev/mmcblk1p2 rw\n" if pid == 1
-                         else "21 20 0:45 / / rw - devtmpfs devtmpfs rw\n")
-                write(f"proc/{pid}/mountinfo", mount.encode())
             write("proc/swaps", b"Filename Type Size Used Priority\n")
             write("proc/mtd", b'dev:    size   erasesize  name\nmtd0: 01000000 00001000 "spi4.0"\n')
             for key, value in {"name": "spi4.0", "type": "nor", "size": "16777216",
@@ -290,11 +259,12 @@ class CollectorTests(unittest.TestCase):
             with self.subTest(scenario=scenario):
                 result = self.run_scenario(scenario)
                 self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
-                for stage in "ABCEF":
+                for stage in "ABCF":
                     self.assertIn(f"{stage} | PASS |", result.stdout)
                 for subcheck in ("access", "mounts", "swap", "block", "controllers", "generic", "mtd"):
                     self.assertIn(f"B.{subcheck} | PASS |", result.stdout)
-                for stage in "DG":
+                self.assertIn("E.readiness | PASS |", result.stdout)
+                for stage in "DEG":
                     self.assertIn(f"{stage} | NOT PROVEN |", result.stdout)
 
     def test_temporary_backend_and_private_reference(self):
