@@ -14,8 +14,32 @@ concurrency:
   group: opiarch-ux-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  candidate:
+  freeze-check:
     if: github.repository == 'JstexKU/OpiArch' && (github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      eligible: ${{ steps.freeze.outputs.eligible }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Check frozen desktop tree before scheduling image jobs
+        id: freeze
+        run: |
+          set -euo pipefail
+          expected=$(python3 -c 'import json; print(json.load(open("installer/alpha-freeze.json"))["desktop_tree"])')
+          actual=$(git rev-parse 'HEAD^{tree}:desktop')
+          if [[ "$actual" == "$expected" ]]; then
+            echo "eligible=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "eligible=false" >> "$GITHUB_OUTPUT"
+            echo "Frozen image jobs skipped: separate qualification changes are not physically accepted."
+          fi
+  candidate:
+    needs: freeze-check
+    if: needs.freeze-check.outputs.eligible == 'true'
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 60
     strategy:
@@ -90,7 +114,8 @@ jobs:
           path: ux-logs/
           if-no-files-found: warn
   local-update:
-    if: github.repository == 'JstexKU/OpiArch' && (github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository)
+    needs: freeze-check
+    if: needs.freeze-check.outputs.eligible == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
