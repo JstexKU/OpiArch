@@ -5,9 +5,12 @@ import hashlib
 import shutil
 import subprocess
 import sys
+import struct
+import runpy
 import tempfile
 
 source = Path(sys.argv[1]).resolve()
+crc = runpy.run_path(str(Path(__file__).with_name("check-ram-recovery.py")))["rockchip_crc"]
 checker = Path(__file__).with_name("check-ram-recovery.py")
 def run(path, expect):
     result = subprocess.run([sys.executable, str(checker), str(path)],
@@ -24,7 +27,7 @@ def refresh(root):
 run(source, True)
 with tempfile.TemporaryDirectory() as work:
     root = Path(work) / "candidate"
-    for case in ("tamper", "extra", "wrong-boot", "wrong-marker", "wrong-fit", "wrong-container"):
+    for case in ("tamper", "extra", "wrong-boot", "wrong-marker", "wrong-fit", "wrong-container", "wrong-entry", "wrong-usb-payload", "wrong-crc"):
         shutil.copytree(source, root)
         if case == "tamper":
             with (root / "u-boot-rockchip-usb472.bin").open("ab") as f:
@@ -46,6 +49,22 @@ with tempfile.TemporaryDirectory() as work:
             p = root / "opiarch-rk3566-ram-loader.bin"
             p.write_bytes(b"BOOT" + b"\0" * p.stat().st_size)
             refresh(root)
+        elif case in ("wrong-entry", "wrong-usb-payload", "wrong-crc"):
+            p = root / "opiarch-rk3566-ram-loader.bin"
+            data = bytearray(p.read_bytes())
+            entry = struct.unpack_from("<I", data, 32)[0]
+            if case == "wrong-entry":
+                struct.pack_into("<I", data, entry + 45, len(data))
+            elif case == "wrong-usb-payload":
+                payload = struct.unpack_from("<I", data, entry + 45)[0]
+                data[payload] ^= 1
+            if case == "wrong-crc":
+                data[-1] ^= 1
+            else:
+                # A valid outer CRC must not mask corrupt entries/payloads.
+                struct.pack_into("<I", data, len(data) - 4, crc(data[:-4]))
+            p.write_bytes(data)
+            refresh(root)
         run(root, False)
         shutil.rmtree(root)
-print("Recovery artifact validation: positive and six negative cases PASS")
+print("Recovery artifact validation: positive and nine negative cases PASS")

@@ -4,6 +4,7 @@ import hashlib
 from pathlib import Path
 import re
 import sys
+import struct
 
 FILES = set("""u-boot-rockchip-usb471.bin u-boot-rockchip-usb472.bin
 opiarch-rk3566-ram-loader.bin simple-bin-usb471.map simple-bin-usb472.map
@@ -16,6 +17,85 @@ opiarch-commit.txt version-marker.txt compiler.txt""".split())
 def require(condition, message):
     if not condition:
         raise ValueError(message)
+
+
+
+def rockchip_crc(data):
+    # Rockchip RKBoot CRC_32 uses 0x04c10db7, not IEEE 0x04c11db7.
+    table = []
+    for n in range(256):
+        crc = n << 24
+        for _ in range(8):
+            crc = ((crc << 1) ^ (0x04c10db7 if crc & 0x80000000 else 0)) & 0xffffffff
+        table.append(crc)
+    crc = 0
+    for byte in data:
+        crc = ((crc << 8) & 0xffffffff) ^ table[(crc >> 24) ^ byte]
+    return crc
+
+
+def check_container(packed, tpl, spl):
+    # Packed layouts from rkdeveloptool RKBoot.h / RKBoot.cpp.
+    # NEWIDB emits LDR-space with an extra UsbHead record; db consumes
+    # only the USB471 and USB472 tables, not the flash loader records.
+    require(len(packed) >= 106, "truncated RKBOOT container")
+    tag = packed[:4]
+    require(tag in (b"BOOT", b"LDR "), "invalid RKBOOT tag")
+    require(struct.unpack_from("<H", packed, 4)[0] == 102,
+            "wrong RKBOOT header size")
+    require(struct.unpack_from("<I", packed, 21)[0] == 0x33353638,
+            "wrong RK3568 family chip code")
+    require(packed[44] == 1, "unexpected RKBOOT RC4 flag")
+    end = len(packed) - 4
+    require(rockchip_crc(packed[:end]) == struct.unpack_from("<I", packed, end)[0],
+            "RKBOOT CRC mismatch")
+    tables = []
+    metadata_end = 102
+    for header_offset, kind, expected_counts in ((25, 1, (1, 2)), (31, 2, (1,)), (37, 4, (2, 3))):
+        count, start, stride = struct.unpack_from("<BIB", packed, header_offset)
+        require(count in expected_counts and stride == 57 and start == metadata_end,
+                "unexpected RKBOOT entry table")
+        metadata_end = start + count * stride
+        require(metadata_end <= end, "RKBOOT table out of bounds")
+        tables.append((kind, start, count))
+    require((tables[0][2], tables[2][2]) == ((2, 3) if tag == b"LDR " else (1, 2)),
+            "RKBOOT tag/table count mismatch")
+    groups = {}
+    ranges = []
+    for kind, start, count in tables:
+        entries = []
+        for i in range(count):
+            offset = start + i * 57
+            require(packed[offset] == 57 and struct.unpack_from("<I", packed, offset + 1)[0] == kind,
+                    "invalid RKBOOT entry type or size")
+            name = packed[offset + 5:offset + 45].decode("utf-16-le").split("\0", 1)[0]
+            begin, size, delay = struct.unpack_from("<III", packed, offset + 45)
+            require(size > 0 and metadata_end <= begin <= end and size <= end - begin,
+                    "RKBOOT payload out of bounds")
+            ranges.append((begin, begin + size))
+            entries.append((name, packed[begin:begin + size], delay))
+        groups[kind] = entries
+    ranges.sort()
+    require(all(a[1] <= b[0] for a, b in zip(ranges, ranges[1:])),
+            "overlapping RKBOOT payloads")
+    usb471 = groups[1]
+    if tag == b"LDR ":
+        name, header, _ = usb471[0]
+        require(name == "UsbHead" and len(header) == 2048 and header[:4] == b"RKNS",
+                "invalid NEWIDB USB header")
+        usb471 = usb471[1:]
+        require([e[0] for e in groups[4]] == ["FlashHead", "FlashData", "FlashBoot"],
+                "unexpected flash entry names")
+    else:
+        require([e[0] for e in groups[4]] == ["FlashData", "FlashBoot"],
+                "unexpected flash entry names")
+    for kind, entry, raw in (("USB471", usb471[0], tpl), ("USB472", groups[2][0], spl)):
+        name, payload, _ = entry
+        # The merger may zero-pad a payload to its block alignment.
+        require(payload.startswith(raw) and len(payload) - len(raw) < 2048 and
+                not any(payload[len(raw):]), kind + " payload mismatch")
+        print(f"{kind}: {name}, {len(raw)} source bytes, {len(payload)} packed bytes")
+    print(f"RKBOOT {tag.decode()!r}: entry tables, CRC and RAM payloads PASS")
 
 
 def check(root):
@@ -66,8 +146,7 @@ def check(root):
     require(offset > 0 and spl[offset:offset+4] == b"\xd0\x0d\xfe\xed",
             "missing FIT at configured RAM offset")
     require(marker.encode() in spl, "recovery version absent from USB472")
-    require(packed[:4] == b"BOOT" and tpl in packed and spl in packed,
-            "packed container does not contain both raw RAM payloads")
+    check_container(packed, tpl, spl)
     return "RAM recovery artifact integrity/layout PASS (not physical acceptance)"
 
 

@@ -54,3 +54,5 @@ Require the exact recovery suffix in version-marker.txt (not the existing Armbia
 ## Build and CI
 
 Run the separate recovery/build-ram-recovery.sh in the same x86_64 Linux toolchain as the existing U-Boot workflow. The dedicated Actions job publishes the two USB payloads, packed RAM loader, config, layout, checksums, pinned firmware input hashes, source archive and license evidence. It rejects corrupted or substituted files. Public release/distribution approval is separate from engineering artifacts; no raw backup is included. CI cannot prove hardware execution.
+
+The validator recognizes Rockchip BOOT and NEWIDB LDR containers, validates the Rockchip CRC and table bounds, and compares the actual USB471/472 payloads (allowing only bounded zero alignment padding). NEWIDB includes a separate UsbHead; the flash entries are not used by DownloadBoot. Reference: https://github.com/rockchip-linux/rkdeveloptool/blob/master/RKBoot.h and RKBoot.cpp.
