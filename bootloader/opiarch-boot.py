@@ -29,6 +29,10 @@ APPROVED_SPI_LAYOUTS = ()
 SPI_SHA256 = "4bcba12431dbb8ed1c5140e8307b39b68f7e66a494e9f2670cf87107bcf07c12"
 SPI_BYTES = 0x1B1600
 SPI_UPDATE_EXTENT = 0x1B2000
+SPI_CONFIG_SHA256 = "6d553ec40f121f94cbee616d2681ca2478ce6fddaa5397e4e8fcb0210f00dc90"
+SPI_MAP_SHA256 = "814ff60f316f756f8ad73b75e8b156005fe34f47058fee0c2349aafb007d971c"
+# Separate reviewed physical safety gate: enrollment alone cannot enable mutation.
+SPI_PHYSICAL_WRITE_QUALIFIED = False
 RECOVERY_VERSION = "2026.01-opiarch-ram-recovery-1c4495317d5c+"
 # Physical recovery access passed; release/owner authorization has NOT been enrolled.
 # No command-line key, fingerprint or bypass. Enroll only in a reviewed commit.
@@ -62,7 +66,8 @@ def inventory(dt=Path("/sys/firmware/devicetree/base"), mtd=Path("/sys/class/mtd
             "bootloader_version": read_text(dt / "chosen/u-boot,version"),
             "mtd": devices, "writes_enabled": False,
             "reference_recovery_access_qualified": True,
-            "write_policy_configured": bool(TRUSTED_SPI_SIGNERS and QUALIFIED_SPI_BOARD_IDS)}
+            "physical_write_qualified": SPI_PHYSICAL_WRITE_QUALIFIED,
+            "write_policy_configured": bool(SPI_PHYSICAL_WRITE_QUALIFIED and TRUSTED_SPI_SIGNERS and QUALIFIED_SPI_BOARD_IDS)}
 
 
 def digest(path):
@@ -252,6 +257,18 @@ def simulate_update(before, payload, capacity, erase_size, *, confirmed=False,
     return {"bytes": len(payload), "erase_extent": extent, "readback": "pass"}
 
 
+def validate_spi_sidecars(config, layout):
+    # Digests from the exact SHA-verified original engineering ZIP, not the local manifest.
+    if sha(config) != SPI_CONFIG_SHA256 or sha(layout) != SPI_MAP_SHA256:
+        raise ValueError("SPI config/map differ from pinned engineering artifact")
+    lines = config.decode("utf-8").splitlines()
+    if ("CONFIG_ENV_IS_NOWHERE=y" not in lines
+            or "# CONFIG_ENV_IS_IN_SPI_FLASH is not set" not in lines
+            or "# CONFIG_ENV_REDUNDANT is not set" not in lines
+            or any(line.startswith("CONFIG_ENV_IS_IN_") and line.endswith("=y") for line in lines)):
+        raise ValueError("candidate environment is not volatile")
+
+
 def spi_layout(directory):
     """Check exact build artifact, original binman map and FIT header.
 
@@ -262,7 +279,10 @@ def spi_layout(directory):
     if info["sha256"] != SPI_SHA256 or info["bytes"] != SPI_BYTES:
         raise ValueError("SPI candidate differs from pinned engineering image")
     payload = (directory / info["file"]).read_bytes()
-    config = (directory / "uboot.config").read_text().splitlines()
+    config_bytes = (directory / "uboot.config").read_bytes()
+    map_bytes = (directory / (info["file"] + ".layout.txt")).read_bytes()
+    validate_spi_sidecars(config_bytes, map_bytes)
+    config = config_bytes.decode("utf-8").splitlines()
     for flag in ("CONFIG_TARGET_ORANGEPI_3B_RK3566", "CONFIG_ROCKCHIP_SPI_IMAGE",
                  "CONFIG_NVME_PCI", "CONFIG_PCIE_DW_ROCKCHIP"):
         if flag + "=y" not in config:
@@ -270,7 +290,7 @@ def spi_layout(directory):
     if not any("rk3566-orangepi-3b-v2.1" in line for line in config):
         raise ValueError("v2.1 device tree absent")
     entries = []
-    for line in (directory / (info["file"] + ".layout.txt")).read_text().splitlines():
+    for line in map_bytes.decode("utf-8").splitlines():
         m = re.match(r"^\s*([0-9a-fA-F]+)\s+([0-9a-fA-F]+)\s+([0-9a-fA-F]+)\s+(.+?)\s*$", line)
         if m:
             pos, offset, size = (int(m.group(i), 16) for i in (1, 2, 3))
@@ -288,8 +308,10 @@ def spi_layout(directory):
             magic, total = struct.unpack_from(">II", payload, pos)
             if magic == 0xd00dfeed and 40 <= total <= size:
                 fits.append({"position": pos, "bytes": size, "fdt_bytes": total})
-    if not fits:
-        raise ValueError("no bounded FIT header at binman position")
+    if fits != [{"position": 0x60000, "bytes": SPI_BYTES - 0x60000, "fdt_bytes": 0x1200}]:
+        raise ValueError("unexpected pinned FIT geometry")
+    if not any(e["name"] == "mkimage" and e["position"] == 0x8000 and e["bytes"] == 0x31000 for e in entries):
+        raise ValueError("unexpected pinned DDR/SPL geometry")
     return {"candidate": info, "binman_entries": entries, "fit": fits,
             "image_start": 0, "structure": "pass", "physical_acceptance": False,
             "writes_enabled": False}
@@ -389,14 +411,16 @@ def trusted_path(path, directory=False):
 
 def private_backup(directory, target):
     directory = trusted_path(directory, directory=True)
-    for p in (directory, directory / "backup.json", directory / "spi-backup.bin"):
-        if p.lstat().st_mode & 0o077:
-            raise ValueError("backup is not private")
-        trusted_path(p, directory=p == directory)
-    info = verify_backup(directory, target)
-    data = (directory / "spi-backup.bin").read_bytes()
-    if len(data) != target["size"] or sha(data) != info["sha256"]:
-        raise ValueError("backup changed during verification")
+    if directory.stat().st_mode & 0o077:
+        raise ValueError("backup directory is not private")
+    info = unique_json(read_privileged_file(directory / "backup.json", 65536, private=True))
+    data = read_privileged_file(directory / "spi-backup.bin", target["size"], private=True)
+    if (not isinstance(info, dict) or type(info.get("schema")) is not int or info["schema"] != 1
+            or json.dumps(info.get("target"), sort_keys=True) != json.dumps(target, sort_keys=True)
+            or info.get("file") != "spi-backup.bin" or type(info.get("bytes")) is not int
+            or info["bytes"] != target["size"] or len(data) != target["size"]
+            or info.get("sha256") != sha(data)):
+        raise ValueError("backup integrity or target identity mismatch")
     return info, data
 
 
@@ -440,18 +464,38 @@ def unique_json(data):
     return json.loads(data, object_pairs_hook=pairs)
 
 
-def read_privileged_file(path, limit):
-    path = trusted_path(path)
-    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC)
-    with os.fdopen(fd, "rb") as stream:
-        st = os.fstat(stream.fileno())
-        if (st.st_uid != 0 or st.st_mode & 0o022 or not stat.S_ISREG(st.st_mode)
-                or st.st_size > limit):
-            raise ValueError("unsafe or oversized SPI input")
-        data = stream.read(limit + 1)
-        if len(data) != st.st_size:
-            raise ValueError("SPI input changed during read")
-        return data
+def read_privileged_file(path, limit, *, private=False):
+    """Walk from root with anchored directory FDs; no symlink or writable ancestor."""
+    parts = Path(os.path.abspath(path)).parts
+    if len(parts) < 2:
+        raise ValueError("expected privileged file")
+    flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC
+    fd = os.open("/", flags)
+    try:
+        for component in (*parts[1:-1], None):
+            st = os.fstat(fd)
+            if st.st_uid != 0 or st.st_mode & 0o022 or not stat.S_ISDIR(st.st_mode):
+                raise ValueError("unsafe privileged ancestor")
+            if component is not None:
+                child = os.open(component, flags, dir_fd=fd)
+                os.close(fd)
+                fd = child
+        file_fd = os.open(parts[-1], os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC, dir_fd=fd)
+        with os.fdopen(file_fd, "rb") as stream:
+            st = os.fstat(stream.fileno())
+            if (st.st_uid != 0 or st.st_mode & (0o077 if private else 0o022)
+                    or not stat.S_ISREG(st.st_mode) or st.st_size > limit or st.st_nlink != 1):
+                raise ValueError("unsafe or oversized SPI input")
+            data = stream.read(limit + 1)
+            after = os.fstat(stream.fileno())
+            def identity(s):
+                return (s.st_dev, s.st_ino, s.st_size, s.st_mtime_ns, s.st_ctime_ns,
+                        s.st_uid, s.st_mode, s.st_nlink)
+            if len(data) != st.st_size or identity(st) != identity(after):
+                raise ValueError("SPI input changed during read")
+            return data
+    finally:
+        os.close(fd)
 
 
 def local_console():
@@ -577,6 +621,8 @@ def transaction_plan(operation, device, backup_dir, approval_dir, directory=INST
     if operation == "update" and (plan["erase_start"], plan["erase_extent"]) != (0, SPI_UPDATE_EXTENT):
         raise ValueError("unexpected SPI update erase range")
     blockers = []
+    if not SPI_PHYSICAL_WRITE_QUALIFIED:
+        blockers.append("physical write safety qualification not approved")
     try:
         local_console()
         recovery_runtime()
@@ -724,6 +770,8 @@ def execute_transaction(operation, device, backup_dir, approval_dir, snapshot, c
     # Missing trust is rejected before opening *any* writable device.
     if not TRUSTED_SPI_SIGNERS:
         raise ValueError("no pinned SPI release/owner signer enrolled; write disabled")
+    if not SPI_PHYSICAL_WRITE_QUALIFIED:
+        raise ValueError("physical write safety qualification not approved; write disabled")
     local_console()
     board_id = qualified_board_id()
     with spi_lock():

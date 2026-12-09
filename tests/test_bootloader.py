@@ -264,6 +264,7 @@ class BootTests(unittest.TestCase):
         with (
             tempfile.TemporaryDirectory() as tmp,
             patch.object(boot, "TRUSTED_SPI_SIGNERS", ("synthetic",)),
+            patch.object(boot, "SPI_PHYSICAL_WRITE_QUALIFIED", True),
             patch.object(boot, "qualified_board_id"),
             patch.object(boot, "local_console"),
             patch.object(boot, "spi_lock", return_value=nullcontext()),
@@ -306,6 +307,41 @@ class BootTests(unittest.TestCase):
             tty.return_value = "/dev/pts/1"
             with self.assertRaises(ValueError):
                 boot.local_console()
+
+    def test_physical_gate_independent_of_enrollment(self):
+        self.assertFalse(boot.SPI_PHYSICAL_WRITE_QUALIFIED)
+        with patch.object(boot, "TRUSTED_SPI_SIGNERS", ("synthetic",)), patch.object(
+                boot, "QUALIFIED_SPI_BOARD_IDS", ("synthetic",)), patch.object(
+                boot, "MtdWriter") as writer, patch.object(boot, "spi_lock") as lock:
+            with self.assertRaisesRegex(ValueError, "physical write safety"):
+                boot.execute_transaction("update", "mtd0", None, None, None, "token")
+            writer.assert_not_called()
+            lock.assert_not_called()
+            self.assertFalse(boot.inventory()["write_policy_configured"])
+
+    def test_sidecar_integrity_and_volatile_environment(self):
+        config = b"CONFIG_ENV_IS_NOWHERE=y\n# CONFIG_ENV_IS_IN_SPI_FLASH is not set\n# CONFIG_ENV_REDUNDANT is not set\n"
+        layout = b"synthetic pinned map"
+        with patch.object(boot, "SPI_CONFIG_SHA256", boot.sha(config)), patch.object(
+                boot, "SPI_MAP_SHA256", boot.sha(layout)):
+            boot.validate_spi_sidecars(config, layout)
+            with self.assertRaisesRegex(ValueError, "pinned"):
+                boot.validate_spi_sidecars(config + b"x", layout)
+            with self.assertRaisesRegex(ValueError, "pinned"):
+                boot.validate_spi_sidecars(config, layout + b"x")
+        unsafe = config + b"CONFIG_ENV_IS_IN_MMC=y\n"
+        with patch.object(boot, "SPI_CONFIG_SHA256", boot.sha(unsafe)), patch.object(
+                boot, "SPI_MAP_SHA256", boot.sha(layout)):
+            with self.assertRaisesRegex(ValueError, "not volatile"):
+                boot.validate_spi_sidecars(unsafe, layout)
+
+    def test_privileged_reader_rejects_untrusted_ancestor(self):
+        # /tmp is intentionally not an allowed root-controlled path.
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp) / "key"
+            p.write_bytes(b"synthetic")
+            with self.assertRaises((ValueError, OSError)):
+                boot.read_privileged_file(p, 32)
 
     def test_mtd_io_bounds(self):
         t = {"size": 8, "erasesize": 4}
