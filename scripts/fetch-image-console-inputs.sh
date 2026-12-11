@@ -25,7 +25,7 @@ declare -A seen=()
 while read -r name repo file extra; do
     case "$name" in kitty-terminfo|ncurses|kbd) ;; *) die "unexpected package row: $name $repo $file $extra" ;; esac
     case "$repo" in core|extra|alarm|aur) ;; *) die "unexpected repository: $repo ($name)" ;; esac
-    [[ -z "$extra" && "$file" =~ ^[a-zA-Z0-9._+:-]+\.pkg\.tar\.zst$ ]] || die "invalid filename: $file $extra"
+    [[ -z "$extra" && "$file" =~ ^[a-zA-Z0-9._+:-]+\.pkg\.tar\.(xz|zst)$ ]] || die "invalid filename: $file $extra"
     [[ "$file" == "$name"-* && ! -v "seen[$name]" ]] || die "duplicate or mismatched package: $name $file"
     seen[$name]=1
     ok=false
@@ -57,7 +57,10 @@ Architecture = aarch64
 SigLevel = Required TrustedOnly
 LocalFileSigLevel = Required TrustedOnly
 CONF
-pacman --config /tmp/console-pacman.conf -U --noconfirm /inputs/*.pkg.tar.zst
+shopt -s nullglob
+packages=(/inputs/*.pkg.tar.xz /inputs/*.pkg.tar.zst)
+test "${#packages[@]}" = 3
+pacman --config /tmp/console-pacman.conf -U --noconfirm "${packages[@]}"
 pacman -Q kitty-terminfo ncurses kbd
 VERIFY
-(cd "$dest"; sha256sum -- *.pkg.tar.zst *.sig selection.txt sources.tsv > SHA256SUMS; sha256sum -c SHA256SUMS)
+(cd "$dest"; shopt -s nullglob; packages=(*.pkg.tar.xz *.pkg.tar.zst); signatures=(*.sig); test "${#packages[@]}" = 3; test "${#signatures[@]}" = 3; sha256sum -- "${packages[@]}" "${signatures[@]}" selection.txt sources.tsv > SHA256SUMS; sha256sum -c SHA256SUMS)

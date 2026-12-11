@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 import importlib.util
 import unittest
+import subprocess
 from pathlib import Path
 
 spec = importlib.util.spec_from_file_location(
@@ -17,6 +18,21 @@ class ImageRefresh(unittest.TestCase):
                        "ncurses": "6.5-1", "kbd": "2.9-1", "python": "3.14-1"}
         self.selected = {"kitty-terminfo": "1-1"}
         self.after = self.before | self.selected | delta.LOCAL
+
+    def test_console_archive_formats(self):
+        root = Path(__file__).resolve().parents[1]
+        fetch = (root / "scripts/fetch-image-console-inputs.sh").read_text()
+        install = (root / "installer/install-console-inputs.sh").read_text()
+        pattern = fetch.split('"$file" =~ ', 1)[1].split(' ]]', 1)[0]
+        for suffix, valid in (("xz", True), ("zst", True), ("gz", False),
+                              ("xz.sig", False), ("zst/other", False)):
+            name = "kitty-terminfo-0.51.1-1-aarch64.pkg.tar." + suffix
+            result = subprocess.run(["bash", "-c", '[[ "$1" =~ ' + pattern + ' ]]',
+                                     "bash", name], check=False)
+            self.assertEqual(result.returncode == 0, valid, name)
+        for script in (fetch, install):
+            self.assertIn("*.pkg.tar.xz", script)
+            self.assertIn("*.pkg.tar.zst", script)
 
     def test_exact_delta(self):
         self.assertEqual(delta.verify(self.before, self.after, self.selected), self.after)

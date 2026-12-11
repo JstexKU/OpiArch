@@ -16,7 +16,7 @@ if (("${#missing[@]}")); then
     selected=()
     for name in "${missing[@]}"; do
         candidates=()
-        for file in "$inputs"/*.pkg.tar.zst; do
+        for file in "$inputs"/*.pkg.tar.xz "$inputs"/*.pkg.tar.zst; do
             info=$(pacman -Qp "$file")
             if [[ "${info%% *}" == "$name" ]]; then candidates+=("$file"); fi
         done
