@@ -88,7 +88,8 @@ LocalFileSigLevel = Never
         deps = {re.split("[<>=]", dep, maxsplit=1)[0] for dep in sum(req.values(), [])}
         cls.deps = [cls.archive(name, "99-1") for name in sorted(deps - MODULE["ALLOWED"])]
         cls.deps += [cls.archive("opiarch-branding", "0.1.0-3")]
-        cls.brand = cls.archive("opiarch-branding", "0.1.0-4")
+        branding_dep = next(dep for dep in req["opiarch-control-center"] if dep.startswith("opiarch-branding>="))
+        cls.brand = cls.archive("opiarch-branding", branding_dep.partition(">=")[2])
         cls.first = [cls.archive(name, "0.1.0-2", cls.payload / name, req[name], owned_config[name]) for name in names]
         changed = cls.payload / "opiarch-management/usr/share/opiarch/dialogrc"
         changed.write_bytes(changed.read_bytes() + b"# New packaged defaults\n")
@@ -269,6 +270,25 @@ LocalFileSigLevel = Never
         restore(self.root, self.pacman, snapshot, OVERLAY)
         self.assertEqual(dest.read_bytes(), self.alpha[path])
         self.assertTrue((self.apply() / "completed").is_file())
+
+    def test_private_firmware_parks_only_the_exact_bytes(self):
+        with tempfile.TemporaryDirectory(dir=self.work) as scratch:
+            payload = Path(scratch)
+            rel = "usr/lib/firmware/brcm/synthetic.bin"
+            file = payload / rel
+            file.parent.mkdir(parents=True)
+            file.write_bytes(b"synthetic firmware fixture")
+            expected = {rel: {"sha256": hashlib.sha256(file.read_bytes()).hexdigest(), "mode": "0644"}}
+            local = self.write(rel, file.read_bytes())
+            archive = self.archive("opiarch-firmware", "0.1-1", payload)
+            snapshot = install(self.root, self.pacman, self.backups, [archive], expected, set(), firmware=True)
+            self.assertEqual((snapshot / rel).read_bytes(), local.read_bytes())
+            self.assertEqual(ownership(self.root, self.pacman, {rel}), {rel: {"opiarch-firmware"}})
+            file.write_bytes(b"unexpected alternative")
+            alternate = self.archive("opiarch-firmware", "0.2-1", payload)
+            with self.assertRaisesRegex(MigrationError, "hash mismatch"):
+                install(self.root, self.pacman, self.backups, [alternate], expected, set(), firmware=True)
+            self.assertEqual(local.read_bytes(), b"synthetic firmware fixture")
 
     def test_invalid_signature_keeps_overlay_present(self):
         if self.signing is None:

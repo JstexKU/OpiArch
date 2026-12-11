@@ -1,13 +1,15 @@
 # SPDX-License-Identifier: GPL-3.0-only
 pkgname=opiarch-management
 pkgver=0.1.0
-pkgrel=2
+pkgrel=3
 pkgdesc='OpiArch modular management backend and terminal tools'
 arch=('any')
 url='https://github.com/JstexKU/OpiArch'
 license=('GPL-3.0-only')
 depends=('python' 'bash' 'pacman' 'util-linux' 'iproute2' 'systemd' 'dialog')
-optdepends=('btrfs-progs: inspect Btrfs volumes'
+optdepends=('python-gobject: desktop session adapters'
+            'libnm: NetworkManager scan and session adapters'
+            'btrfs-progs: inspect Btrfs volumes'
             'networkmanager: inspect network device state'
             'bluez-utils: manage Bluetooth controllers'
             'polkit: desktop authorization on graphical systems')

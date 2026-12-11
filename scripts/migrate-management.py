@@ -25,7 +25,9 @@ Architecture = auto
 SigLevel = Required TrustedOnly
 LocalFileSigLevel = Required TrustedOnly
 """
-MANIFEST = Path(__file__).resolve().parents[1] / "packaging/management-alpha-overlays.json"
+REPO = Path(__file__).resolve().parents[1]
+MANIFEST = REPO / "packaging/management-alpha-overlays.json"
+FIRMWARE = "opiarch-firmware"
 
 
 class MigrationError(Exception):
@@ -143,11 +145,12 @@ def pacman_path(root, absolute):
     return path
 
 
-def package_files(root, pacman, files):
+def package_files(root, pacman, files, firmware=False):
+    required, allowed = ({FIRMWARE}, {FIRMWARE}) if firmware else (REQUIRED, ALLOWED)
     versions, payload = {}, {}
     for package in files:
         name, version = pacman("-Qp", "--", package).split()
-        if name not in ALLOWED or name in versions:
+        if name not in allowed or name in versions:
             fail(f"Unexpected or duplicate package: {name}")
         versions[name] = version
         for line in pacman("-Qlpq", "--", package).splitlines():
@@ -156,7 +159,7 @@ def package_files(root, pacman, files):
             if path in payload and (not is_dir or not payload[path][1]):
                 fail(f"Conflicting package payloads: {path}")
             payload[path] = (name, is_dir)
-    if not REQUIRED <= versions.keys():
+    if not required <= versions.keys():
         fail("Both management packages are required")
     return versions, payload
 
@@ -280,7 +283,27 @@ def restore(root, pacman, snapshot, expected):
         mark(snapshot, "restored")
 
 
-def install(root, pacman, directory, files, expected, archive_modified):
+def firmware_manifest():
+    result = {}
+    for entry in (REPO / "firmware/confirmed.sha256").read_text().splitlines():
+        checksum, name = entry.split()
+        if not re.fullmatch(r"[a-zA-Z0-9._-]+", name):
+            fail("Invalid firmware manifest entry")
+        result["usr/lib/firmware/brcm/" + name] = {"sha256": checksum, "mode": "0644"}
+    return result
+
+
+def verify_firmware_payload(archive, payload, expected):
+    if {path for path, (_, directory) in payload.items() if not directory} != expected.keys():
+        fail("Private firmware package must contain the exact verified file set")
+    for path, info in expected.items():
+        result = subprocess.run(["/usr/bin/bsdtar", "-xOf", str(archive), path],
+                                capture_output=True, check=True, env={"PATH": "/usr/bin:/bin", "LC_ALL": "C"})
+        if hashlib.sha256(result.stdout).hexdigest() != info["sha256"]:
+            fail(f"Private firmware hash mismatch: {path}")
+
+
+def install(root, pacman, directory, files, expected, archive_modified, *, firmware=False):
     database_idle(root)
     for backup in sorted(directory.glob("alpha-*")):
         if (backup / "manifest.json").is_file() and not any(
@@ -293,9 +316,11 @@ def install(root, pacman, directory, files, expected, archive_modified):
             copy_input(Path(file), dst)
             copy_input(Path(str(file) + ".sig"), Path(str(dst) + ".sig"))
             source.append(dst)
-        versions, payload = package_files(root, pacman, source)
+        versions, payload = package_files(root, pacman, source, firmware)
         # Resolve the full transaction before making any overlay file unavailable.
         pacman("-U", "--print", "--print-format", "%n", "--", *source)
+        if firmware:
+            verify_firmware_payload(source[0], payload, expected)
         parked = conflicts(root, pacman, payload, expected, archive_modified)
         snapshot = snapshot_files(root, directory, parked) if parked else None
         try:
@@ -335,6 +360,8 @@ def main():
     migrate = sub.add_parser("install")
     migrate.add_argument("packages", nargs="+", type=Path)
     migrate.add_argument("--archive-modified", action="append", default=[], metavar="USR_RELATIVE_PATH")
+    private = sub.add_parser("firmware-private")
+    private.add_argument("archive", type=Path)
     recover = sub.add_parser("restore")
     recover.add_argument("backup", help="alpha-* snapshot directory name printed by a failed migration")
     args = parser.parse_args()
@@ -356,17 +383,21 @@ def main():
                     if not re.fullmatch(r"alpha-[a-z0-9_]{8}", args.backup):
                         fail("Invalid backup directory name")
                     snapshot = tree_path(root, f"{BACKUPS}/{args.backup}/manifest.json").parent
-                    restore(root, pacman, snapshot, expected)
+                    restore(root, pacman, snapshot, expected | firmware_manifest())
                     print(f"Overlay restored: {snapshot}")
                     return 0
-                if len(args.packages) not in (2, 3):
-                    fail("Provide the two management packages and optionally the branding update")
-                snapshot = install(root, pacman, directory, args.packages, expected, set(args.archive_modified))
+                if args.action == "firmware-private":
+                    snapshot = install(root, pacman, directory, [args.archive], firmware_manifest(),
+                                       set(), firmware=True)
+                else:
+                    if len(args.packages) not in (2, 3):
+                        fail("Provide the two management packages and optionally the branding update")
+                    snapshot = install(root, pacman, directory, args.packages, expected, set(args.archive_modified))
                 print("Verified package versions and file ownership")
                 if snapshot:
                     print(f"Overlay backup: {snapshot}")
         return 0
-    except (MigrationError, OSError, ValueError, KeyboardInterrupt) as error:
+    except (MigrationError, OSError, ValueError, subprocess.SubprocessError, KeyboardInterrupt) as error:
         print(f"Management migration stopped: {error}", file=sys.stderr)
         return 1
 

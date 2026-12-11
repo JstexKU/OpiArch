@@ -17,10 +17,15 @@
       "alsa-utils",
       "gdm",
       "gnome-control-center",
-      "phosh-mobile-settings"
+      "phosh-mobile-settings",
+      "nm-connection-editor",
+      "nautilus",
+      "papers",
+      "mpv"
     ],
     "manager": "gdm.service",
     "sessions": [
+      "/usr/share/wayland-sessions/opiarch-phosh.desktop",
       "/usr/share/wayland-sessions/phosh.desktop"
     ]
   },

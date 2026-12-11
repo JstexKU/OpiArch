@@ -6,7 +6,8 @@ import sys
 from pathlib import Path
 
 REQUIRED = {"kitty-terminfo", "ncurses", "kbd", "fastfetch"}
-LOCAL = {"linux-opiarch": "7.3.8-2", "uboot-opiarch": "2026.01-3", "opiarch-branding": "0.1.0-4"}
+TOUCH = set((Path(__file__).resolve().parents[1] / "profiles/touch/packages.txt").read_text().split()) | {"plymouth"}
+LOCAL = {"linux-opiarch": "7.3.8-2", "uboot-opiarch": "2026.01-3", "opiarch-branding": "0.1.0-5"}
 
 
 def parse_inventory(text):
@@ -22,7 +23,7 @@ def parse_inventory(text):
 def verify(before, after, selected, variant="base", resolved=None):
     if not {"linux-opiarch", "uboot-opiarch"} <= before.keys():
         raise ValueError("missing local packages in input")
-    required = REQUIRED | ({"plymouth"} if variant == "touch" else set())
+    required = REQUIRED | (TOUCH if variant == "touch" else set())
     if not required - before.keys() <= selected.keys():
         raise ValueError("missing required signed packages")
     if selected.keys() & (before.keys() | LOCAL.keys()):

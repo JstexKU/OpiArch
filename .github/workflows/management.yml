@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - codex/opi-011b-management
+      - codex/opi-011c-hardware
       - codex/opi-010-spi-final-qualification
       - main
     paths:
@@ -13,6 +14,13 @@ on:
       - 'config/opiarch-config.py'
       - 'config/opiarch-firstboot.py'
       - 'profiles/base/packages.json'
+      - 'profiles/touch/packages.txt'
+      - 'installer/check-image-package-delta.py'
+      - 'installer/resolve-image-inputs.sh'
+      - 'tests/test_image_refresh.py'
+      - 'tests/test_hardware_integration.py'
+      - 'branding/os-identity'
+      - 'branding/*.hook'
       - 'branding/profile.sh'
       - 'branding/fish/**'
       - 'branding/logo.svg'
@@ -45,6 +53,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 tests/test_management.py
+          python3 tests/test_image_refresh.py
           python3 security/audit-source.py
           for suite in desktop config config_tui firstboot setup_tui fix02 inventory control_center_policy branding bootloader spi_approval; do
             python3 "tests/test_$suite.py"
@@ -71,16 +80,18 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends pacman-package-manager
+          sudo apt-get install -y --no-install-recommends pacman-package-manager libarchive-tools
           sudo /usr/bin/python3 tests/test_management_migration.py --sign -v
       - name: GTK4 and Libadwaita smoke in English and Russian
         run: |
           set -euo pipefail
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends             python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 xvfb xauth dbus
+          sudo apt-get install -y --no-install-recommends \
+            python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 gir1.2-nm-1.0 dialog xvfb xauth dbus
           export PYTHONPATH="$PWD/desktop"
           export OPIARCH_TEST_MANAGEMENT=1
           export GTK_A11Y=none
+          OPIARCH_REQUIRE_DESKTOP_TESTS=1 /usr/bin/python3 tests/test_hardware_integration.py -v
           for lang in en ru; do
             OPIARCH_TEST_LANGUAGE="$lang" xvfb-run -a dbus-run-session -- /usr/bin/python3 tests/test_control_center_gtk.py
           done

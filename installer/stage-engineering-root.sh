@@ -114,8 +114,9 @@ export LC_ALL=C
 pacman --config /run/opiarch-build-pacman.conf -U --noconfirm \
     /run/opiarch-packages/linux-opiarch-7.3.8-2-aarch64.pkg.tar.zst \
     /run/opiarch-packages/uboot-opiarch-2026.01-3-aarch64.pkg.tar.zst \
-    /run/opiarch-packages/opiarch-branding-0.1.0-4-any.pkg.tar.zst
+    /run/opiarch-packages/opiarch-branding-0.1.0-5-any.pkg.tar.zst
 pacman -Qk linux-opiarch linux-aarch64 opiarch-kernel-hooks uboot-opiarch opiarch-branding
+grep -qx 'NAME="OpiArch"' /etc/os-release
 for asset in /usr/share/opiarch/branding/{logo.svg,fastfetch.jsonc} \
     /usr/bin/opiarch-fastfetch /etc/profile.d/opiarch-branding.sh \
     /usr/share/fish/vendor_conf.d/opiarch-branding.fish \

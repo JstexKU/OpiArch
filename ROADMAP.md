@@ -129,3 +129,7 @@ Version 0.1.0-2 was published in Base/Touch by [CI 48859447247](https://github.c
 ## OPI-011B — modular management
 
 Common management registry and JSON protocol for Control Center, Config TUI and CLI. Desktop changes retain existing Polkit controls. Storage, bootloader, update and snapshot capabilities expose current status. Read the [management guide](docs/management.md). Live display/input acceptance remains on the hardware checklist.
+
+## OPI-011C — hardware and desktop integration
+
+Touchscreen mapping, NetworkManager session controls, firstboot dialogs, system identity and scoped Touch menus are prepared for hardware retest. Public firmware distribution and the SD Wi-Fi association issue remain open. See [the hardware matrix and retest plan](docs/hardware-integration.md).

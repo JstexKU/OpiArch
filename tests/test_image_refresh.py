@@ -58,9 +58,12 @@ class ImageRefresh(unittest.TestCase):
                 delta.verify(self.before, self.after, selected)
 
     def test_touch_dependency_resolution(self):
-        selected = self.selected | {"plymouth": "26.134.222-2", "yyjson": "1-1"}
+        selected = self.selected | dict.fromkeys(delta.TOUCH, "1-1") | {"yyjson": "1-1"}
         after = self.before | selected | delta.LOCAL
         self.assertEqual(delta.verify(self.before, after, selected, "touch", selected), after)
+        without_editor = {key: value for key, value in selected.items() if key != "nm-connection-editor"}
+        with self.assertRaisesRegex(ValueError, "missing required signed packages"):
+            delta.verify(self.before, self.before | without_editor | delta.LOCAL, without_editor, "touch", without_editor)
         with self.assertRaises(ValueError):
             delta.verify(self.before, after, selected, "base", selected)
         with self.assertRaises(ValueError):

@@ -74,9 +74,8 @@ def network():
                       "powered": bluetooth_current()},
         "services": {name: service(name) for name in
                      ("NetworkManager.service", "systemd-resolved.service", "sshd.service", "bluetooth.service")},
-        "capabilities": {"change_connection": unavailable(
-            "Use the existing authenticated Network menu in opiarch-config.",
-            "Используйте действующее защищённое меню «Сеть» в opiarch-config.")},
+        "capabilities": {"connection_editor": {"available": Path("/usr/bin/nm-connection-editor").is_file()},
+                         "nm_session_authorization": {"available": nm is not None}},
     }
 
 

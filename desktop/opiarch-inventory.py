@@ -89,6 +89,7 @@ def inventory():
     return {"os_name": os_release.get("PRETTY_NAME"),
             "os_version": os_release.get("VERSION_ID") or
                           (image_commit[:12] if image_commit else os_release.get("BUILD_ID")),
+            "os_variant": os_release.get("VARIANT"),
             "branding_version": package_version("opiarch-branding"),
             "bootloader_package_version": package_version("uboot-opiarch"),
             "bootloader_running_version": boot.get("bootloader_version"),

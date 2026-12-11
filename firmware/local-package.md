@@ -45,3 +45,23 @@ opiarch-firmware с license=unknown и фиксируем контрольные
 пакет через pacman -U после проверки содержимого, контрольной суммы и
 локальной политики подписи. Старую рабочую карту сохраняем как эталон.
 Не включаем пакет в публичные образы/репозитории, пока права неизвестны.
+
+
+## Signed private migration of the exact four-file overlay
+
+The `firmware-private` mode of the approved migration helper verifies the
+exact four installed payload paths, detached package signature, package bytes
+against `confirmed.sha256`, and existing ownership. Unmodified unowned
+copies are backed up before the local Pacman transaction. Modified paths,
+symlinks and foreign package owners stop it. Run only on a test SD after
+authorizing the device operation. The same `restore alpha-…` subcommand
+recovers a failed transaction from the reported backup directory.
+
+```bash
+sudo /usr/bin/python -I scripts/migrate-management.py firmware-private ./opiarch-firmware-PACKAGE.pkg.tar.zst
+```
+
+Русский: режим `firmware-private` принимает подписанный частный пакет с
+четырьмя подтверждёнными файлами. Точные файлы без владельца резервируются,
+а изменённые копии, симлинки и чужое владение останавливают операцию.
+Публичное распространение остаётся отдельным лицензионным условием.

@@ -9,3 +9,7 @@ alsa-utils
 gnome-console
 gnome-control-center
 phosh-mobile-settings
+nm-connection-editor
+nautilus
+papers
+mpv

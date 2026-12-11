@@ -13,3 +13,12 @@ install -Dm644 "$layer/org.opiarch.ControlCenter.desktop" "$root/usr/share/appli
 icon="$root/usr/share/opiarch/branding/logo.svg"
 if [[ ! -f "$icon" ]]; then icon="$layer/org.opiarch.ControlCenter.svg"; fi
 install -Dm644 "$icon" "$root/usr/share/icons/hicolor/scalable/apps/org.opiarch.ControlCenter.svg"
+
+install -Dm755 "$layer/opiarch-phosh-session" "$root/usr/bin/opiarch-phosh-session"
+install -Dm644 "$layer/opiarch-phosh.desktop" "$root/usr/share/wayland-sessions/opiarch-phosh.desktop"
+for entry in lstopo qv4l2 qvidcap vim nvim; do
+    override="$root/usr/share/opiarch/phosh/applications/$entry.desktop"
+    install -d "${override%/*}"
+    printf '[Desktop Entry]\nHidden=true\n' > "$override"
+    chmod 0644 "$override"
+done

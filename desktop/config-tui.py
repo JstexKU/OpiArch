@@ -121,7 +121,7 @@ class Center:
         return reply["data"]
 
     def managed_view(self, module):
-        data = self.management(module, "status")
+        data = self.management("network", "scan") if module == "network-scan" else self.management(module, "status")
         self.view(module, json.dumps(data, ensure_ascii=False, indent=2))
 
     def view(self, title, output):
@@ -348,6 +348,8 @@ class Center:
             actions.extend(item for name in extra for item in old[name])
             if key:
                 actions.extend(item for item in old[key] if item[0] not in move.get(key, set()))
+            if module == "network":
+                actions.append(("m:network-scan", self.tr("Cached Wi-Fi networks", "Последний список Wi-Fi")))
             if module == "regional":
                 actions.extend(items("system", move["system"] - {"font"}))
             elif module == "appearance":

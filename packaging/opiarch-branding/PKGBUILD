@@ -1,18 +1,22 @@
 # SPDX-License-Identifier: GPL-3.0-only
 pkgname=opiarch-branding
 pkgver=0.1.0
-pkgrel=4
+pkgrel=5
 pkgdesc='OpiArch integrated visual identity'
 arch=('any')
 url='https://github.com/JstexKU/OpiArch'
 license=('GPL-3.0-only')
-depends=('fastfetch')
+depends=('fastfetch' 'python')
 optdepends=('plymouth: graphical boot on configured images')
 backup=('etc/dconf/profile/gdm' 'etc/sddm.conf.d/20-opiarch.conf'
         'usr/share/sddm/themes/breeze/theme.conf.user')
 package() {
     cd "$startdir/branding"
     install -Dm644 logo.svg "$pkgdir/usr/share/opiarch/branding/logo.svg"
+    install -Dm755 os-identity "$pkgdir/usr/lib/opiarch/os-identity"
+    for hook in {95-opiarch-identity,05-opiarch-identity-remove}.hook; do
+        install -Dm644 "$hook" "$pkgdir/usr/share/libalpm/hooks/$hook"
+    done
     install -Dm644 logo.svg "$pkgdir/usr/share/icons/hicolor/scalable/apps/opiarch-brand.svg"
     install -Dm644 plymouth/logo.png "$pkgdir/usr/share/opiarch/branding/logo.png"
     install -Dm644 fish/opiarch-branding.fish "$pkgdir/usr/share/fish/vendor_conf.d/opiarch-branding.fish"

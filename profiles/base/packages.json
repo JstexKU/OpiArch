@@ -55,7 +55,11 @@
         "pipewire",
         "wireplumber",
         "gnome-control-center",
-        "phosh-mobile-settings"
+        "phosh-mobile-settings",
+        "nm-connection-editor",
+        "nautilus",
+        "papers",
+        "mpv"
       ],
       "state": "experimental"
     },
@@ -117,13 +121,21 @@
     ],
     "multimedia": [
       "mpv",
-      "ffmpeg"
+      "ffmpeg",
+      "gst-plugins-bad"
     ],
     "office": [
       "libreoffice-fresh"
     ],
     "touch": [
       "squeekboard"
+    ],
+    "hardware": [
+      "vulkan-panfrost",
+      "vulkan-tools",
+      "mesa-utils",
+      "v4l-utils",
+      "gstreamer"
     ]
   }
 }

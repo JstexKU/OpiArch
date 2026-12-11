@@ -21,7 +21,11 @@ CONF
 required=(kitty-terminfo ncurses kbd fastfetch)
 case "$variant" in
     base) ;;
-    touch) required+=(plymouth) ;;
+    touch)
+        mapfile -t touch_packages < "$(dirname -- "$0")/../profiles/touch/packages.txt"
+        required+=(plymouth "${touch_packages[@]}")
+        ;;
+
     *) exit 2 ;;
 esac
 missing=()

@@ -56,6 +56,22 @@ RU = {
     "enabled": "включена", "disabled": "выключена", "active": "активна",
     "inactive": "неактивна", "failed": "ошибка", "GiB": "ГиБ", "MiB": "МиБ",
     "Refresh system information": "Обновить сведения о системе",
+    "GPU and video diagnostics": "Диагностика GPU и видео",
+    "Wi-Fi networks": "Сети Wi-Fi", "Scan again": "Искать снова", "Hidden network": "Скрытая сеть",
+    "Wi-Fi name": "Имя Wi-Fi", "Wi-Fi password": "Пароль Wi-Fi", "Connect": "Подключить",
+    "Network connection may change. Continue?": "Текущее подключение может измениться. Продолжить?",
+    "NetworkManager denied authorization.": "NetworkManager отказал в авторизации.",
+    "NetworkManager could not complete the request.": "NetworkManager не выполнил запрос.",
+    "NetworkManager is unavailable.": "NetworkManager недоступен.",
+    "No Wi-Fi adapter is available.": "Адаптер Wi-Fi недоступен.",
+    "Unsupported Wi-Fi security in this dialog. Use the connection editor.": "Этот тип защиты доступен в редакторе подключений.",
+    "Check the network name and password.": "Проверьте имя сети и пароль.",
+    "Network request accepted. Refresh status to check the connection.": "Запрос принят. Обновите состояние, чтобы проверить подключение.",
+    "Saved Wi-Fi and Ethernet settings": "Сохранённые сети Wi-Fi и настройки Ethernet",
+    "Saved connections": "Сохранённые подключения", "Disconnect": "Отключить", "Open": "Открытая",
+    "Touchscreen mapping": "Привязка тачскрина", "Graphics and media diagnostics": "Диагностика графики и мультимедиа",
+    "Apply touchscreen mapping?": "Применить привязку тачскрина?",
+    "Select touchscreen and display": "Выберите тачскрин и дисплей",
     "Sections": "Разделы", "Search settings": "Поиск настроек", "Capabilities": "Возможности",
     "Unavailable": "Недоступно", "Available": "Доступно", "Cpu usage percent": "Загрузка CPU, %",
     "Preview redacted report": "Предпросмотр отчёта без персональных данных",
@@ -95,7 +111,8 @@ RU = {
     "Allowed": "Разрешён", "Blocked": "Заблокирован",
 }
 GROUPS = {"sound":"Sound", "console":"Console tools", "development":"Development",
-          "browser":"Web browser", "multimedia":"Multimedia", "office":"Office", "touch":"Touch input"}
+          "browser":"Web browser", "multimedia":"Multimedia", "office":"Office", "touch":"Touch input",
+          "hardware":"GPU and video diagnostics"}
 
 
 def translator(language=None):
@@ -389,8 +406,219 @@ class App(Adw.Application):
                 self.row(blocked, title, reason or tr("Available" if state["available"] else "Unavailable"))
         if name == "appearance":
             self.appearance_controls(page, data, capabilities)
+            self.module_button(page, "Touchscreen mapping",
+                               lambda: self.query(["appearance", "display"], self.display_options))
         elif name == "diagnostics":
             self.diagnostic_controls(page, data)
+        elif name == "network":
+            self.module_button(page, "Wi-Fi networks", self.network_options)
+            self.module_button(page, "Saved connections", lambda: self.network_options(saved=True))
+            if capabilities.get("connection_editor", {}).get("available"):
+                self.module_button(page, "Saved Wi-Fi and Ethernet settings", self.open_network_editor)
+        elif name == "performance":
+            self.module_button(page, "Graphics and media diagnostics",
+                               lambda: self.query(["performance", "media"],
+                                  lambda data, error: self.notice(self.format_data(data) if data else error)))
+
+    def module_button(self, page, label, action):
+        button = Gtk.Button(label=self.tr(label))
+        button.connect("clicked", lambda *_: action())
+        page.append(button)
+        return button
+
+    def notice(self, text):
+        dialog = Adw.MessageDialog(transient_for=self.window, body=text)
+        dialog.set_body_use_markup(False)
+        dialog.add_response("close", self.tr("Back"))
+        dialog.set_close_response("close")
+        dialog.present()
+
+    def prompt(self, heading, body, callback, content=None, apply="Apply"):
+        tr = self.tr
+        dialog = Adw.MessageDialog(transient_for=self.window, heading=tr(heading), body=tr(body))
+        dialog.set_body_use_markup(False)
+        if content is not None:
+            dialog.set_extra_child(content)
+        dialog.add_response("cancel", tr("Cancel"))
+        dialog.add_response("apply", tr(apply))
+        dialog.set_default_response("cancel")
+        dialog.set_close_response("cancel")
+        dialog.connect("response", lambda _, choice: callback() if choice == "apply" else None)
+        dialog.present()
+        return dialog
+
+    def display_options(self, data, error):
+        if not data:
+            self.notice(error)
+            return
+        devices, outputs = data["touchscreens"], data["outputs"]
+        if not (devices and outputs):
+            owner = data["capabilities"]["map_touch"]
+            self.notice(owner.get("reason", {}).get(self.language(), self.tr("Unavailable")))
+            return
+        suggestion = data.get("suggestion")
+        if suggestion:
+            self.review_display(suggestion["device"], suggestion["output"])
+            return
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        inputs = Gtk.DropDown.new_from_strings([row["name"] + " (" + row["id"] + ")" for row in devices])
+        displays = Gtk.DropDown.new_from_strings([row["connector"] + " · " + " ".join(row["identity"][:2])
+                                                  for row in outputs])
+        box.append(inputs)
+        box.append(displays)
+        self.prompt("Select touchscreen and display", "", lambda: self.review_display(
+            devices[inputs.get_selected()]["id"], outputs[displays.get_selected()]["connector"]), box)
+
+    def review_display(self, device, connector):
+        options = ["--device", device, "--output", connector]
+        def reviewed(plan, error):
+            if not plan:
+                self.notice(error)
+                return
+            self.prompt("Apply touchscreen mapping?", self.format_data(plan["current"]) + " → "
+                        + self.format_data(plan["proposed"]), lambda: self.query(
+                        ["appearance", "apply-touch", *options, "--confirm", plan["plan_token"]],
+                        lambda result, err: self.notice(self.tr("Setting applied.") if result else err)))
+        self.query(["appearance", "plan-touch", *options], reviewed)
+
+    def open_network_editor(self):
+        try:
+            Gio.Subprocess.new(["/usr/bin/nm-connection-editor"], Gio.SubprocessFlags.NONE)
+        except GLib.Error:
+            self.notice(self.tr("Unavailable"))
+
+    def network_options(self, saved=False):
+        if "/usr/lib/opiarch" not in sys.path:
+            sys.path.insert(0, "/usr/lib/opiarch")
+        try:
+            from management import connectivity
+            from management.core import Error
+        except ImportError:
+            self.notice(self.tr("NetworkManager is unavailable."))
+            return
+        try:
+            nm, glib = connectivity.bindings()
+        except Error:
+            self.notice(self.tr("NetworkManager is unavailable."))
+            return
+        def ready(_, result):
+            try:
+                client = nm.Client.new_finish(result)
+            except glib.Error:
+                self.notice(self.tr("NetworkManager is unavailable."))
+                return
+            if not client.get_nm_running():
+                self.notice(self.tr("NetworkManager is unavailable."))
+            elif saved:
+                self.saved_networks(client, nm, glib, connectivity)
+            else:
+                self.wifi_options(client, nm, glib, connectivity)
+        nm.Client.new_async(None, ready)
+
+    def wifi_options(self, client, nm, glib, api):
+        tr = self.tr
+        devices = api.wifi_devices(client, nm)
+        if not devices:
+            self.notice(tr("No Wi-Fi adapter is available."))
+            return
+        rows = api.scan_rows(client, nm)
+        entries = [f'{r["ssid"]} · {r["band"] or str(r["frequency_mhz"]) + " MHz"} · {r["signal"]}% · {r["security"]}'
+                   + (" ✓" if r["active"] else "") for r in rows] + [tr("Hidden network")]
+        picker = Gtk.DropDown.new_from_strings(entries)
+        extra = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        extra.append(picker)
+        refresh = Gtk.Button(label=tr("Scan again"))
+        extra.append(refresh)
+        def select():
+            index = picker.get_selected()
+            row = rows[index] if index < len(rows) else None
+            self.wifi_credentials(client, nm, glib, api, devices, row)
+        dialog = self.prompt("Wi-Fi networks", "", select, extra, "Connect")
+        def rescan(_):
+            dialog.close()
+            pending = len(devices)
+            failures = []
+            def scanned(dev, result):
+                nonlocal pending
+                try:
+                    dev.request_scan_finish(result)
+                except glib.Error as error:
+                    failures.append(api.completion_error(nm, error))
+                pending -= 1
+                if not pending:
+                    if failures:
+                        self.notice(tr(failures[0]))
+                    else:
+                        GLib.timeout_add_seconds(2, refresh_list)
+            def refresh_list():
+                self.wifi_options(client, nm, glib, api)
+                return GLib.SOURCE_REMOVE
+            for dev in devices:
+                dev.request_scan_async(None, scanned)
+        refresh.connect("clicked", rescan)
+
+    def wifi_credentials(self, client, nm, glib, api, devices, row):
+        from management.core import Error
+        tr = self.tr
+        if row and row["security"] == "other":
+            self.notice(tr("Unsupported Wi-Fi security in this dialog. Use the connection editor."))
+            return
+        form = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        secret = Gtk.PasswordEntry(placeholder_text=tr("Wi-Fi password"))
+        ssid = Gtk.Entry(placeholder_text=tr("Wi-Fi name"))
+        mode = Gtk.DropDown.new_from_strings(["WPA-PSK", "SAE", tr("Open")])
+        nic = Gtk.DropDown.new_from_strings([dev.get_iface() for dev in devices])
+        if row is None:
+            for widget in (ssid, mode, nic, secret):
+                form.append(widget)
+            mode.connect("notify::selected", lambda *_: secret.set_visible(mode.get_selected() != 2))
+        elif row["security"] != "open":
+            form.append(secret)
+        def submit():
+            password = secret.get_text()
+            secret.set_text("")
+            try:
+                api.connect(client, nm, glib, row["interface"] if row else devices[nic.get_selected()].get_iface(),
+                            ssid.get_text().encode(), row["security"] if row else ("wpa-psk", "sae", "open")[mode.get_selected()],
+                            password, row["path"] if row else None, completed)
+            except Error:
+                self.notice(tr("Check the network name and password."))
+        def completed(error):
+            self.notice(tr(error or "Network request accepted. Refresh status to check the connection."))
+            if not error:
+                self.refresh_module("network")
+        self.prompt("Connect", "Network connection may change. Continue?", submit, form, "Connect")
+
+    def saved_networks(self, client, nm, glib, api):
+        combinations = [(device, connection) for device in client.get_devices()
+                        if device.get_managed() and isinstance(device, (nm.DeviceWifi, nm.DeviceEthernet))
+                        for connection in device.get_available_connections()
+                        if connection.get_connection_type() in {"802-11-wireless", "802-3-ethernet"}]
+        if not combinations:
+            self.notice(self.tr("None"))
+            return
+        choices = Gtk.DropDown.new_from_strings([f"{device.get_iface()} · {conn.get_id()}" for device, conn in combinations])
+        def finish(client, result, deactivate):
+            callback = client.deactivate_connection_finish if deactivate else client.activate_connection_finish
+            try:
+                callback(result)
+            except glib.Error as error:
+                self.notice(self.tr(api.completion_error(nm, error)))
+                return
+            self.refresh_module("network")
+        def activate():
+            device, conn = combinations[choices.get_selected()]
+            client.activate_connection_async(conn, device, None, None,
+                lambda nm_client, result: finish(nm_client, result, False))
+        def disconnect():
+            device, conn = combinations[choices.get_selected()]
+            active = device.get_active_connection()
+            if active and active.get_uuid() == conn.get_uuid():
+                client.deactivate_connection_async(active, None,
+                    lambda nm_client, result: finish(nm_client, result, True))
+        dialog = self.prompt("Saved connections", "Network connection may change. Continue?", activate, choices, "Connect")
+        dialog.add_response("disconnect", self.tr("Disconnect"))
+        dialog.connect("response", lambda _, response: disconnect() if response == "disconnect" else None)
 
     def format_data(self, value):
         if isinstance(value, dict):

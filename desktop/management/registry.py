@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from pathlib import Path
 import os
 
-from . import appearance, desktop, devices, diagnostics, regional, system
+from . import appearance, connectivity, desktop, devices, diagnostics, display, media, regional, system
 from .core import Error, SCHEMA_VERSION, VERSION, localized
 
 
@@ -43,12 +43,14 @@ class Module:
 
 def about():
     packages = system.pacman_packages()
-    return {"project": "OpiArch", "system_version": (system.inventory(optional=True) or {}).get("os_version"),
-            "stage": "engineering" if system.image_commit() else None,
+    inventory = system.inventory(optional=True) or {}
+    image_commit = system.image_commit()
+    return {"project": "OpiArch", "system_version": inventory.get("os_version"),
+            "stage": inventory.get("os_variant") or ("engineering" if image_commit else None),
             "control_center_version": packages["opiarch-control-center"],
             "backend_version": VERSION, "api_version": SCHEMA_VERSION,
             "branding_version": packages["opiarch-branding"], "architecture": os.uname().machine,
-            "git_commit": system.image_commit(), "license": "GPL-3.0-only", "logo_status": "working mark",
+            "git_commit": image_commit, "license": "GPL-3.0-only", "logo_status": "working mark",
             "logo": "/usr/share/opiarch/branding/logo.svg",
             "repository": "https://github.com/JstexKU/OpiArch",
             "roadmap": "https://github.com/JstexKU/OpiArch/blob/main/ROADMAP.md",
@@ -63,15 +65,17 @@ MODULES = {mod.id: mod for mod in (
     Module("desktop", "Desktop and applications", "Окружение и приложения", desktop.status, (desktop.DESKTOP,),
            (("presets", "read-only"), ("plan", "read-only"), ("apply", "admin"))),
     Module("updates", "Updates", "Обновления", system.updates, ("/usr/bin/pacman",)),
-    Module("performance", "Performance and power", "Производительность и питание", system.performance),
+    Module("performance", "Performance and power", "Производительность и питание", system.performance,
+           extra=(("media", "read-only"),)),
     Module("storage", "Storage", "Накопители", devices.storage),
     Module("snapshots", "Snapshots and recovery", "Снимки и восстановление", devices.snapshots),
     Module("network", "Network and connectivity", "Сеть и подключения", devices.network,
-           extra=(("plan-bluetooth", "read-only"), ("apply-bluetooth", "root"))),
+           extra=(("scan", "read-only"), ("plan-bluetooth", "read-only"), ("apply-bluetooth", "root"))),
     Module("bootloader", "Bootloader and firmware", "Загрузчик и микропрограммы", devices.bootloader,
            ("/usr/bin/opiarch-boot",)),
     Module("appearance", "Appearance", "Персонализация", appearance.status,
-           extra=(("plan", "read-only"), ("apply", "user"))),
+           extra=(("plan", "read-only"), ("apply", "user"), ("display", "read-only"),
+                  ("plan-touch", "read-only"), ("apply-touch", "user"))),
     Module("diagnostics", "Diagnostics", "Диагностика", diagnostics.report,
            extra=(("report", "read-only"), ("export", "user"))),
     Module("regional", "Regional settings", "Региональные настройки", system.regional,
@@ -101,8 +105,18 @@ def dispatch(module, action, options):
         return desktop.presets()
     if module == "desktop" and action in {"plan", "apply"}:
         return (desktop.plan if action == "plan" else desktop.apply)(**options)
+    if module == "performance" and action == "media" and not options:
+        return media.status()
+    if module == "appearance" and action == "display" and not options:
+        return display.status()
+    if module == "appearance" and action == "plan-touch":
+        return display.plan(**options)
+    if module == "appearance" and action == "apply-touch":
+        return display.apply(**options)
     if module == "appearance" and action in {"plan", "apply"}:
         return (appearance.plan if action == "plan" else appearance.apply)(**options)
+    if module == "network" and action == "scan" and not options:
+        return connectivity.scan()
     if module == "network" and action == "plan-bluetooth":
         return devices.plan_bluetooth(**options)
     if module == "network" and action == "apply-bluetooth":
