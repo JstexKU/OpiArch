@@ -45,6 +45,11 @@ SPI_LEDGER_MOUNT = Path("/var/lib/opiarch-spi-ledger")
 SPI_LEDGER_UUID = None
 SPI_KEYRING = Path("/usr/share/opiarch/keys/spi-release.gpg")
 SPI_LOCK = Path("/run/lock/opiarch-spi.lock")
+SPI_QUALIFIER = Path("/usr/bin/opiarch-spi-qualify")
+SPI_EVIDENCE = Path("/usr/lib/opiarch/spi-evidence.py")
+ISOLATION_STAGES = {"B"} | {"B." + name for name in (
+    "inventory", "namespaces", "access", "mounts", "btrfs", "swap", "holders",
+    "block", "controllers", "generic", "mtd", "fd", "repeat")}
 
 
 def read_text(path):
@@ -71,7 +76,7 @@ def inventory(dt=Path("/sys/firmware/devicetree/base"), mtd=Path("/sys/class/mtd
             "reference_recovery_access_qualified": True,
             "physical_write_qualified": SPI_PHYSICAL_WRITE_QUALIFIED,
             "write_policy_configured": bool(SPI_PHYSICAL_WRITE_QUALIFIED and TRUSTED_SPI_SIGNERS
-                                            and QUALIFIED_SPI_BOARD_IDS and SPI_LEDGER_UUID)}
+                                            and QUALIFIED_SPI_BOARD_IDS and SPI_LEDGER_UUID and APPROVED_SPI_LAYOUTS)}
 
 
 def digest(path):
@@ -247,7 +252,7 @@ def update_plan(directory, medium, device=None, backup_dir=None):
         target = spi_target(device)
         if candidate["bytes"] > target["size"]:
             blockers.append("image exceeds target capacity")
-        if (target["name"], target["size"], target["erasesize"], target["offset"]) not in APPROVED_SPI_LAYOUTS:
+        if not layout_approved(target):
             blockers.append("no approved SPI layout for this target")
         if backup_dir is None:
             blockers.append("verified backup required")
@@ -443,6 +448,10 @@ def trusted_path(path, directory=False):
     return path
 
 
+def layout_approved(target):
+    return (target["name"], target["size"], target["erasesize"], target["offset"]) in APPROVED_SPI_LAYOUTS
+
+
 def qualified_target(target):
     # This is the single whole NOR extent observed in the physical qualification.
     if (target["board"], target["device"], target["name"], target["type"],
@@ -469,6 +478,27 @@ def recovery_runtime():
         return any(node.get("mountpoints") or []) or any(mounted(c) for c in node.get("children", []))
     if any(mounted(n) for n in tree["blockdevices"] if n["name"].startswith("nvme")):
         raise ValueError("NVMe must remain unmounted")
+
+
+def runtime_isolation():
+    """Require the complete installed B probe before a writable MTD open."""
+    try:
+        qualifier = trusted_path(SPI_QUALIFIER)
+        result = subprocess.run(
+            ["/usr/bin/bash", "-p", str(qualifier), "--isolation-only"],
+            capture_output=True, text=True, timeout=240,
+            env={"PATH": "/usr/bin:/bin", "LC_ALL": "C"})
+        seen = set()
+        for line in result.stdout.splitlines():
+            fields = line.split(" | ", 2)
+            if (len(fields) != 3 or fields[0] not in ISOLATION_STAGES
+                    or fields[0] in seen or fields[1] != "PASS" or not fields[2]):
+                raise ValueError("SPI runtime isolation evidence incomplete or unsafe")
+            seen.add(fields[0])
+        if result.returncode or seen != ISOLATION_STAGES:
+            raise ValueError("SPI runtime isolation evidence incomplete or unsafe")
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise ValueError("SPI runtime isolation probe unavailable") from exc
 
 
 def unique_json(data):
@@ -520,20 +550,37 @@ def read_privileged_file(path, limit, *, private=False):
 def local_console():
     try:
         fd = sys.stdin.fileno()
-        local = (re.fullmatch(r"/dev/tty[1-9][0-9]*", os.ttyname(fd))
+        term = os.ttyname(fd)
+        local = (re.fullmatch(r"/dev/tty[1-9][0-9]*", term)
+                 and read_text(Path("/sys/class/tty/tty0/active")) == Path(term).name
                  and os.tcgetpgrp(fd) == os.getpgrp()
                  and not any(os.environ.get(key) for key in ("SSH_CONNECTION", "SSH_CLIENT", "SSH_TTY")))
     except (OSError, ValueError):
         local = False
     if not local:
-        raise ValueError("SPI writes require a foreground local virtual console")
+        raise ValueError("SPI writes require the active foreground local virtual console")
 
 
 def qualified_board_id():
-    serial = read_text(Path("/sys/firmware/devicetree/base/serial-number"))
-    identity = sha(serial.encode()) if serial else None
+    path = Path("/sys/firmware/devicetree/base/serial-number")
+    serial = read_text(path)
+    identity = sha(serial.encode()) if serial and re.fullmatch(r"[a-f0-9]{16}", serial) else None
     if identity is None or identity not in QUALIFIED_SPI_BOARD_IDS:
         raise ValueError("no qualified identity for this physical board")
+    # Execute a root-controlled snapshot of the installed two-read OTP helper.
+    try:
+        code = read_privileged_file(SPI_EVIDENCE, 262144)
+        result = subprocess.run(
+            ["/usr/bin/python3", "-I", "-S", "-B", "-", "otp"],
+            input=code, capture_output=True, timeout=30,
+            env={"PATH": "/usr/bin:/bin", "LC_ALL": "C"})
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise ValueError("hardware OTP identity probe unavailable") from exc
+    if (result.returncode or result.stderr
+            or result.stdout.splitlines() != [
+                b"D.otp | PASS | Two cell reads agree and reproduce the expected U-Boot DT derivation."]
+            or read_text(path) != serial):
+        raise ValueError("hardware OTP identity does not match the qualified board")
     return identity
 
 
@@ -611,7 +658,11 @@ def fd_mount_id(fd):
 
 def validate_ledger_mount(fd):
     mount_id = fd_mount_id(fd)
-    dev = os.fstat(fd).st_dev
+    pinned = os.fstat(fd)
+    live = os.stat(SPI_LEDGER_MOUNT, follow_symlinks=False)
+    if not os.path.samestat(pinned, live) or not stat.S_ISDIR(live.st_mode):
+        raise ValueError("SPI approval ledger mount changed")
+    dev = pinned.st_dev
     devnum = f"{os.major(dev)}:{os.minor(dev)}"
     for line in Path("/proc/self/mountinfo").read_text().splitlines():
         mount, _, superblock = line.partition(" - ")
@@ -655,6 +706,12 @@ def approval_ledger():
             if fd_mount_id(receipts_fd) != mount_id:
                 raise ValueError("SPI approval receipts directory is on another mount")
             yield mount_fd, receipts_fd
+            live = os.stat("receipts", dir_fd=mount_fd, follow_symlinks=False)
+            if (validate_ledger_mount(mount_fd) != mount_id
+                    or fd_mount_id(receipts_fd) != mount_id
+                    or not os.path.samestat(receipts, live)
+                    or live.st_uid != 0 or stat.S_IMODE(live.st_mode) != 0o700):
+                raise ValueError("SPI approval ledger changed during receipt access")
         finally:
             os.close(receipts_fd)
     finally:
@@ -701,6 +758,8 @@ def transaction_plan(operation, device, backup_dir, approval_dir, directory=INST
     if operation == "update" and (plan["erase_start"], plan["erase_extent"]) != (0, SPI_UPDATE_EXTENT):
         raise ValueError("unexpected SPI update erase range")
     blockers = []
+    if not layout_approved(target):
+        blockers.append("no approved SPI layout for this target")
     if not SPI_PHYSICAL_WRITE_QUALIFIED:
         blockers.append("physical write safety qualification not approved")
     try:
@@ -897,6 +956,8 @@ def execute_transaction(operation, device, backup_dir, approval_dir, snapshot, c
             if qualified_board_id() != board_id:
                 raise ValueError("physical board identity changed")
             recovery_runtime()
+            runtime_isolation()
+            local_console()
             with MtdWriter(target) as backend:
                 count = apply_sectors(backend, before, desired, report["plan"]["erase_extent"], target["erasesize"])
             if current_bytes(target) != desired or current_bytes(target) != desired:

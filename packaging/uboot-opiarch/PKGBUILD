@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 pkgname=uboot-opiarch
 pkgver=2026.01
-pkgrel=2
+pkgrel=3
 pkgdesc='Experimental Orange Pi 3B v2.1 U-Boot images and administration utility'
 arch=('aarch64')
 url='https://github.com/JstexKU/OpiArch'

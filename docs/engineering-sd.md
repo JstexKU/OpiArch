@@ -9,3 +9,9 @@ If a validation-only correction follows a successful package job, use `reuse_ker
 The images are unsigned engineering candidates. `opiarch-spi-qualify` is the installed read-only collector. The pinned temporary bundle remains available for RAM Recovery checks. Both SPI write gates remain closed. Production signing keys, enrolled board IDs and approval receipts are absent. Keep board reports, SPI backups and other private evidence off the image and out of GitHub.
 
 Physical evidence for `ff62a0b15b933680bc9034558c22459328021348` recorded B at 13/13 PASS in that Recovery session. D had a locally built module and awaits board validation. E durability and anti-rollback remain open. The new image needs a physical boot and a cold Recovery recheck. Verify the destination device and `SHA256SUMS` before manually writing a microSD.
+
+## Next image: console and package initialization
+
+The Base profile now requires `kitty-terminfo`, `ncurses` and `kbd`. First boot initializes the machine-specific Pacman keyring and populates the packaged Arch Linux ARM trust roots, even for an offline profile with no optional packages. It records completion only after both commands succeed. Do not distribute build-time private keyrings. An already configured installation can repair the missing keyring with `sudo pacman-key --init` and `sudo pacman-key --populate archlinuxarm`; retain signature verification. The local console prefers installed Cyrillic-capable 32 px fonts, and opiarch-config can persist a supported font without discarding the keymap.
+
+Before the next engineering SD build, refresh the accepted, SHA-pinned Base/Touch inputs to include the new mandatory console packages. The old FIX-04 input is intentionally rejected rather than silently producing an incomplete image. Repackage the updated boot tools as `uboot-opiarch 2026.01-3`; this does not change the pinned U-Boot binaries. The existing `653d148` images have not been rebuilt.

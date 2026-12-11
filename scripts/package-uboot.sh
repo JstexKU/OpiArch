@@ -66,7 +66,7 @@ docker run --rm --platform linux/arm64 --network none \
     chown -R opiarch-packager:opiarch-packager /home/opiarch-packager
     runuser -u opiarch-packager -- env HOME=/home/opiarch-packager \
       makepkg --config ./ci-makepkg.conf --noconfirm
-    pkg=uboot-opiarch-2026.01-2-aarch64.pkg.tar.zst
+    pkg=uboot-opiarch-2026.01-3-aarch64.pkg.tar.zst
     pacman -Qp "$pkg"
     install -m644 "$pkg" /out/"$pkg"
     # CI-only local package allowance, no repository signature relaxation.

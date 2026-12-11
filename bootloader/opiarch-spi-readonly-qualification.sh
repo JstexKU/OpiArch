@@ -386,6 +386,16 @@ check_isolation() {
     esac
 }
 
+isolation_only() {
+    ((EUID == 0)) || return 1
+    check_isolation
+    case ${status[B]-} in
+        PASS) return 0 ;;
+        STOP) return 2 ;;
+        *) return 1 ;;
+    esac
+}
+
 # dd verifies the byte count while sha256sum consumes the same read. A 4097th
 # sector or an early EOF causes the records counters to differ from 4096+0.
 full_nor_hash() {
@@ -596,16 +606,18 @@ check_storage() {
 }
 
 check_console() {
-    local term groups pgid foreground extra
-    if ! have timeout tty ps || ! term=$(capture tty) ||
-       ! groups=$(capture ps -o pgid=,tpgid= -p "$$") ||
+    local term groups pgid foreground extra active
+    if ! have timeout tty ps cat || ! term=$(capture tty) ||
+       ! active=$(capture cat "$SYS/class/tty/tty0/active") ||
+       ! groups=$(capture ps -o pgid=,tpgid= -p "$") ||
        ! read -r pgid foreground extra <<< "$groups"; then
         report F 'NOT PROVEN' 'TTY or foreground process-group evidence unavailable.'
-    elif [[ ! $term =~ ^/dev/tty[1-9][0-9]*$ || -n ${SSH_CONNECTION-}${SSH_CLIENT-}${SSH_TTY-} ||
+    elif [[ ! $term =~ ^/dev/tty[1-9][0-9]*$ || $active != "${term##*/}" ||
+            -n ${SSH_CONNECTION-}${SSH_CLIENT-}${SSH_TTY-} ||
             ! $pgid =~ ^[1-9][0-9]*$ || $pgid != "$foreground" || -n $extra ]]; then
         report F STOP 'Expected foreground local Linux VT. SSH, serial and pseudo-terminals do not qualify.'
     else
-        report F PASS 'Foreground local Linux virtual terminal observed.'
+        report F PASS 'Active foreground local Linux virtual terminal observed.'
     fi
 }
 
@@ -638,6 +650,10 @@ summary() {
 main() {
     # Never trace private terminal input, even when invoked with bash -x.
     set +vx
+    if [[ $# == 1 && $1 == --isolation-only ]]; then
+        isolation_only
+        return $?
+    fi
     while (($#)); do
         case $1 in
             --snapshot-parent|--snapshot|--backup|--bundle|--reference-file)

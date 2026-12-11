@@ -242,7 +242,7 @@ class Center:
                 ("r:system", self.tr("Current settings", "Текущие параметры")), ("r:time", self.tr("Time and NTP", "Время и NTP")),
                 ("s:hostname", self.tr("Hostname", "Имя устройства")), ("s:locale", self.tr("System language", "Язык системы")),
                 ("s:zone", self.tr("Time zone", "Часовой пояс")), ("s:keymap", self.tr("Console keyboard", "Раскладка консоли")),
-                ("font", self.tr("Refresh local console font", "Обновить шрифт локальной консоли")),
+                ("font", self.tr("Local console font size", "Размер шрифта локальной консоли")),
                 ("language", self.tr("Interface language", "Язык интерфейса"))]),
             ("network", self.tr("Network", "Сеть"), [
                 ("r:network", self.tr("Interfaces", "Интерфейсы")), ("connect", self.tr("Connect Ethernet / Wi-Fi", "Подключить Ethernet / Wi-Fi")),
@@ -372,8 +372,14 @@ class Center:
         elif action == "font":
             if remote():
                 self.ui.message("Local Linux VT only.", "Только локальная Linux-консоль.")
-            elif self.ui.confirm(self.tr("Refresh console font?", "Обновить шрифт консоли?")):
-                self.frontend.prepare_console()
+            else:
+                font = self.ui.choose(self.tr("Console font", "Шрифт консоли"),
+                                      self.base.console_font_choices(), self.base.vconsole_value("FONT"))
+                if self.ui.confirm(self.tr("Apply and save console font?", "Применить и сохранить шрифт консоли?")):
+                    with self.base.locked():
+                        if not self.frontend.prepare_console(font):
+                            raise ValueError("unable to load selected console font")
+                        self.base.set_console_font(font)
         elif action == "hashes":
             p = subprocess.run(command(("sha256sum", "-c", "/usr/lib/opiarch/firmware/confirmed.sha256")),
                                cwd="/usr/lib/firmware/brcm", stdout=subprocess.PIPE, stderr=subprocess.STDOUT,

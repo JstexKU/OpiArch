@@ -160,9 +160,9 @@ EOF
     cp /work/makepkg.conf /work/out/makepkg.conf
     if [[ -d /work/uboot ]]; then
         cd /work/uboot
-        test "$(makepkg --config /work/makepkg.conf --packagelist)" = /work/out/uboot-opiarch-2026.01-2-aarch64.pkg.tar.zst
+        test "$(makepkg --config /work/makepkg.conf --packagelist)" = /work/out/uboot-opiarch-2026.01-3-aarch64.pkg.tar.zst
         makepkg --config /work/makepkg.conf --noconfirm
-        test -s /work/out/uboot-opiarch-2026.01-2-aarch64.pkg.tar.zst
+        test -s /work/out/uboot-opiarch-2026.01-3-aarch64.pkg.tar.zst
     fi
     # Keep the prepared source, generated headers and native Kbuild tools.
     # Large build products are unnecessary for this non-BTF configuration.

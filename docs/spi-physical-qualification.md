@@ -155,6 +155,8 @@ On the board `fuser -- DEVICE` returned exit 1 with usage text. `fuser DEVICE` o
 
 ## Final B/D/E/G qualification
 
+The historical development and collector limitations below do not supersede the December 11 observations in the table above. The collector alone cannot establish independent D, external G or E durability; the recorded results were obtained with separate procedures.
+
 ### B · Namespaces, roots and descriptors
 
 Two owner sweeps observed 14 mount namespaces and 15 namespace/root combinations. The 129 empty kernel-thread views form one group. The separate devtmpfs view is read and checked as an ordinary mount table. The collector enumerates individual tasks in /proc/PID/task/TID, groups them by namespace, root mount ID and inode, checks start time and roots, reads representative mountinfo via procfs and compares two observations. An empty view is accepted only for a confirmed kernel thread with verified absence of root and cwd or a verified ramfs/tmpfs root, and an independent complete view in the same namespace. No exclusions by PF_KTHREAD alone, name or PID. Linux mounts_open_common captures the root from task->real_fs and show_mountinfo filters by that root. Empty output alone cannot establish coverage.
@@ -183,3 +185,7 @@ Future protocol, with separate approval: use an isolated test volume outside pro
 ### G · Independent custody
 
 G.host on gigarch checks private file modes, size, stability, full equality and distinct observed physical backing through ext4 and sysfs. Direct ATA and PCI NVMe are supported. Unknown or virtual backing remains **NOT PROVEN**. Record G.host separately with its observation date and comparison against a trusted original reference. On Orange Pi G remains **NOT PROVEN** pending external evidence review. Two copies on one physical disk or identical hashes alone do not prove independent custody or durability.
+
+## Transaction-time isolation
+
+The installed `opiarch-spi-qualify --isolation-only` reports only the twelve B subchecks and aggregate B; it neither changes devices nor prompts for private references. The backend requires all thirteen PASS results and exit status zero. A missing, duplicate, contradictory or failing result blocks the operation. F additionally compares the current VT with sysfs `tty0/active`. The updated runtime checks require validation of the final package, without rewriting historical A–G evidence.

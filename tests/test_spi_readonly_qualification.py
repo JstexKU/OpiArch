@@ -181,6 +181,7 @@ BACKEND
         esac
         spi_digest=
         if ! load_reference; then reference_error=1; fi ;;
+    inactive-vt) printf 'tty7\n' > "$SYS/class/tty/tty0/active" ;;
     ssh) export SSH_CONNECTION='mock ssh' ;;
     unknown-recovery) printf 'unknown\000' > "$SYS/firmware/devicetree/base/chosen/u-boot,version" ;;
 esac
@@ -207,6 +208,7 @@ class CollectorTests(unittest.TestCase):
                 p.write_bytes(data)
 
             write("proc/swaps", b"Filename Type Size Used Priority\n")
+            write("sys/class/tty/tty0/active", b"tty8\n")
             write("proc/mtd", b'dev:    size   erasesize  name\nmtd0: 01000000 00001000 "spi4.0"\n')
             for key, value in {"name": "spi4.0", "type": "nor", "size": "16777216",
                                "erasesize": "4096", "dev": "90:0"}.items():
@@ -314,7 +316,7 @@ class CollectorTests(unittest.TestCase):
             "reference-symlink": ("C", "NOT PROVEN"), "reference-malformed": ("C", "NOT PROVEN"),
             "reference-nul": ("C", "NOT PROVEN"), "reference-not-tmpfs": ("C", "NOT PROVEN"),
             "temporary-tampered": ("A A.temporary", "NOT PROVEN"), "temporary-wrong-commit": ("A A.temporary", "NOT PROVEN"),
-            "pty": ("F", "STOP"), "ssh": ("F", "STOP"),
+            "pty": ("F", "STOP"), "ssh": ("F", "STOP"), "inactive-vt": ("F", "STOP"),
             "incomplete-backend-status": ("A", "NOT PROVEN"), "no-tty": ("F", "NOT PROVEN"), "missing-tool": ("A B C D E F", "NOT PROVEN"),
         }
         for scenario, (stages, state) in cases.items():

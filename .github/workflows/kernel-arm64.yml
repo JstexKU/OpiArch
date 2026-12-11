@@ -145,7 +145,7 @@ jobs:
           test "${#packages[@]}" -eq 1
           python3 ../tests/check_kernel_package.py --otp "${packages[0]}" | tee package-validation.txt
           if [[ "$ENGINEERING" == true ]]; then
-            test -s uboot-opiarch-2026.01-2-aarch64.pkg.tar.zst
+            test -s uboot-opiarch-2026.01-3-aarch64.pkg.tar.zst
             test -s uboot-input-provenance.txt
           fi
           printf '%s\n' "$GITHUB_SHA" > validation-commit.txt

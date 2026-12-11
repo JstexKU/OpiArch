@@ -164,7 +164,7 @@ def save_language(path, language):
             os.unlink(tmp)
 
 
-def prepare_console():
+def prepare_console(font=None):
     """Only on the real Linux VT, never alter a remote terminal or PTY."""
     tty = local_vt()
     if tty is None:
@@ -177,12 +177,26 @@ def prepare_console():
     # to the standard Cyrillic-capable 16 px font. No fonts downloaded.
     directory = Path("/usr/share/kbd/consolefonts")
     # Only known Cyrillic-capable families. Do not select arbitrary Latin fonts.
-    patterns = ("ter-v32n.psf*", "ter-v28n.psf*", "ter-v24n.psf*",
-                "UniCyr_8x16.psf*", "LatArCyrHeb-16.psf*", "cyr-sun16.psf*")
-    for pattern in patterns:
-        for path in sorted(directory.glob(pattern)):
+    names = ("latarcyrheb-sun32", "ter-v32n", "ter-v28n", "ter-v24n",
+             "latarcyrheb-sun16", "UniCyr_8x16", "LatArCyrHeb-16", "cyr-sun16")
+    if font is not None:
+        if font not in names:
+            return False
+        names = (font,)
+    else:
+        try:
+            configured = next((line.partition("=")[2].strip().strip('"').strip("'")
+                               for line in Path("/etc/vconsole.conf").read_text().splitlines()
+                               if line.partition("=")[0].strip() == "FONT"), "")
+        except OSError:
+            configured = ""
+        if configured in names:
+            names = (configured,) + tuple(name for name in names if name != configured)
+    for name in names:
+        for path in sorted(directory.glob(name + ".psf*")):
             if subprocess.run(["/usr/bin/setfont", "-C", tty, str(path)], check=False).returncode == 0:
-                return
+                return True
+    return False
 
 
 def checklist_values(values, answer):

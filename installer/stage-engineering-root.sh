@@ -60,6 +60,13 @@ rm "$source_image"
 
 chroot "$root" /usr/bin/pacman -Q > "$output/packages-before.txt"
 cmp "$input/packages.txt" "$output/packages-before.txt"
+# Refresh the accepted rootfs from the updated Base profile before publishing.
+# Do not fetch unsigned/unpinned packages during offline assembly.
+if ! chroot "$root" /usr/bin/pacman -Q kitty-terminfo ncurses kbd ||
+   ! chroot "$root" /usr/bin/infocmp xterm-kitty >/dev/null; then
+    echo "Accepted rootfs lacks console dependencies; refresh the pinned Base/Touch input." >&2
+    exit 1
+fi
 (cd "$root"; sha256sum boot/Image boot/initramfs-linux.img \
     boot/dtbs/rockchip/rk3566-orangepi-3b-v2.1.dtb \
     usr/share/opiarch/uboot/u-boot-rockchip{,-spi}.bin) > "$output/stock-and-uboot.sha256"
@@ -102,7 +109,7 @@ release=$1
 export LC_ALL=C
 pacman --config /run/opiarch-build-pacman.conf -U --noconfirm \
     /run/opiarch-packages/linux-opiarch-7.3.8-2-aarch64.pkg.tar.zst \
-    /run/opiarch-packages/uboot-opiarch-2026.01-2-aarch64.pkg.tar.zst
+    /run/opiarch-packages/uboot-opiarch-2026.01-3-aarch64.pkg.tar.zst
 pacman -Qk linux-opiarch linux-aarch64 opiarch-kernel-hooks uboot-opiarch
 otp=$(modinfo -k "$release" -F filename nvmem-rockchip-otp)
 test "$(pacman -Qqo "$otp")" = linux-opiarch
@@ -118,6 +125,9 @@ mv "$work/stock-initramfs.img" "$root/boot/initramfs-linux.img"
 (cd "$root"; sha256sum -c "$output/stock-and-uboot.sha256")
 
 GITHUB_ACTIONS=true python3 scripts/install-fix04.py --image-root "$root"
+install -Dm644 config/opiarch-firstboot.py "$root/usr/lib/opiarch/firstboot-core.py"
+install -Dm644 profiles/base/packages.json "$root/usr/share/opiarch/packages.json"
+cmp config/opiarch-firstboot.py "$root/usr/lib/opiarch/firstboot-core.py"
 cmp desktop/config-tui.py "$root/usr/lib/opiarch/config-tui.py"
 cmp bootloader/opiarch-boot.py "$root/usr/bin/opiarch-boot"
 cmp bootloader/opiarch-spi-readonly-qualification.sh "$root/usr/bin/opiarch-spi-qualify"

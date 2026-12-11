@@ -372,6 +372,7 @@ CONFIG_DEFAULT_DEVICE_TREE="rk3566-orangepi-3b-v2.1"
             patch.object(boot, "trusted_path"),
             patch.object(boot, "backup", return_value={"target": target, "sha256": boot.sha(before)}),
             patch.object(boot, "recovery_runtime"),
+            patch.object(boot, "runtime_isolation"),
             patch.object(boot, "approval_receipt"),
             patch.object(boot, "MtdWriter", return_value=nullcontext()),
             patch.object(boot, "apply_sectors", side_effect=ValueError("mock erase failed")),
@@ -395,8 +396,13 @@ CONFIG_DEFAULT_DEVICE_TREE="rk3566-orangepi-3b-v2.1"
         with (patch.object(boot.os, "ttyname", return_value="/dev/tty1") as tty,
               patch.object(boot.os, "tcgetpgrp", return_value=42) as foreground,
               patch.object(boot.os, "getpgrp", return_value=42),
+              patch.object(boot, "read_text", return_value="tty1") as active,
               patch.dict(boot.os.environ, {}, clear=True)):
             boot.local_console()
+            active.return_value = "tty2"
+            with self.assertRaises(ValueError):
+                boot.local_console()
+            active.return_value = "tty1"
             with patch.dict(boot.os.environ, {"SSH_TTY": "/dev/pts/1"}):
                 with self.assertRaises(ValueError):
                     boot.local_console()
@@ -407,6 +413,53 @@ CONFIG_DEFAULT_DEVICE_TREE="rk3566-orangepi-3b-v2.1"
             tty.return_value = "/dev/pts/1"
             with self.assertRaises(ValueError):
                 boot.local_console()
+
+    def test_runtime_isolation_requires_every_subcheck(self):
+        rows = [f"{stage} | PASS | observed" for stage in sorted(boot.ISOLATION_STAGES)]
+        with (patch.object(boot, "trusted_path", side_effect=lambda path: path),
+              patch.object(boot.subprocess, "run") as run):
+            run.return_value = subprocess.CompletedProcess([], 0, "\n".join(rows), "")
+            boot.runtime_isolation()
+            for rc, output in (
+                    (1, rows), (0, rows[:-1]), (0, rows + rows[:1]),
+                    (0, [rows[0].replace("PASS", "STOP")] + rows[1:])):
+                run.return_value = subprocess.CompletedProcess([], rc, "\n".join(output), "")
+                with self.assertRaises(ValueError):
+                    boot.runtime_isolation()
+
+    def test_runtime_identity_requires_otp_and_stable_serial(self):
+        serial = "0123456789abcdef"
+        identity = boot.sha(serial.encode())
+        success = b"D.otp | PASS | Two cell reads agree and reproduce the expected U-Boot DT derivation.\n"
+        with (patch.object(boot, "QUALIFIED_SPI_BOARD_IDS", (identity,)),
+              patch.object(boot, "read_text", return_value=serial) as read,
+              patch.object(boot, "read_privileged_file", return_value=b"synthetic"),
+              patch.object(boot.subprocess, "run") as run):
+            run.return_value = subprocess.CompletedProcess([], 0, success, b"")
+            self.assertEqual(boot.qualified_board_id(), identity)
+            run.return_value = subprocess.CompletedProcess([], 0, b"D.otp | NOT PROVEN | mismatch\n", b"")
+            with self.assertRaises(ValueError):
+                boot.qualified_board_id()
+            run.return_value = subprocess.CompletedProcess([], 0, success, b"")
+            read.side_effect = [serial, "fedcba9876543210"]
+            with self.assertRaises(ValueError):
+                boot.qualified_board_id()
+
+    def test_transaction_plan_requires_approved_layout_even_for_restore(self):
+        target = {"device": "mtd0", "name": "spi4.0", "size": 8, "erasesize": 4, "offset": None}
+        before = b"abcdefgh"
+        with (patch.object(boot, "spi_target", return_value=target),
+              patch.object(boot, "qualified_target"),
+              patch.object(boot, "backup_snapshot", return_value=({"sha256": boot.sha(before)}, before)),
+              patch.object(boot, "current_bytes", return_value=before),
+              patch.object(boot, "local_console"),
+              patch.object(boot, "recovery_runtime"),
+              patch.object(boot, "qualified_board_id", side_effect=ValueError("not enrolled"))):
+            report, _, _ = boot.transaction_plan("restore", "mtd0", None, None)
+            self.assertIn("no approved SPI layout for this target", report["blockers"])
+            with patch.object(boot, "APPROVED_SPI_LAYOUTS", (("spi4.0", 8, 4, None),)):
+                report, _, _ = boot.transaction_plan("restore", "mtd0", None, None)
+                self.assertNotIn("no approved SPI layout for this target", report["blockers"])
 
     def test_physical_gate_independent_of_enrollment(self):
         self.assertFalse(boot.SPI_PHYSICAL_WRITE_QUALIFIED)

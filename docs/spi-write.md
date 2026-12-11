@@ -25,3 +25,9 @@ For pinned artifact 16177464299 the update policy is fixed to payload [0,0x1b160
 Follow-up acceptance: exact original ZIP 16177464299 was downloaded and SHA256-verified (da23a481cb4a577ec7b019e8f8a10a5c742ab22c65981e98b51507d8288cd6b5). Config SHA256 6d553ec40f121f94cbee616d2681ca2478ce6fddaa5397e4e8fcb0210f00dc90; SPI binman map SHA256 814ff60f316f756f8ad73b75e8b156005fe34f47058fee0c2349aafb007d971c. Both pinned; volatile environment and exact FIT/mkimage geometry checked. Privileged file reads walk anchored descriptors, reject symlinks and untrusted ancestors, enforce bounded regular files and check metadata stability. The independent physical-write gate remains false even if keys/board identities are later populated. This is software hardening, not proof of mount isolation, trusted time/key revocation distribution, exclusive writer control, persistence or old Armbian environment. Both enrollment and physical writes remain NO-GO.
 
 Read-only remaining physical gates: [SPI physical qualification procedure](spi-physical-qualification.md).
+
+## Final acceptance runtime checks
+
+An approved geometry is required by the actual transaction planner for both update and restore, not only the informational plan. Immediately before a writable MTD open, the backend requires all thirteen B results from the installed read-only isolation probe and rechecks the active foreground Linux VT. The enrolled normalized DT identity must additionally pass the installed two-read OTP derivation check. These are point-in-time observations, not proof of exclusive access or hardware attestation. The ledger rechecks its pinned mount and receipts directory after receipt access; an ext4 UUID is not a cryptographic identity and cannot prevent rollback of the external volume itself.
+
+Physical write qualification, approved layouts, signer/board enrollment and ledger enrollment remain disabled. No production authorization or receipt was created.
