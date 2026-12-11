@@ -50,6 +50,42 @@ Other desktop environments are selectable in the experimental profile backend. P
 
 **Physical acceptance candidate:** FIX-02 Base and Touch passed native image checks (CI 48188568976); the FIX-03 dialog wizard passed frontend regression checks (CI 48189338179). The combined candidate reuses those images without rebuilding the kernel. Physical retest and migration remain pending. See [FIX-02](docs/fix02.md) and [FIX-03](docs/fix03.md).
 
+## OpiArch Control Center
+
+One system, three administration interfaces: an adaptive GTK4/Libadwaita desktop and touch application, the terminal-based `opiarch-config` (including SSH), and a scriptable CLI. Base remains usable without graphical dependencies.
+
+**OPI-011B — planned modular interface, implementation in progress.** The following navigation is the design target, not a screenshot or a claim that every operation is available in current images.
+
+| Section | Purpose |
+| --- | --- |
+| System | Board, OS, kernel, memory, storage and service status |
+| Desktop & applications | CLI, Phosh, Xfce, GNOME, Plasma; presets and package groups |
+| Updates | Package versions, repositories and update status |
+| Performance & power | CPU, temperatures, memory, ZRAM and power capabilities |
+| Storage | microSD, NVMe, eMMC, partitions and migration readiness |
+| Snapshots & recovery | Btrfs snapshots, backups and recovery readiness |
+| Network | Ethernet, Wi-Fi, Bluetooth, DNS and SSH |
+| Bootloader | Installed versus running U-Boot, SPI protection and Recovery |
+| Appearance | OpiArch wallpapers, Fastfetch and console fonts |
+| Diagnostics | Service status and privacy-aware local reports |
+| Regional settings | Language, timezone, keyboard and hostname |
+| About OpiArch | Build identity, branding, license and documentation |
+
+```mermaid
+flowchart TD
+    G["GUI — GTK4 / Libadwaita"] --> B["Shared management backend"]
+    T["TUI — opiarch-config"] --> B
+    C["CLI / JSON — planned opiarchctl"] --> B
+    B --> R["Read-only operations"]
+    B --> A["Explicit authorization — Polkit / sudo"]
+    R --> M["System modules"]
+    A --> M
+```
+
+The existing desktop profile selector, system inventory and console configuration remain available in the established development layers. OPI-011B will unify their backend and introduce additional informational sections. Updates, rollback, performance tuning and destructive storage operations must remain unavailable until their respective implementation and acceptance gates are met. SPI write restrictions remain unchanged.
+
+See the [roadmap](ROADMAP.md) and [desktop layer documentation](desktop/README.md).
+
 ## Features and development status
 
 | Component | State |
