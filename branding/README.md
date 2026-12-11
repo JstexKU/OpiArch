@@ -2,7 +2,7 @@
 
 Base and Touch ship the OpiArch mark and wallpaper set in `opiarch-branding`. Fastfetch and its dependencies are installed from signed Arch Linux ARM packages. `opiarch-fastfetch --graphical` enables the logo graphics in a Kitty-compatible terminal. Bash and Fish show the text banner once per local interactive login after first boot. SSH and automated sessions stay quiet.
 
-GNOME uses the light and dark desktop defaults and Phosh uses the portrait default. The landscape wallpaper is also available in the gallery. KDE Plasma seeds a wallpaper on the first run of its desktop update script when the image setting is unset. XFCE seeds the default for fresh accounts created with this package present. Both leave custom wallpapers alone. GDM uses its supported logo setting, SDDM uses the Breeze background override, and LightDM GTK uses its greeter drop-in. GDM's stock shell background stays in use because the greeter has no supported wallpaper setting.
+GNOME uses the light and dark desktop defaults and Phosh uses the portrait default. The landscape wallpaper is also available in the gallery. KDE Plasma seeds a wallpaper on the first run of its desktop update script when the image setting is unset. XFCE seeds missing settings for connected Xorg outputs on first use and applies the default to fresh accounts. Both leave custom wallpapers alone. GDM uses its supported logo setting, SDDM uses the Breeze background override, and LightDM GTK uses its greeter drop-in. GDM's stock shell background stays in use because the greeter has no supported wallpaper setting.
 
 ## Diagnostic boot
 

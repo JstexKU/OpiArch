@@ -25,5 +25,4 @@ grep -Fq 'usr/lib/plymouth/' "$listing"
 grep -Fq "$release/" "$listing"
 grep -Eq 'rockchipdrm\.ko([.]|$)' "$listing"
 grep -Eq 'phy-rockchip-naneng-combphy\.ko([.]|$)' "$listing"
-chmod 0644 "$tmp"
 mv -f -- "$tmp" /boot/initramfs-opiarch-splash.img

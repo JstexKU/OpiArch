@@ -63,7 +63,8 @@
       "lightdm",
       "lightdm-gtk-greeter",
       "mesa",
-      "xorg-server"
+      "xorg-server",
+      "xorg-xrandr"
     ],
     "manager": "lightdm.service",
     "sessions": [

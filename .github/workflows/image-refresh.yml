@@ -100,6 +100,15 @@ jobs:
         run: |
           set -o pipefail
           sudo env GITHUB_ACTIONS=true bash installer/build-sd-image.sh "$VARIANT" engineering 2>&1 | tee sd-logs/build.log
+      - name: Report verified image size and SHA256
+        env:
+          VARIANT: ${{ matrix.variant }}
+        run: |
+          set -euo pipefail
+          image="opiarch-$VARIANT-aarch64.img.zst"
+          printf 'Image bytes: %s\n' "$(jq -er .bytes sd-output/layout.json)"
+          printf 'Compressed image bytes: %s\n' "$(stat -c %s "sd-output/$image")"
+          grep -F "  $image" sd-output/SHA256SUMS
       - name: Preserve verified image candidate
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:

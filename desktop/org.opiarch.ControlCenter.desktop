@@ -5,6 +5,6 @@ Name[ru]=Центр управления OpiArch
 Comment=Configure OpiArch desktop profiles
 Comment[ru]=Настройка окружения и пакетов OpiArch
 Exec=/usr/bin/opiarch-control-center
-Icon=org.opiarch.ControlCenter
+Icon=/usr/share/icons/hicolor/scalable/apps/org.opiarch.ControlCenter.svg
 Terminal=false
 Categories=Settings;System;
