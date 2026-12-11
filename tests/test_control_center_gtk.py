@@ -36,6 +36,12 @@ class GtkSmoke(unittest.TestCase):
             self.assertIn(lang, ("en", "ru"))
             print(f"Testing GTK interface: {lang}", flush=True)
             app = ui.App(lang)
+            if os.environ.get("OPIARCH_TEST_MANAGEMENT") == "1":
+                from management.registry import MODULES
+                app.has_management = True
+                fake["modules"] = {"modules": [module.metadata() for module in MODULES.values()]}
+                fake["performance"] = {"cpu_usage_percent": 25, "load_average": [0.1]}
+                fake["diagnostics"] = {"redacted": True}
             app.set_flags(ui.Gio.ApplicationFlags.NON_UNIQUE)
             self.assertTrue(app.register(None))
             with patch.object(ui, "Path", return_value=manifest), \
@@ -46,7 +52,7 @@ class GtkSmoke(unittest.TestCase):
                     GLib.MainContext.default().iteration(False)
                 self.assertEqual(app.window.get_title(), ui.translator(lang)("OpiArch Control Center"))
                 self.assertEqual(app.choice.get_selected(), 1)
-                self.assertEqual(app.stack.get_pages().get_n_items(), 2)
+                self.assertEqual(app.stack.get_pages().get_n_items(), 12 if app.has_management else 2)
                 app.window.set_default_size(360, 600)
                 app.plan(False)
                 self.assertIn("fish", app.summary.get_text())
@@ -70,6 +76,13 @@ class GtkSmoke(unittest.TestCase):
                 app.window.set_default_size(900, 700)
                 app.stack.set_visible_child_name("system")
                 self.assertIsNotNone(app.system_info.get_first_child())
+                if app.has_management:
+                    app.stack.set_visible_child_name("performance")
+                    self.assertIsNotNone(app.timer)
+                    self.assertIsNotNone(app.pages["performance"].get_first_child())
+                    app.stack.set_visible_child_name("diagnostics")
+                    self.assertIsNone(app.timer)
+                    self.assertIsNotNone(app.pages["diagnostics"].get_first_child())
                 app.window.destroy()
             app.quit()
 

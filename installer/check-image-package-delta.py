@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 REQUIRED = {"kitty-terminfo", "ncurses", "kbd", "fastfetch"}
-LOCAL = {"linux-opiarch": "7.3.8-2", "uboot-opiarch": "2026.01-3", "opiarch-branding": "0.1.0-3"}
+LOCAL = {"linux-opiarch": "7.3.8-2", "uboot-opiarch": "2026.01-3", "opiarch-branding": "0.1.0-4"}
 
 
 def parse_inventory(text):

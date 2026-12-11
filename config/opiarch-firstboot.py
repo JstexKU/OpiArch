@@ -34,7 +34,11 @@ CONSOLE_FONTS = (("latarcyrheb-sun32", "32 px"), ("ter-v32n", "32 px"),
 
 
 def run(*args, input=None, check=True):
-    return subprocess.run(args, input=input, text=True, check=check)
+    program, *arguments = args
+    if not Path(program).is_absolute():
+        program = "/usr/bin/" + program
+    output = globals().get("_COMMAND_STDOUT")
+    return subprocess.run([program, *arguments], input=input, text=True, check=check, stdout=output)
 
 
 def atomic(path, content, mode=0o600):
@@ -281,7 +285,7 @@ def set_console_font(font):
     update_vconsole({"FONT": font})
 
 
-def settings(host, locale, zone, keymap):
+def validate_settings(host, locale, zone, keymap):
     host = hostname(host)
     zone = normalize_timezone(zone)
     if not re.fullmatch(r"[a-z]{2,3}_[A-Z]{2}\.UTF-8", locale):
@@ -304,8 +308,14 @@ def settings(host, locale, zone, keymap):
     if not any(p.name in (keymap + ".map", keymap + ".map.gz", keymap + ".map.zst")
                for p in Path("/usr/share/kbd/keymaps").rglob("*")):
         raise ValueError("keymap not installed")
+    return host, locale, zone, keymap, lines, matches[0]
+
+
+def settings(host, locale, zone, keymap):
+    host, locale, zone, keymap, lines, index = validate_settings(host, locale, zone, keymap)
     ensure_pacman_keyring()
-    lines[matches[0]] = wanted
+    locale_gen = Path("/etc/locale.gen")
+    lines[index] = locale + " UTF-8"
     atomic(locale_gen, "\n".join(lines) + "\n", 0o644)
     run("locale-gen")
     atomic(Path("/etc/locale.conf"), f"LANG={locale}\n", 0o644)

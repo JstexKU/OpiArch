@@ -125,3 +125,7 @@ Next: integrate the closed-gate public stack, refresh pinned rootfs inputs with 
 ## OPI-011A — working branding
 
 Version 0.1.0-2 was published in Base/Touch by [CI 48859447247](https://github.com/JstexKU/OpiArch/actions/runs/48859447247). Version 0.1.0-3 adds signed Fastfetch, local Bash/Fish banners, desktop defaults and login branding, and a separate graphical initramfs for Touch. Base starts in text mode. The [branding documentation](branding/README.md) describes the diagnostic and stock boot entries. Candidate image acceptance follows the image-refresh checks. Hardware validation and trademark review remain release gates.
+
+## OPI-011B — modular management
+
+Common management registry and JSON protocol for Control Center, Config TUI and CLI. Desktop changes retain existing Polkit controls. Storage, bootloader, update and snapshot capabilities expose current status. Read the [management guide](docs/management.md). Live display/input acceptance remains on the hardware checklist.

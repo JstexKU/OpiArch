@@ -24,7 +24,7 @@ docker run --rm --platform linux/arm64 --network none \
     printf "\nPKGDEST=/home/opiarch-packager\nPKGEXT=.pkg.tar.zst\n" >> ci-makepkg.conf
     chown -R opiarch-packager:opiarch-packager /home/opiarch-packager
     runuser -u opiarch-packager -- env HOME=/home/opiarch-packager makepkg --config ./ci-makepkg.conf --noconfirm --nodeps
-    pkg=opiarch-branding-0.1.0-3-any.pkg.tar.zst
-    test "$(pacman -Qp "$pkg")" = "opiarch-branding 0.1.0-3"
+    pkg=opiarch-branding-0.1.0-4-any.pkg.tar.zst
+    test "$(pacman -Qp "$pkg")" = "opiarch-branding 0.1.0-4"
     install -m644 "$pkg" /out/"$pkg"
   '

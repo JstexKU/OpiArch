@@ -1,0 +1,74 @@
+# SPDX-License-Identifier: GPL-3.0-only
+"""OpiArch management for local terminals, SSH and JSON consumers."""
+import argparse
+import json
+import subprocess
+import sys
+
+from .core import Error, EXIT, VERSION, response
+from .registry import MODULES, dispatch
+
+
+class Parser(argparse.ArgumentParser):
+    def error(self, message):
+        raise Error("INVALID_ARGUMENT")
+
+
+def main(argv=None):
+    parser = Parser(description=__doc__, allow_abbrev=False)
+    parser.add_argument("--version", action="version", version=VERSION)
+    parser.add_argument("--json", action="store_true", help="emit the versioned response envelope")
+    parser.add_argument("module", choices=("modules", "capabilities", *MODULES))
+    parser.add_argument("operation", nargs="?", default="status")
+    parser.add_argument("--profile", default=argparse.SUPPRESS)
+    parser.add_argument("--group", dest="groups", action="append", default=argparse.SUPPRESS)
+    parser.add_argument("--confirm", dest="token", default=argparse.SUPPRESS, metavar="PLAN_TOKEN")
+    parser.add_argument("--install", action="store_true", default=argparse.SUPPRESS)
+    parser.add_argument("--polkit", action="store_true", default=argparse.SUPPRESS)
+    parser.add_argument("--interactive", action="store_true", default=argparse.SUPPRESS)
+    for name in ("host", "locale", "timezone", "keymap", "setting", "value", "output"):
+        parser.add_argument("--" + name, default=argparse.SUPPRESS)
+    parser.add_argument("--format", choices=("txt", "json"), default=argparse.SUPPRESS)
+
+    argv = list(sys.argv[1:] if argv is None else argv)
+    machine = "--json" in argv
+    module = operation = None
+    try:
+        args = vars(parser.parse_args(argv))
+        module, operation = args.pop("module"), args.pop("operation")
+        args.pop("json")
+        if module == "desktop" and operation in {"plan", "apply"}:
+            args.setdefault("groups", [])
+        if module == "diagnostics" and operation in {"report", "export"}:
+            allowed = {"format", "output"} if operation == "export" else {"format"}
+            if args.keys() - allowed or (operation == "export" and not args.get("output")):
+                raise Error("INVALID_ARGUMENT")
+        data = dispatch(module, operation, args)
+        if machine:
+            print(json.dumps(response(module, operation, data=data), ensure_ascii=False))
+        elif module == "diagnostics" and operation == "report" and "report" in data:
+            print(data["report"], end="")
+        else:
+            print(json.dumps(data, ensure_ascii=False, indent=2))
+        return 0
+    except (TypeError, KeyError):
+        # Invalid operation parameters are never interpolated into output.
+        error = Error("INVALID_ARGUMENT")
+    except Error as exc:
+        error = exc
+    except subprocess.TimeoutExpired:
+        error = Error("TIMEOUT")
+    except KeyboardInterrupt:
+        error = Error("CANCELLED")
+    except (OSError, ValueError, subprocess.SubprocessError):
+        error = Error("OPERATION_FAILED")
+    result = response(module, operation, error=error)
+    if machine:
+        print(json.dumps(result, ensure_ascii=False))
+    else:
+        print(f'{error.code}: {result["error"]["message"]["en"]}', file=sys.stderr)
+    return EXIT[error.code]
+
+
+if __name__ == "__main__":
+    sys.exit(main())

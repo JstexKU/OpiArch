@@ -4,6 +4,7 @@
 import argparse
 import configparser
 import fcntl
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -30,7 +31,10 @@ PRESETS = {"server": ("cli", ["console"]), "tablet": ("phosh", ["sound", "touch"
 
 
 def run(*args, check=True, **kwargs):
-    return subprocess.run(args, check=check, **kwargs)
+    program, *arguments = args
+    if not Path(program).is_absolute():
+        program = "/usr/bin/" + program
+    return subprocess.run([program, *arguments], check=check, **kwargs)
 
 
 def read(path):
@@ -197,14 +201,30 @@ def apply_locked(result, *, allow_install=False, noninteractive=False):
     return result
 
 
-def apply(profile, groups=(), *, allow_install=False, noninteractive=False):
+def public_profile():
+    return read(PUBLIC) if PUBLIC.is_file() else {"profile": "cli", "activation": "first-boot settings pending"}
+
+
+def reviewed_plan(result):
+    fields = {"current_profile": public_profile(), "missing_packages": missing_packages(result)}
+    encoded = json.dumps(result | fields, sort_keys=True, separators=(",", ":")).encode()
+    return result | fields | {"plan_token": hashlib.sha256(encoded).hexdigest()}
+
+
+def apply(profile, groups=(), *, allow_install=False, noninteractive=False, plan_token=None):
     if os.geteuid() != 0:
         raise ValueError("root authorization required")
     if not ADMIN.is_file() or not COMPLETE.is_file():
         raise ValueError("complete administrator and first-boot settings first")
-    result = plan(profile, groups)
     with (STATE / "lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        result = plan(profile, groups)
+        if plan_token is not None:
+            current_plan = reviewed_plan(result)
+            if current_plan["plan_token"] != plan_token or bool(current_plan["missing_packages"]) != allow_install:
+                raise ValueError("OPIARCH_STALE_PLAN")
+            if Path("/var/lib/pacman/db.lck").exists():
+                raise BlockingIOError("resource temporarily unavailable")
         return apply_locked(result, allow_install=allow_install, noninteractive=noninteractive)
 
 
@@ -230,6 +250,7 @@ def main():
         if command == "apply":
             p.add_argument("--confirm", action="store_true", required=True)
             p.add_argument("--install", action="store_true")
+            p.add_argument("--plan-token")
             p.add_argument("--noninteractive", action="store_true")
     args = parser.parse_args()
     try:
@@ -239,19 +260,17 @@ def main():
             run("/usr/bin/opiarch-inventory")
             return
         elif args.command == "status":
-            result = read(PUBLIC) if PUBLIC.is_file() else {
-                "profile": "cli", "activation": "first-boot settings pending"}
+            result = public_profile()
         elif args.command == "firstboot":
             firstboot()
             return
         elif args.command == "plan":
-            result = plan(args.profile, args.group)
-            result["missing_packages"] = missing_packages(result)
+            result = reviewed_plan(plan(args.profile, args.group))
         else:
             if args.noninteractive and not args.install:
                 raise ValueError("noninteractive requires explicit network installation")
             result = apply(args.profile, args.group, allow_install=args.install,
-                           noninteractive=args.noninteractive)
+                           noninteractive=args.noninteractive, plan_token=args.plan_token)
         print(json.dumps(result, indent=2))
     except (OSError, ValueError, KeyError, subprocess.CalledProcessError) as exc:
         parser.exit(1, f"ERROR: {exc}\n")

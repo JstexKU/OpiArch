@@ -6,7 +6,7 @@
 
 **Независимая система на основе Arch Linux ARM для Orange Pi**
 
-[Фирменное оформление и диагностическая загрузка](branding/README.ru.md)
+[Фирменное оформление и диагностическая загрузка](branding/README.ru.md) · [Control Center и команды управления](docs/management.ru.md)
 
 [![Лицензия](https://img.shields.io/badge/license-GPL--3.0--only-blue)](LICENSE)
 [![Плата](https://img.shields.io/badge/target-Orange%20Pi%203B%20v2.1-orange)](boards/orangepi-3b/README.md)

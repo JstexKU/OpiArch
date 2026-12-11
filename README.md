@@ -6,7 +6,7 @@
 
 **An independent Arch Linux ARM-based system for Orange Pi**
 
-[Branding and diagnostic boot](branding/README.md)
+[Branding and diagnostic boot](branding/README.md) · [Control Center and management CLI](docs/management.md)
 
 [![License](https://img.shields.io/badge/license-GPL--3.0--only-blue)](LICENSE)
 [![Target](https://img.shields.io/badge/target-Orange%20Pi%203B%20v2.1-orange)](boards/orangepi-3b/README.md)

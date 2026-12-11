@@ -13,6 +13,7 @@ import tempfile
 
 LIB = Path("/usr/lib/opiarch")
 BIN = Path("/usr/bin")
+MANAGEMENT = BIN / "opiarchctl"
 
 
 def load(name, path):
@@ -110,6 +111,19 @@ class Center:
     def tr(self, en, ru):
         return self.ui.tr(en, ru)
 
+    def management(self, *args, timeout=30):
+        result = subprocess.run([str(MANAGEMENT), "--json", *args], stdout=subprocess.PIPE,
+                                text=True, timeout=timeout)
+        reply = json.loads(result.stdout)
+        if not reply["ok"]:
+            error = reply["error"]
+            raise ValueError(error["message"]["ru" if self.ui.ru else "en"])
+        return reply["data"]
+
+    def managed_view(self, module):
+        data = self.management(module, "status")
+        self.view(module, json.dumps(data, ensure_ascii=False, indent=2))
+
     def view(self, title, output):
         # Private transient file; no persistent diagnostic or secret logs.
         with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8") as file:
@@ -143,6 +157,13 @@ class Center:
             "reboot": self.tr("Reboot? All sessions will disconnect.", "Перезагрузить? Все сеансы будут отключены."),
             "poweroff": self.tr("Power off? Physical access may be required to restart.", "Выключить? Для запуска может потребоваться физический доступ."),
         }
+        if key in {"bt_on", "bt_off"} and MANAGEMENT.is_file():
+            value = "on" if key == "bt_on" else "off"
+            plan = self.management("network", "plan-bluetooth", "--value", value)
+            if self.ui.confirm(warnings[key] + "\n" + str(plan["current"]) + " → " + value):
+                self.management("network", "apply-bluetooth", "--value", value, "--confirm", plan["plan_token"])
+                self.ui.message("Operation completed.", "Операция завершена.")
+            return
         self.execute(WRITE[key], warnings[key], guard=key == "upgrade")
 
     def system(self, key):
@@ -169,10 +190,15 @@ class Center:
         elif key == "keymap":
             layout = self.ui.search(self.tr("Console layout", "Раскладка консоли"), self.frontend.keymap_choices(),
                                     ["us", "ru", "de"], layout)
+        args = ("--host", host, "--locale", locale, "--timezone", zone, "--keymap", layout)
+        plan = self.management("regional", "plan", *args) if MANAGEMENT.is_file() else None
         if self.ui.confirm(self.tr("Apply system settings?", "Применить системные настройки?") +
                            f"\n{host}\n{locale}\n{zone}\n{layout}"):
-            with self.base.locked():
-                self.base.settings(host, locale, zone, layout)
+            if plan is not None:
+                self.management("regional", "apply", *args, "--confirm", plan["plan_token"], timeout=None)
+            else:
+                with self.base.locked():
+                    self.base.settings(host, locale, zone, layout)
             self.ui.message("Applied. A new login may be needed.", "Применено. Может потребоваться повторный вход.")
 
     def network(self):
@@ -207,6 +233,19 @@ class Center:
         for i, group in enumerate(groups, 1):
             args += [str(i), group + ": " + ", ".join(groups_data[group]), "on" if group in status.get("groups", []) else "off"]
         chosen = self.frontend.checklist_values(groups, self.ui.dialog("--separate-output", *args))
+        selection = ["--profile", profile, *[v for group in chosen for v in ("--group", group)]]
+        if MANAGEMENT.is_file():
+            plan = self.management("desktop", "plan", *selection)
+            missing = plan["missing_packages"]
+            warning = self.tr("Apply profile? Missing packages require a full signed upgrade.",
+                              "Применить профиль? Для недостающих пакетов нужно полное подписанное обновление.")
+            current = plan["current"].get("profile", "?")
+            if self.ui.confirm(warning + "\n" + current + " → " + profile + "\n" + ", ".join(missing)):
+                install = ["--install", "--interactive"] if missing else []
+                self.management("desktop", "apply", *selection, "--confirm", plan["plan_token"],
+                                *install, timeout=None)
+                self.ui.message("Profile applied. Reboot when ready.", "Профиль применён. Перезагрузитесь, когда будете готовы.")
+            return
         result = self.desktop.plan(profile, chosen)
         missing = self.desktop.missing_packages(result)
         args = ["opiarch-desktop", "apply", "--profile", profile, "--confirm"]
@@ -228,6 +267,11 @@ class Center:
                 self.base.atomic(path, parallel_config(path.read_text(), count), 0o644)
 
     def report(self):
+        if MANAGEMENT.is_file():
+            data = self.management("diagnostics", "report", "--format", "txt")
+            self.view(self.tr("Redacted diagnostic report", "Диагностический отчёт без персональных данных"),
+                      data["report"])
+            return
         parts = []
         for key in ("inventory", "system", "time", "network", "routes", "failed", "packages", "disks", "zram"):
             p = subprocess.run(command(READ[key]), stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
@@ -237,7 +281,7 @@ class Center:
 
     def menus(self):
         # Stable action IDs, fully translated labels; no arbitrary commands.
-        return [
+        legacy = [
             ("system", self.tr("System", "Система"), [
                 ("r:system", self.tr("Current settings", "Текущие параметры")), ("r:time", self.tr("Time and NTP", "Время и NTP")),
                 ("s:hostname", self.tr("Hostname", "Имя устройства")), ("s:locale", self.tr("System language", "Язык системы")),
@@ -271,6 +315,49 @@ class Center:
                 ("r:packages", self.tr("Kernel package integrity", "Целостность пакетов ядра")), ("report", self.tr("Local diagnostic report", "Локальный диагностический отчёт"))]),
             ("power", self.tr("Power", "Питание"), [
                 ("w:reboot", self.tr("Reboot", "Перезагрузка")), ("w:poweroff", self.tr("Power off", "Выключение"))])]
+
+        if not MANAGEMENT.is_file():
+            return legacy
+        old = {key: items for key, _, items in legacy}
+        entries = (
+            ("system", "system", ["power"]),
+            ("desktop", "desktop", []),
+            ("updates", "packages", []),
+            ("performance", None, []),
+            ("storage", "storage", []),
+            ("snapshots", None, []),
+            ("network", "network", []),
+            ("bootloader", "hardware", []),
+            ("appearance", None, []),
+            ("diagnostics", "diagnostics", []),
+            ("regional", None, []),
+            ("about", None, []),
+        )
+        labels = {item["id"]: item["name"] for item in self.management("modules")["modules"]}
+        move = {
+            "system": {"s:hostname", "s:locale", "s:zone", "s:keymap", "language", "font"},
+            "storage": {"r:boot", "r:spi-layout", "spi-audit", "spi-backup", "spi-write", "r:zram"},
+        }
+        def items(actions, keys):
+            return [entry for entry in old[actions] if entry[0] in keys]
+
+        lang = "ru" if self.ui.ru else "en"
+        result = []
+        for module, key, extra in entries:
+            actions = [("m:" + module, self.tr("Status", "Текущее состояние"))]
+            actions.extend(item for name in extra for item in old[name])
+            if key:
+                actions.extend(item for item in old[key] if item[0] not in move.get(key, set()))
+            if module == "regional":
+                actions.extend(items("system", move["system"] - {"font"}))
+            elif module == "appearance":
+                actions.extend(items("system", {"font"}))
+            elif module == "bootloader":
+                actions.extend(items("storage", move["storage"] - {"r:zram"}))
+            elif module == "performance":
+                actions.extend(items("storage", {"r:zram"}))
+            result.append((module, labels[module][lang], actions))
+        return result
 
     def spi_action(self, action):
         import uuid
@@ -348,6 +435,8 @@ class Center:
     def dispatch(self, action):
         if action in ("spi-audit", "spi-backup", "spi-write"):
             self.spi_action(action)
+        elif action.startswith("m:"):
+            self.managed_view(action[2:])
         elif action.startswith("r:"):
             self.read(action[2:])
         elif action.startswith("w:"):

@@ -1,0 +1,136 @@
+# SPDX-License-Identifier: GPL-3.0-only
+"""User-session appearance settings. No privileged operations."""
+import fcntl
+import json
+import os
+from pathlib import Path
+
+from .core import Error, digest, localized, require_token, text, tool, unavailable
+
+ASSETS = Path("/usr/share/backgrounds/opiarch")
+WALLPAPERS = ("desktop-dark", "desktop-light", "touch-portrait", "touch-landscape")
+SCHEMA = "org.gnome.desktop.background"
+KEYS = ("picture-uri", "picture-uri-dark")
+
+
+def config():
+    return Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "opiarch"
+
+
+def supported_session():
+    sessions = os.environ.get("XDG_CURRENT_DESKTOP", "").casefold().split(":")
+    if os.geteuid() == 0 or not set(sessions) & {"gnome", "phosh"}:
+        return False
+    if not os.environ.get("DBUS_SESSION_BUS_ADDRESS"):
+        return False
+    schemas = tool("gsettings", "list-schemas", optional=True)
+    return bool(schemas and SCHEMA in schemas.splitlines())
+
+
+def current_wallpaper():
+    return {key: tool("gsettings", "get", SCHEMA, key) for key in KEYS}
+
+
+def greeting_supported():
+    profile = text("/etc/profile.d/opiarch-branding.sh") or ""
+    fish = text("/usr/share/fish/vendor_conf.d/opiarch-branding.fish") or ""
+    return "quiet-login" in profile and "quiet-login" in fish
+
+
+def status():
+    graphic = supported_session()
+    ui_theme = tool("gsettings", "get", "org.gnome.desktop.interface", "color-scheme",
+                    optional=True) if graphic else None
+    return {
+        "session": os.environ.get("XDG_CURRENT_DESKTOP"), "wallpaper": current_wallpaper() if graphic else None,
+        "wallpapers": {name: str(ASSETS / (name + ".svg")) for name in WALLPAPERS
+                       if (ASSETS / (name + ".svg")).is_file()},
+        "theme_preference": ui_theme, "fastfetch_installed": Path("/usr/bin/fastfetch").is_file(),
+        "local_greeting_enabled": not (config() / "quiet-login").exists() if os.geteuid() != 0 else None,
+        "console_current": [line for line in (text("/etc/vconsole.conf") or "").splitlines()
+                            if line.startswith("FONT=")],
+        "console_fonts": [p.name.removesuffix(".gz").removesuffix(".psfu").removesuffix(".psf")
+                          for p in sorted(Path("/usr/share/kbd/consolefonts").glob("*.psf*"))],
+        "capabilities": {
+            "wallpaper": {"available": True} if graphic else unavailable(
+                "Select a wallpaper through your desktop settings in this session.",
+                "В этой сессии выберите обои в настройках рабочего окружения."),
+            "greeting": {"available": True} if os.geteuid() != 0 and greeting_supported() else unavailable(
+                "The local greeting setting requires branding 0.1.0-4 and a user session.",
+                "Для настройки приветствия нужны оформление 0.1.0-4 и пользовательская сессия."),
+            "console_font": unavailable("The existing console setting is available from a Linux VT.",
+                                        "Настройка доступна в opiarch-config из Linux VT."),
+        },
+    }
+
+
+def plan(setting, value):
+    if os.geteuid() == 0:
+        raise Error("NOT_AUTHORIZED")
+    if setting == "greeting":
+        if not greeting_supported():
+            raise Error("NOT_INSTALLED")
+        if value not in ("on", "off"):
+            raise Error("INVALID_ARGUMENT")
+        current = "off" if (config() / "quiet-login").exists() else "on"
+    elif setting == "wallpaper":
+        if not supported_session():
+            raise Error("UNSUPPORTED")
+        file = Path(value) if value not in WALLPAPERS else ASSETS / (value + ".svg")
+        try:
+            if not file.is_absolute() or not file.is_file():
+                raise Error("INVALID_ARGUMENT")
+            value = file.resolve(strict=True).as_uri()
+        except OSError:
+            raise Error("INVALID_ARGUMENT") from None
+        current = current_wallpaper()
+    else:
+        raise Error("INVALID_ARGUMENT")
+    record = {"setting": setting, "current": current, "proposed": value}
+    return record | {"plan_token": digest(record), "authorization": "user", "requires_reboot": False,
+                     "rollback": {"available": False}, "affected": [setting], "warnings": (
+                         [localized("The change applies to new login sessions.", "Изменение применяется при новом входе.")]
+                         if setting == "greeting" else [])}
+
+
+def apply(setting, value, token):
+    require_token(token)
+    if os.geteuid() == 0:
+        raise Error("NOT_AUTHORIZED")
+    folder = config()
+    folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+    fd = os.open(folder / "management.lock", os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
+    with os.fdopen(fd, "r+") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise Error("BUSY") from None
+        planned = plan(setting, value)
+        if planned["plan_token"] != token:
+            raise Error("STALE_PLAN")
+        if setting == "greeting":
+            flag = folder / "quiet-login"
+            if value == "off":
+                fd = os.open(flag, os.O_CREAT | os.O_NOFOLLOW | os.O_WRONLY, 0o600)
+                os.close(fd)
+            else:
+                flag.unlink(missing_ok=True)
+            verified = flag.exists() == (value == "off")
+        else:
+            uri = json.dumps(planned["proposed"])
+            # GSettings prints quoted strings in GVariant notation.
+            changed = []
+            try:
+                for key in KEYS:
+                    tool("gsettings", "set", SCHEMA, key, uri)
+                    changed.append(key)
+                verified = all(value.strip("'\"") == planned["proposed"] for value in current_wallpaper().values())
+                if not verified:
+                    raise Error("OPERATION_FAILED")
+            except Error:
+                for key in reversed(changed):
+                    tool("gsettings", "set", SCHEMA, key, planned["current"][key], optional=True)
+                raise
+        if not verified:
+            raise Error("OPERATION_FAILED")
+    return {"setting": setting, "verified": True, "requires_reboot": False}

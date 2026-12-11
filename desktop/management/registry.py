@@ -1,0 +1,103 @@
+# SPDX-License-Identifier: GPL-3.0-only
+"""Static modules and explicit operation dispatch."""
+from dataclasses import dataclass
+from pathlib import Path
+import os
+
+from . import appearance, desktop, devices, diagnostics, regional, system
+from .core import Error, SCHEMA_VERSION, VERSION, localized
+
+
+@dataclass(frozen=True)
+class Module:
+    id: str
+    en: str
+    ru: str
+    collector: object
+    components: tuple = ()
+    extra: tuple = ()
+
+    def metadata(self):
+        missing = [path for path in self.components if not Path(path).is_file()]
+        return {"id": self.id, "version": 1, "name": localized(self.en, self.ru),
+                "available": not missing, "missing_components": missing,
+                "operations": {"status": "read-only", **dict(self.extra)}}
+
+
+def about():
+    packages = system.pacman_packages()
+    return {"project": "OpiArch", "system_version": (system.inventory(optional=True) or {}).get("os_version"),
+            "stage": "engineering" if system.image_commit() else None,
+            "control_center_version": packages["opiarch-control-center"],
+            "backend_version": VERSION, "api_version": SCHEMA_VERSION,
+            "branding_version": packages["opiarch-branding"], "architecture": os.uname().machine,
+            "git_commit": system.image_commit(), "license": "GPL-3.0-only", "logo_status": "working mark",
+            "logo": "/usr/share/opiarch/branding/logo.svg",
+            "repository": "https://github.com/JstexKU/OpiArch",
+            "roadmap": "https://github.com/JstexKU/OpiArch/blob/main/ROADMAP.md",
+            "documentation": "https://github.com/JstexKU/OpiArch/tree/main/docs",
+            "upstream": ["Arch Linux ARM", "Linux", "U-Boot", "GTK", "Libadwaita"],
+            "warnings": [localized("Trademark review is required before public release.",
+                                   "Перед публичным релизом нужна проверка товарного знака.")]}
+
+
+MODULES = {mod.id: mod for mod in (
+    Module("system", "System", "Система", system.system, ("/usr/bin/opiarch-inventory",)),
+    Module("desktop", "Desktop and applications", "Окружение и приложения", desktop.status, (desktop.DESKTOP,),
+           (("presets", "read-only"), ("plan", "read-only"), ("apply", "admin"))),
+    Module("updates", "Updates", "Обновления", system.updates, ("/usr/bin/pacman",)),
+    Module("performance", "Performance and power", "Производительность и питание", system.performance),
+    Module("storage", "Storage", "Накопители", devices.storage),
+    Module("snapshots", "Snapshots and recovery", "Снимки и восстановление", devices.snapshots),
+    Module("network", "Network and connectivity", "Сеть и подключения", devices.network,
+           extra=(("plan-bluetooth", "read-only"), ("apply-bluetooth", "root"))),
+    Module("bootloader", "Bootloader and firmware", "Загрузчик и микропрограммы", devices.bootloader,
+           ("/usr/bin/opiarch-boot",)),
+    Module("appearance", "Appearance", "Персонализация", appearance.status,
+           extra=(("plan", "read-only"), ("apply", "user"))),
+    Module("diagnostics", "Diagnostics", "Диагностика", diagnostics.report,
+           extra=(("report", "read-only"), ("export", "user"))),
+    Module("regional", "Regional settings", "Региональные настройки", system.regional,
+           extra=(("plan", "read-only"), ("apply", "root"))),
+    Module("about", "About OpiArch", "Об OpiArch", about),
+)}
+
+
+def dispatch(module, action, options):
+    if module in {"modules", "capabilities"}:
+        if action != "status" or options:
+            raise Error("INVALID_ARGUMENT")
+        return {"modules": [m.metadata() for m in MODULES.values()]}
+    entry = MODULES.get(module)
+    if entry is None:
+        raise Error("INVALID_ARGUMENT")
+    metadata = entry.metadata()
+    if action not in metadata["operations"]:
+        raise Error("UNSUPPORTED")
+    if action == "status" and options:
+        raise Error("INVALID_ARGUMENT")
+    if not metadata["available"]:
+        raise Error("NOT_INSTALLED")
+    if action == "status" and not options:
+        return entry.collector()
+    if module == "desktop" and action == "presets" and not options:
+        return desktop.presets()
+    if module == "desktop" and action in {"plan", "apply"}:
+        return (desktop.plan if action == "plan" else desktop.apply)(**options)
+    if module == "appearance" and action in {"plan", "apply"}:
+        return (appearance.plan if action == "plan" else appearance.apply)(**options)
+    if module == "network" and action == "plan-bluetooth":
+        return devices.plan_bluetooth(**options)
+    if module == "network" and action == "apply-bluetooth":
+        return devices.apply_bluetooth(**options)
+    if module == "regional" and action in {"plan", "apply"}:
+        return (regional.plan if action == "plan" else regional.apply)(**options)
+    if module == "diagnostics" and action in {"report", "export"}:
+        fmt = options.get("format", "json")
+        report = diagnostics.report()
+        rendered = diagnostics.render(report, fmt)
+        if action == "export":
+            diagnostics.export(options["output"], rendered)
+            return {"written": True, "format": fmt, "redacted": True}
+        return report if fmt == "json" else {"report": rendered, "redacted": True}
+    raise Error("INVALID_ARGUMENT")
