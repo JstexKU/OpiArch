@@ -13,10 +13,13 @@ case "$variant" in base|touch) ;; *) exit 2 ;; esac
 input="$repo/sd-input"
 output="$repo/sd-output"
 mkdir -p "$output"
+mode="${2:-accepted}"
 archive="$input/opiarch-$variant-aarch64.rootfs.tar.zst"
-test -f "$archive" && test ! -L "$archive"
-(cd "$input"; sha256sum -c SHA256SUMS)
-case "${2:-accepted}" in
+if [[ "$mode" != engineering ]]; then
+    test -f "$archive" && test ! -L "$archive"
+    (cd "$input"; sha256sum -c SHA256SUMS)
+fi
+case "$mode" in
     accepted)
         test "$(cat "$input/git-commit.txt")" = bd759bdc75521ba03028e9726cf98689872d203a
         ;;
@@ -27,6 +30,7 @@ case "${2:-accepted}" in
         cp "$input/input-artifact.txt" "$output/refresh-input-artifact.txt"
         cp "$input/packages.txt" "$output/packages.txt"
         ;;
+    engineering) ;;
     *) exit 2 ;;
 esac
 size=$(python3 -c 'import json,sys; print(json.load(open("installer/rootfs-inputs.json"))["variants"][sys.argv[1]]["image_gib"])' "$variant")
@@ -81,12 +85,15 @@ mount -o subvol=@home,compress=zstd:3 "$rootpart" "$root/home"
 mount -o subvol=@log,compress=zstd:3 "$rootpart" "$root/var/log"
 mount -o subvol=@cache,compress=zstd:3 "$rootpart" "$root/var/cache"
 mount -o subvol=@snapshots,compress=zstd:3 "$rootpart" "$root/.snapshots"
-# Restore metadata present in the accepted container-export archive.
-# Export itself is not proof of original package xattrs/ACLs; audit remains required.
-zstd -dc "$archive" | tar --extract --file=- --directory="$root" \
-    --numeric-owner --same-owner --same-permissions --acls --xattrs --xattrs-include='*'
+# Restore metadata present in the accepted input.
+if [[ "$mode" == engineering ]]; then
+    bash installer/stage-engineering-root.sh "$variant" "$work" "$output"
+else
+    zstd -dc "$archive" | tar --extract --file=- --directory="$root" \
+        --numeric-owner --same-owner --same-permissions --acls --xattrs --xattrs-include='*'
+fi
 bash scripts/clean-rootfs.sh "$root"
-if [[ "${2:-accepted}" == physical-fix ]]; then
+if [[ "$mode" != accepted ]]; then
     test -s "$root/usr/lib/firmware/regulatory.db" || test -s "$root/usr/lib/firmware/regulatory.db.zst" || test -s "$root/usr/lib/firmware/regulatory.db.xz"
     cmp config/opiarch-firstboot.py "$root/usr/lib/opiarch/firstboot-core.py"
     cmp desktop/firstboot-entry.py "$root/usr/bin/opiarch-firstboot"
@@ -216,7 +223,11 @@ sgdisk --verify "$image" > "$output/expanded-gpt-check.txt"
 cmp -n "$uboot_bytes" -i 32768:0 "$image" "$work/sd-uboot"
 echo "PASS: compact image capacity, preserved bootloader and repeatable expansion"
 git -c safe.directory="$repo" rev-parse HEAD > "$output/git-commit.txt"
-cp "$repo/installer/rootfs-inputs.json" "$output/rootfs-inputs.json"
-printf '%s\n' 'Unsigned engineering image candidate. Loop expansion and minimum available capacity checked; physical boot, metadata audit, migration writes and release signing pending. Do not write to reference media.' > "$output/STATUS.txt"
+if [[ "$mode" == engineering ]]; then
+    printf '%s\n' 'Unsigned PR #11 engineering image. CI file checks and loop expansion only. Physical boot, OTP, durability and anti-rollback pending. SPI write gates closed.' > "$output/STATUS.txt"
+else
+    cp "$repo/installer/rootfs-inputs.json" "$output/rootfs-inputs.json"
+    printf '%s\n' 'Unsigned engineering image candidate. Loop expansion and minimum available capacity checked; physical boot, metadata audit, migration writes and release signing pending. Do not write to reference media.' > "$output/STATUS.txt"
+fi
 (cd "$output"; sha256sum -- * > SHA256SUMS; sha256sum -c SHA256SUMS)
 echo "PASS: SD image GPT, embedded SD U-Boot readback, FAT32, Btrfs subvolumes, boot files, identity checks and filesystem checks"

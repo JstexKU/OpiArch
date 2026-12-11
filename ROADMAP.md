@@ -58,3 +58,5 @@ SPI-WRITE baseline 8e3d2ad: all six CI passed. Offline layout evidence and unsig
 2026-12-09: b9e635c CI 6/6 PASS (SPI 34/34); owner-reported original FIT/GPT layout recorded with fixed minimal update erase ceiling 0x1b2000. [Evidence](docs/spi-layout-review.md). Old environment not approved; independent Codex review pending. No signer enrolled, no write authorized.
 
 Independent SPI audit [PR #3](https://github.com/JstexKU/OpiArch/pull/3), hardening [Draft PR #4](https://github.com/JstexKU/OpiArch/pull/4). Signer enrollment and physical writes remain NO-GO; exact candidate sidecars pinned, independent physical write gate disabled. Further physical evidence and independent acceptance pending.
+
+**Draft PR #11 engineering SD candidate.** See the [engineering build guide](docs/engineering-sd.md) for Base and Touch with a matched kernel and Rockchip OTP module. Physical acceptance and SPI write authorization remain gated.

@@ -83,6 +83,12 @@ temporary_backend() {
 
 evidence_probe() {
     local code
+    if [[ -z $bundle ]]; then
+        local installed=/usr/lib/opiarch/spi-evidence.py
+        [[ -f $installed && ! -L $installed && $(capture stat -c '%u:%a' "$installed") == 0:644 ]] || return 1
+        timeout 60 python3 -I -S -B "$installed" "$@" 2>/dev/null
+        return $?
+    fi
     code=$(bundle_source bootloader/opiarch-spi-evidence.py) || return 1
     printf %s "${code%.}" | timeout 60 python3 -I -S -B - "$@" 2>/dev/null
 }

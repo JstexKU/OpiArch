@@ -207,3 +207,5 @@ SPI independent review pending: [layout evidence and unsigned authorization](doc
 Owner-reported SPI FIT/GPT layout recorded; fixed engineering update erase ceiling 0x1b2000, preserve all later bytes and last-sector tail. [Evidence](docs/spi-layout-review.md). No independent Codex report yet; old environment and write approval remain open.
 
 Independent SPI audit [PR #3](https://github.com/JstexKU/OpiArch/pull/3), hardening [Draft PR #4](https://github.com/JstexKU/OpiArch/pull/4). Signer enrollment and physical writes remain NO-GO; exact candidate sidecars pinned, independent physical write gate disabled. Further physical evidence and independent acceptance pending.
+
+**Draft PR #11 engineering SD candidate.** See the [engineering build guide](docs/engineering-sd.md) for Base and Touch with a matched kernel and Rockchip OTP module. Physical acceptance and SPI write authorization remain gated.

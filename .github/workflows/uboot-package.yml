@@ -5,6 +5,8 @@ on:
     paths:
       - 'packaging/uboot-opiarch/**'
       - 'bootloader/opiarch-boot.py'
+      - 'bootloader/opiarch-spi-readonly-qualification.sh'
+      - 'bootloader/opiarch-spi-evidence.py'
       - 'tests/test_bootloader.py'
       - 'scripts/package-uboot.sh'
       - '.github/workflows/uboot-package.yml'

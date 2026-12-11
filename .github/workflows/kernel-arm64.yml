@@ -8,23 +8,47 @@ on:
       - 'tests/check_kernel_package.py'
       - '.github/workflows/kernel-arm64.yml'
   workflow_dispatch:
+    inputs:
+      engineering:
+        description: Build the draft engineering kernel and boot tools
+        type: boolean
+        default: false
 permissions:
   contents: read
+  actions: read
 jobs:
   package:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' || (github.repository == 'JstexKU/OpiArch' && github.ref_type == 'branch' && github.event_name == 'workflow_dispatch' && inputs.engineering)
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 180
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+      - name: Fetch exact U-Boot bytes for the engineering tools package
+        if: inputs.engineering
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir uboot-input
+          artifact=16177464299
+          digest=da23a481cb4a577ec7b019e8f8a10a5c742ab22c65981e98b51507d8288cd6b5
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$artifact/zip" > /tmp/opiarch-uboot.zip
+          echo "$digest  /tmp/opiarch-uboot.zip" | sha256sum -c -
+          unzip -q /tmp/opiarch-uboot.zip -d uboot-input
+          (cd uboot-input; sha256sum -c SHA256SUMS)
+          printf 'artifact_id=%s\nzip_sha256=%s\n' "$artifact" "$digest" > uboot-input-provenance.txt
       - name: Verify inputs and build ARM64 package
         shell: bash
+        env:
+          ENGINEERING: ${{ inputs.engineering }}
         run: |
           set -o pipefail
           mkdir -p build-logs
-          bash scripts/build-kernel-arm64.sh 2>&1 | tee build-logs/build.log
+          args=()
+          if [[ "$ENGINEERING" == true ]]; then args+=(--engineering); fi
+          bash scripts/build-kernel-arm64.sh "${args[@]}" 2>&1 | tee build-logs/build.log
       - name: Preserve unvalidated candidate
         if: success()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -57,16 +81,26 @@ jobs:
           path: kernel-artifacts/
       - name: Verify provenance and package contents
         shell: bash
+        env:
+          ENGINEERING: ${{ inputs.engineering }}
         run: |
           set -euo pipefail
           cd kernel-artifacts
           sha256sum -c SHA256SUMS
           test "$(cat git-commit.txt)" = "$GITHUB_SHA"
           test "$(cat kernelrelease.txt)" = 7.3.8-opiarch-pciefix
+          grep -Fx CONFIG_NVMEM_ROCKCHIP_OTP=m config-built
+          test -s Module.symvers
+          test -s prepared-kbuild.tar.zst
+          grep -F "$(cat kernelrelease.txt) " kbuild-smoke.txt
           shopt -s nullglob
           packages=(linux-opiarch-*.pkg.tar.zst)
           test "${#packages[@]}" -eq 1
-          python3 ../tests/check_kernel_package.py "${packages[0]}" | tee package-validation.txt
+          python3 ../tests/check_kernel_package.py --otp "${packages[0]}" | tee package-validation.txt
+          if [[ "$ENGINEERING" == true ]]; then
+            test -s uboot-opiarch-2026.01-2-aarch64.pkg.tar.zst
+            test -s uboot-input-provenance.txt
+          fi
           sha256sum package-validation.txt >> SHA256SUMS
           sha256sum -c SHA256SUMS
       - name: Upload validated package and provenance
@@ -75,5 +109,5 @@ jobs:
           name: linux-opiarch-arm64-${{ github.sha }}
           path: kernel-artifacts/
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 90
           compression-level: 0
