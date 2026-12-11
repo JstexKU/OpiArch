@@ -287,7 +287,7 @@ class App(Adw.Application):
         point.add_setter(self.split, "collapsed", True)
         point.add_setter(self.split, "show-sidebar", False)
         self.window.add_breakpoint(point)
-        self.navigation.set_filter_func(lambda row: search.get_text().casefold() in row.term)
+        self.navigation.set_filter_func(lambda row: all(term in row.term for term in search.get_text().casefold().split()))
         search.connect("search-changed", lambda *_: self.navigation.invalidate_filter())
         self.navigation.connect("row-activated", self.open_module)
         self.stack.connect("notify::visible-child-name", self.page_changed)
@@ -303,7 +303,8 @@ class App(Adw.Application):
             current = {"desktop": "environment"}.get(name, name)
             row = Gtk.ListBoxRow()
             row.module = current
-            row.term = (title + " " + name).casefold()
+            terms = module.get("search_terms", {})
+            row.term = " ".join((title, name, terms.get("en", ""), terms.get("ru", ""))).casefold()
             label = self.label(title)
             label.set_selectable(False)
             label.set_margin_top(8)

@@ -8,6 +8,22 @@ from . import appearance, desktop, devices, diagnostics, regional, system
 from .core import Error, SCHEMA_VERSION, VERSION, localized
 
 
+SEARCH = {
+    "system": ("kernel board architecture build RAM uptime mount", "ядро плата архитектура сборка память время"),
+    "desktop": ("profile XFCE Phosh Plasma GNOME presets applications", "профиль пресеты программы пакеты"),
+    "updates": ("pacman repositories stable testing signatures keyring", "репозитории подписи ключи обновления"),
+    "performance": ("CPU GPU governor thermal temperature ZRAM swap power", "температура регулятор питание память подкачка"),
+    "storage": ("disk microSD NVMe eMMC USB filesystem migration", "диск раздел файловая система перенос"),
+    "snapshots": ("Btrfs backup restore rollback subvolumes", "резервирование откат восстановление подтома"),
+    "network": ("Wi-Fi wifi Bluetooth Ethernet SSH DNS route IP MAC", "вайфай блютуз подключение маршруты адрес"),
+    "bootloader": ("U-Boot SPI NOR firmware recovery", "прошивка загрузчик восстановление"),
+    "appearance": ("wallpaper theme greeting Fastfetch font", "обои тема приветствие шрифт"),
+    "diagnostics": ("redacted report export TXT JSON", "обезличенный отчёт диагностика экспорт"),
+    "regional": ("hostname locale language timezone keyboard keymap", "имя устройства локаль язык часовой пояс раскладка"),
+    "about": ("license version API Git commit upstream documentation", "лицензия версия коммит документация"),
+}
+
+
 @dataclass(frozen=True)
 class Module:
     id: str
@@ -21,6 +37,7 @@ class Module:
         missing = [path for path in self.components if not Path(path).is_file()]
         return {"id": self.id, "version": 1, "name": localized(self.en, self.ru),
                 "available": not missing, "missing_components": missing,
+                "search_terms": localized(*SEARCH[self.id]),
                 "operations": {"status": "read-only", **dict(self.extra)}}
 
 

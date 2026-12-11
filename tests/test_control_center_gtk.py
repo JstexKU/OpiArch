@@ -77,6 +77,12 @@ class GtkSmoke(unittest.TestCase):
                 app.stack.set_visible_child_name("system")
                 self.assertIsNotNone(app.system_info.get_first_child())
                 if app.has_management:
+                    row = app.navigation.get_first_child()
+                    while row and row.module != "bootloader":
+                        row = row.get_next_sibling()
+                    self.assertIsNotNone(row)
+                    self.assertIn("spi nor", row.term)
+                    self.assertIn("прошивка", row.term)
                     app.stack.set_visible_child_name("performance")
                     self.assertIsNotNone(app.timer)
                     self.assertIsNotNone(app.pages["performance"].get_first_child())
