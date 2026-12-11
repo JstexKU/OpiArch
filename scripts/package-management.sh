@@ -13,7 +13,7 @@ for name in opiarch-management opiarch-control-center; do
     target="$work/$name"
     mkdir "$target"
     cp "$repo/packaging/$name/PKGBUILD" "$target/"
-    cp -a "$repo"/{desktop,config,profiles,docs,branding} "$target/"
+    cp -a --no-preserve=ownership "$repo"/{desktop,config,profiles,docs,branding} "$target/"
     (
         cd "$target"
         if [[ "$mode" == stage ]]; then

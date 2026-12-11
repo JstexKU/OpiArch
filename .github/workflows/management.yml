@@ -3,6 +3,32 @@ on:
   push:
     branches:
       - codex/opi-011b-management
+      - codex/opi-010-spi-final-qualification
+      - main
+    paths:
+      - '.github/workflows/management.yml'
+      - 'desktop/**'
+      - '!desktop/**/*.md'
+      - '!desktop/README.md'
+      - 'config/opiarch-config.py'
+      - 'config/opiarch-firstboot.py'
+      - 'profiles/base/packages.json'
+      - 'branding/profile.sh'
+      - 'branding/fish/**'
+      - 'branding/logo.svg'
+      - 'packaging/opiarch-management/**'
+      - 'packaging/opiarch-control-center/**'
+      - 'packaging/opiarch-branding/**'
+      - 'packaging/management-alpha-overlays.json'
+      - 'scripts/package-management.sh'
+      - 'scripts/migrate-management.py'
+      - 'tests/test_management*.py'
+      - 'tests/test_control_center*.py'
+      - 'tests/test_config*.py'
+      - 'tests/test_desktop.py'
+      - 'tests/test_firstboot.py'
+      - 'tests/test_inventory.py'
+      - 'security/audit-source.py'
   workflow_dispatch:
 permissions:
   contents: read
@@ -14,6 +40,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+          fetch-depth: 0
       - name: Protocol, permissions and console compatibility
         run: |
           set -euo pipefail
@@ -40,6 +67,12 @@ jobs:
           PYTHONPATH="$management/usr/lib/opiarch" python3 -m management.cli --json modules |
             jq -e '.ok and .schema_version == 1 and (.data.modules | length == 12)'
           ! grep -Eq '^depends=.*(gtk4|libadwaita|python-gobject)' packaging/opiarch-management/PKGBUILD
+      - name: Real isolated Pacman migration with signed test packages
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends pacman-package-manager
+          sudo /usr/bin/python3 tests/test_management_migration.py --sign -v
       - name: GTK4 and Libadwaita smoke in English and Russian
         run: |
           set -euo pipefail

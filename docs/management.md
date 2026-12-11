@@ -69,9 +69,41 @@ JSON responses, missing components and preserved privilege boundaries.
 `scripts/package-management.sh stage DIRECTORY` checks the same payload
 assembly used by both PKGBUILDs. `build DIRECTORY` builds the two architecture-
 independent packages in an Arch build environment. Package integration targets
-future OpiArch assembly. Older engineering images contain unmanaged copies of
-some frontend files; use the existing controlled overlay update mechanism or
-a future image assembled with the packages. This stage leaves the accepted
-images and their boot components in place.
+future OpiArch assembly. ### Migrate the accepted Alpha overlay
+
+Use the helper from a verified OpiArch checkout with signed local archives
+from your trusted package pipeline. Run it during a maintenance window
+with other Pacman and OpiArch management operations idle. The configured
+system Pacman keyring must already trust the package signer.
+
+```bash
+sudo /usr/bin/python -I scripts/migrate-management.py install \
+  ./opiarch-management-PACKAGE.pkg.tar.zst \
+  ./opiarch-control-center-PACKAGE.pkg.tar.zst \
+  ./opiarch-branding-PACKAGE.pkg.tar.zst
+```
+
+Supply the adjacent `.sig` files. Omit the branding argument if a compatible
+branding package is already installed. System dependencies must be installed
+before migrating. The helper uses a local Pacman transaction with required
+trusted signatures and no synchronized repositories. It checks every payload
+path against the Pacman database before parking an unowned file. The approved
+overlay paths, exact fingerprints and file modes are pinned to Alpha image
+commit `943810e`.
+
+Modified overlay files stay active by default. To install the packaged version
+while retaining a particular original in the private backup, review the
+difference and pass `--archive-modified usr/…` for that exact path. Conflicts
+with another package, unexpected paths and symlinks stop the migration.
+Subsequent Pacman upgrades preserve local changes to the management JSON
+defaults and dialog theme through package backup metadata.
+
+Backups and a checksum manifest are saved under
+`/var/lib/opiarch/management-migrations/alpha-…`. A failed transaction
+automatically restores unowned files when their paths are free. After an
+interruption, use `sudo /usr/bin/python -I scripts/migrate-management.py restore
+alpha-…` once Pacman is idle. Recovery preserves any package-owned or
+otherwise occupied paths for administrator review. User homes and firstboot
+state are outside the migration.
 
 [Русский](management.ru.md)

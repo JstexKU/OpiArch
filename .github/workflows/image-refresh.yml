@@ -1,6 +1,9 @@
 name: OPI-010 image refresh
 on:
   pull_request:
+    # The frozen candidate is refreshed explicitly after its initial PR run.
+    # Updating a draft that already includes branding must not rebuild images.
+    types: [opened, reopened]
     paths:
       - '.github/workflows/image-refresh.yml'
       - 'scripts/stage-image-refresh-inputs.sh'

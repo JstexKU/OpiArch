@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 pkgname=opiarch-management
 pkgver=0.1.0
-pkgrel=1
+pkgrel=2
 pkgdesc='OpiArch modular management backend and terminal tools'
 arch=('any')
 url='https://github.com/JstexKU/OpiArch'
@@ -11,6 +11,7 @@ optdepends=('btrfs-progs: inspect Btrfs volumes'
             'networkmanager: inspect network device state'
             'bluez-utils: manage Bluetooth controllers'
             'polkit: desktop authorization on graphical systems')
+backup=('usr/share/opiarch/packages.json' 'usr/share/opiarch/desktop-profiles.json' 'usr/share/opiarch/dialogrc')
 package() {
     cd "$startdir"
     install -d "$pkgdir/usr"
