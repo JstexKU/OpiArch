@@ -4,6 +4,30 @@
 
 The collector gathers diagnostics on Orange Pi 3B v2.1 during an existing RAM Recovery session. It produces a sanitized A–G report on stdout. It reads NOR through `/dev/mtd0ro`, queries the system and inspects existing paths. It creates no report file, backup, journal, directory, approval or key. A report cannot qualify SPI writes or key enrollment.
 
+## Engineering results A–G
+
+The December 11, 2026 observations are scoped to one reference Orange Pi 3B v2.1. The board used engineering Touch `653d148` and RAM Recovery `1c44953`. A, B, C and F were repeated after installing the verified backend from `f6cd94cd4a99cbfc538364eae190cee48370fcf5`. The checks took place across separate sessions.
+
+| Stage | Result | Verified scope |
+| --- | --- | --- |
+| A · Recovery and installed backend | PASS | RAM Recovery and the expected microSD boot were confirmed. The installed backend reported all SPI write gates closed on two checks. |
+| B · Isolation | PASS | 13/13 checks covered 14 mount namespaces and 15 rooted views. The result is a point-in-time observation. |
+| C · NOR | PASS | Two complete 16 MiB reads via `/dev/mtd0ro` matched each other and the saved Linux MTD original. |
+| D · Board identity | PASS | The Rockchip OTP driver bound on Touch `653d148`. Two Linux reads of the ID cell matched the independent MaskROM RAM Recovery reference for the same board. |
+| E · Durability and rollback | PASS | A synthetic receipt on a separate ext4 USB volume survived orderly shutdown, cold boot and rollback of a test Btrfs subvolume on the board. The backend rejected replay and refused operation without the USB volume. Abrupt shutdown and write-fault tests passed in QEMU. |
+| F · Local console | PASS | The check ran in the foreground on the active local HDMI Linux VT. The result applies to that session. |
+| G · Independent custody | PASS | Two complete private copies on different physical ext4 devices matched byte for byte. The original matched the earlier qualified Linux MTD capture and its metadata. |
+
+### Offline SPI layout and Armbian environment
+
+The saved Linux MTD dump and pinned OpiArch candidate were compared offline. The exact pair differs in 310 erase sectors of 4 KiB within the engineering upper bound `[0, 0x1b2000)`. The memory-backed update preserved the 2560-byte final-sector tail, both vendor FIT slots and both residual GPT structures. The memory-backed restore reproduced all 16 MiB of the original byte for byte.
+
+The original SPI prefix matches Armbian package `26.11.0-trunk.81`. Disassembly confirmed one registered environment driver, `nowhere`, with no save or erase callbacks. This establishes volatile environment behavior for the matching modern build. The historical factory U-Boot environment remains unclassified in the preserved slots. See the [Armbian and OpiArch binary comparison](spi-binary-comparison.md) for the matched package and configuration evidence.
+
+**Physical SPI update and restore remain NO-GO.** `SPI_PHYSICAL_WRITE_QUALIFIED` is false. Layout approval, production signer and board enrollment, and external ledger enrollment remain open. Physical write, restore and recovery after an interruption on the board still require separate qualification. The [guarded write policy](spi-write.md) describes the remaining review and runtime conditions.
+
+[Repository checks](https://github.com/JstexKU/OpiArch/actions/runs/48781244637) · [SPI qualification CI](https://github.com/JstexKU/OpiArch/actions/runs/48781244645)
+
 ## Prepare on the workstation
 
 1. Verify the pinned Recovery ZIP digest, file inventory, loader checksum and CI artifact using the [RAM Recovery instructions](ram-recovery.md). Record the verified artifact ID, CI run and observed MaskROM/DownloadBoot sequence privately.

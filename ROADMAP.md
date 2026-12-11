@@ -59,4 +59,4 @@ SPI-WRITE baseline 8e3d2ad: all six CI passed. Offline layout evidence and unsig
 
 Independent SPI audit [PR #3](https://github.com/JstexKU/OpiArch/pull/3), hardening [Draft PR #4](https://github.com/JstexKU/OpiArch/pull/4). Signer enrollment and physical writes remain NO-GO; exact candidate sidecars pinned, independent physical write gate disabled. Further physical evidence and independent acceptance pending.
 
-**Draft PR #11 engineering SD candidate.** See the [engineering build guide](docs/engineering-sd.md) for Base and Touch with a matched kernel and Rockchip OTP module. Physical acceptance and SPI write authorization remain gated.
+**Draft PR #11 engineering qualification.** The [engineering build guide](docs/engineering-sd.md) covers Base and Touch with the matched kernel and Rockchip OTP module. The [A–G results](docs/spi-physical-qualification.md) record the completed engineering checks and offline SPI comparison. Physical SPI write and restore qualification remains open.
