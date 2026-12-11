@@ -282,7 +282,7 @@ class Wizard:
                 continue
 
     def language(self):
-        choice = self.choose(self.tr("Interface language", "Язык интерфейса"), [("en", "English"), ("ru", "Русский")],
+        choice = self.choose(self.tr("Welcome to OpiArch — interface language", "Добро пожаловать в OpiArch — язык интерфейса"), [("en", "English"), ("ru", "Русский")],
                              "ru" if self.ru else "en")
         self.ru = choice == "ru"
 
@@ -457,7 +457,7 @@ class Wizard:
                     base.atomic(base.COMPLETE, json.dumps({"administrator": name, "profile": state["profile"],
                         "groups": state["groups"], "hostname": state["host"], "locale": state["locale"],
                         "timezone": state["zone"], "keymap": state["keymap"]}) + "\n")
-                    if self.confirm(self.tr("Setup complete. Reboot now?", "Настройка завершена. Перезагрузить сейчас?")):
+                    if self.confirm(self.tr("OpiArch is ready. Reboot now?", "OpiArch готова. Перезагрузить сейчас?")):
                         subprocess.run(["/usr/bin/systemctl", "reboot"], check=True)
                     return
                 step += 1

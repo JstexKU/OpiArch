@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 pkgname=opiarch-branding
 pkgver=0.1.0
-pkgrel=1
+pkgrel=2
 pkgdesc='OpiArch integrated visual identity'
 arch=('any')
 url='https://github.com/JstexKU/OpiArch'
@@ -14,6 +14,15 @@ package() {
     install -Dm644 fastfetch-logo.txt "$pkgdir/usr/share/opiarch/branding/fastfetch-logo.txt"
     install -Dm644 fastfetch.jsonc "$pkgdir/usr/share/opiarch/branding/fastfetch.jsonc"
     install -Dm644 README.md "$pkgdir/usr/share/doc/opiarch-branding/README.md"
+    install -Dm755 opiarch-fastfetch "$pkgdir/usr/bin/opiarch-fastfetch"
+    install -Dm644 profile.sh "$pkgdir/etc/profile.d/opiarch-branding.sh"
+    install -Dm644 gnome-background.xml "$pkgdir/usr/share/gnome-background-properties/opiarch.xml"
+    install -Dm644 opiarch-background.gschema.override "$pkgdir/usr/share/glib-2.0/schemas/90_opiarch_background.gschema.override"
+    install -Dm644 lightdm/90-opiarch.conf "$pkgdir/etc/lightdm/lightdm-gtk-greeter.conf.d/90-opiarch.conf"
+    install -Dm644 README.ru.md "$pkgdir/usr/share/doc/opiarch-branding/README.ru.md"
+    install -Dm644 plymouth/opiarch.plymouth "$pkgdir/usr/share/plymouth/themes/opiarch/opiarch.plymouth"
+    install -Dm644 plymouth/opiarch.script "$pkgdir/usr/share/plymouth/themes/opiarch/opiarch.script"
+    install -Dm644 plymouth/logo.png "$pkgdir/usr/share/plymouth/themes/opiarch/logo.png"
     for file in wallpapers/*.svg; do
         install -Dm644 "$file" "$pkgdir/usr/share/backgrounds/opiarch/${file##*/}"
     done

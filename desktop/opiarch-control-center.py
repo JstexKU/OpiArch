@@ -150,9 +150,10 @@ class App(Adw.Application):
         layout.append(self.stack)
 
         env = self.page("environment", tr("Environment"))
-        brand = Gtk.Image.new_from_icon_name("org.opiarch.ControlCenter")
+        brand = Gtk.Image.new_from_icon_name("opiarch-brand" if Path("/usr/share/opiarch/branding/logo.svg").is_file() else "org.opiarch.ControlCenter")
         brand.set_pixel_size(48)
         env.append(brand)
+        env.append(Gtk.Label(label="OpiArch", css_classes=["title-1"]))
         self.choice = Adw.ComboRow(title=tr("Choose desktop"), model=Gtk.StringList.new([
             tr("CLI (console)"), tr("Phosh (touch)"), tr("Plasma (optional)"),
             tr("GNOME (optional)"), tr("Xfce (desktop)")]))

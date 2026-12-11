@@ -1,0 +1,4 @@
+[org.gnome.desktop.background]
+picture-uri='file:///usr/share/backgrounds/opiarch/desktop-light.svg'
+picture-uri-dark='file:///usr/share/backgrounds/opiarch/desktop-dark.svg'
+picture-options='zoom'

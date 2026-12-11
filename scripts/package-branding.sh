@@ -5,9 +5,13 @@ test "${GITHUB_ACTIONS:-}" = true
 repo=$(cd -- "$(dirname -- "$0")/.." && pwd)
 cd "$repo"
 test -d kernel-input
+work=$(mktemp -d)
+trap 'rm -rf -- "$work"' EXIT
+cp -a branding "$work/"
+rsvg-convert -w 180 -h 162 "$work/branding/logo.svg" -o "$work/branding/plymouth/logo.png"
 docker run --rm --platform linux/arm64 --network none \
   --security-opt no-new-privileges \
-  --mount "type=bind,src=$repo/branding,dst=/branding,readonly" \
+  --mount "type=bind,src=$work/branding,dst=/branding,readonly" \
   --mount "type=bind,src=$repo/packaging/opiarch-branding,dst=/recipe,readonly" \
   --mount "type=bind,src=$repo/kernel-input,dst=/out" \
   opiarch-uboot-ready:ci /bin/bash -euxo pipefail -c '
@@ -19,7 +23,7 @@ docker run --rm --platform linux/arm64 --network none \
     printf "\nPKGDEST=/home/opiarch-packager\nPKGEXT=.pkg.tar.zst\n" >> ci-makepkg.conf
     chown -R opiarch-packager:opiarch-packager /home/opiarch-packager
     runuser -u opiarch-packager -- env HOME=/home/opiarch-packager makepkg --config ./ci-makepkg.conf --noconfirm
-    pkg=opiarch-branding-0.1.0-1-any.pkg.tar.zst
-    test "$(pacman -Qp "$pkg")" = "opiarch-branding 0.1.0-1"
+    pkg=opiarch-branding-0.1.0-2-any.pkg.tar.zst
+    test "$(pacman -Qp "$pkg")" = "opiarch-branding 0.1.0-2"
     install -m644 "$pkg" /out/"$pkg"
   '

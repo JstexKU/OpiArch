@@ -33,7 +33,7 @@ jobs:
       - name: Validate targeted inputs
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends zstd unzip
+          sudo apt-get install -y --no-install-recommends zstd unzip librsvg2-bin
           bash -n scripts/stage-image-refresh-inputs.sh scripts/fetch-image-console-inputs.sh installer/install-console-inputs.sh installer/stage-engineering-root.sh
           python3 tests/test_image_refresh.py
           python3 tests/test_bootloader.py

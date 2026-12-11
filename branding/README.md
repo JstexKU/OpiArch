@@ -4,4 +4,4 @@ Original project mark: logo.svg. Primary #1793D1, accent #F59E42, background #0F
 
 Рабочий знак проекта; перед публичным релизом обязательна проверка товарных знаков и прав распространения. Ресурсы предустанавливаются в Base и Touch, без загрузки при первом запуске.
 
-This initial package provides local SVG wallpapers, a logo and an opt-in Fastfetch config (`fastfetch --config /usr/share/opiarch/branding/fastfetch.jsonc`). Fastfetch itself remains optional. Active desktop defaults, graphical login, Plymouth and runtime GUI acceptance are not yet implemented by this package. No boot changes.
+This package provides local SVG wallpapers, a logo, `opiarch-fastfetch` (uses optional Fastfetch or a concise offline fallback), a guarded interactive local login banner, GNOME/Phosh background defaults and a LightDM GTK drop-in. Plymouth theme is installed but not enabled: dependencies, initramfs and early graphics require further acceptance. GDM/SDDM and XFCE/Plasma default styling remain unverified. No boot changes.

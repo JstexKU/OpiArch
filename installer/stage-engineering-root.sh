@@ -108,7 +108,7 @@ export LC_ALL=C
 pacman --config /run/opiarch-build-pacman.conf -U --noconfirm \
     /run/opiarch-packages/linux-opiarch-7.3.8-2-aarch64.pkg.tar.zst \
     /run/opiarch-packages/uboot-opiarch-2026.01-3-aarch64.pkg.tar.zst \
-    /run/opiarch-packages/opiarch-branding-0.1.0-1-any.pkg.tar.zst
+    /run/opiarch-packages/opiarch-branding-0.1.0-2-any.pkg.tar.zst
 pacman -Qk linux-opiarch linux-aarch64 opiarch-kernel-hooks uboot-opiarch opiarch-branding
 test "$(pacman -Qqo /usr/share/opiarch/branding/logo.svg)" = opiarch-branding
 test "$(pacman -Qqo /usr/share/backgrounds/opiarch/desktop-dark.svg)" = opiarch-branding
@@ -126,6 +126,12 @@ mv "$work/stock-initramfs.img" "$root/boot/initramfs-linux.img"
 (cd "$root"; sha256sum -c "$output/stock-and-uboot.sha256")
 
 GITHUB_ACTIONS=true python3 scripts/install-fix04.py --image-root "$root"
+if [[ -f "$root/usr/bin/opiarch-control-center" ]]; then
+    install -m755 desktop/opiarch-control-center.py "$root/usr/bin/opiarch-control-center"
+fi
+if [[ -x "$root/usr/bin/glib-compile-schemas" && -f "$root/usr/share/glib-2.0/schemas/org.gnome.desktop.background.gschema.xml" ]]; then
+    chroot "$root" /usr/bin/glib-compile-schemas --strict /usr/share/glib-2.0/schemas
+fi
 install -Dm644 config/opiarch-firstboot.py "$root/usr/lib/opiarch/firstboot-core.py"
 install -Dm644 profiles/base/packages.json "$root/usr/share/opiarch/packages.json"
 cmp config/opiarch-firstboot.py "$root/usr/lib/opiarch/firstboot-core.py"
