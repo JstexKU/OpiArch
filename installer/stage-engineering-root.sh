@@ -138,6 +138,9 @@ boot = runpy.run_path("/usr/bin/opiarch-boot")
 assert not boot["SPI_PHYSICAL_WRITE_QUALIFIED"]
 assert boot["APPROVED_SPI_LAYOUTS"] == boot["TRUSTED_SPI_SIGNERS"] == boot["QUALIFIED_SPI_BOARD_IDS"] == ()
 assert boot["SPI_LEDGER_UUID"] is None
+assert not boot["SPI_FIRST_WRITE_ENABLED"]
+assert boot["SPI_FIRST_WRITE_CASES"] == boot["SPI_FIRST_WRITE_SIGNERS"] == ()
+assert boot["SPI_KEYRING_SHA256"] is boot["SPI_KEYRING_REVIEWED_AT"] is boot["SPI_KEYRING_VALID_UNTIL"] is None
 '
 for path in usr/share/opiarch/keys var/lib/opiarch/{backups,spi-used-approvals,fix04-backups} var/lib/opiarch-spi-ledger \
     etc/NetworkManager/system-connections root/.ssh root/.gnupg; do

@@ -247,6 +247,12 @@ class StorageTests(unittest.TestCase):
         self.assertFalse(boot.TRUSTED_SPI_SIGNERS)
         self.assertFalse(boot.QUALIFIED_SPI_BOARD_IDS)
         self.assertIsNone(boot.SPI_LEDGER_UUID)
+        self.assertFalse(boot.SPI_FIRST_WRITE_ENABLED)
+        self.assertEqual(boot.SPI_FIRST_WRITE_CASES, ())
+        self.assertEqual(boot.SPI_FIRST_WRITE_SIGNERS, ())
+        self.assertIsNone(boot.SPI_KEYRING_SHA256)
+        self.assertIsNone(boot.SPI_KEYRING_REVIEWED_AT)
+        self.assertIsNone(boot.SPI_KEYRING_VALID_UNTIL)
 
     def test_host_backup_requires_distinct_hardware_and_private_file(self):
         with tempfile.TemporaryDirectory() as tmp:

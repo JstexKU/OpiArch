@@ -299,23 +299,33 @@ CONFIG_DEFAULT_DEVICE_TREE="rk3566-orangepi-3b-v2.1"
         original = b"abcdefgh"
         plan, _ = boot.plan_bytes(original, b"XYZ", 4)
         board_id = "1" * 64
-        approval = {"schema": 2, "target": target, "board_id": board_id,
+        boot_id = "12345678-1234-1234-1234-123456789abc"
+        approval = {"schema": 3, "purpose": "production", "target": target, "board_id": board_id,
+                    "clock": {"boot_id": boot_id, "boottime_ns": 10**9, "utc": 100},
                     "original_sha256": boot.sha(original),
                     "candidate_sha256": boot.SPI_SHA256, "recovery_version": boot.RECOVERY_VERSION,
                     "layout_reviewed": True, "offboard_backup_verified": True,
                     "operation": "update", "id": "a" * 32, "expires_at": 200,
                     **{k: plan[k] for k in ("before_sha256", "desired_sha256", "erase_start", "erase_extent")}}
-        with patch.object(boot.time, "time", return_value=100):
+        with (patch.object(boot.time, "time", return_value=100),
+              patch.object(boot, "clock_sample", return_value={"boot_id": boot_id, "boottime_ns": 10**9}),
+              patch.object(boot, "SPI_KEYRING_REVIEWED_AT", 99),
+              patch.object(boot, "SPI_KEYRING_VALID_UNTIL", 500)):
             self.assertEqual(boot.validate_approval(approval, target, original, "update", plan, board_id), "a" * 32)
-            for key, value in (("schema", True), ("schema", 2.0), ("target", target | {"size": 8.0}),
+            for key, value in (("schema", True), ("schema", 2), ("schema", 3.0),
+                               ("purpose", "first-write"), ("clock", None), ("target", target | {"size": 8.0}),
                                ("layout_reviewed", 1), ("offboard_backup_verified", False),
                                ("operation", ["update", "restore"]), ("board_id", "other"),
                                ("before_sha256", "0"), ("desired_sha256", "0"), ("erase_extent", 8),
-                               ("expires_at", 100), ("expires_at", 200.0), ("expires_at", 86501)):
+                               ("expires_at", 100), ("expires_at", 200.0), ("expires_at", 1001)):
                 with self.subTest(key=key, value=value), self.assertRaises(ValueError):
                     boot.validate_approval(approval | {key: value}, target, original, "update", plan, board_id)
             with self.assertRaises(ValueError):
                 boot.validate_approval(approval, target, original, "restore", plan, board_id)
+            with self.assertRaises(ValueError):
+                boot.validate_approval(approval, target, original, "update", plan, board_id, qualification=True)
+            self.assertEqual(boot.validate_approval(approval | {"purpose": "first-write"}, target, original,
+                                                   "update", plan, board_id, qualification=True), "a" * 32)
             restore_plan, _ = boot.plan_bytes(b"XYZdefgh", original, 4, restore=True)
             restore = approval | {
                 "operation": "restore",
@@ -373,6 +383,8 @@ CONFIG_DEFAULT_DEVICE_TREE="rk3566-orangepi-3b-v2.1"
             patch.object(boot, "backup", return_value={"target": target, "sha256": boot.sha(before)}),
             patch.object(boot, "recovery_runtime"),
             patch.object(boot, "runtime_isolation"),
+            patch.object(boot, "runtime_storage", return_value=(1, 2, "3")),
+            patch.object(boot, "authorize_transaction", return_value="a" * 32),
             patch.object(boot, "approval_receipt"),
             patch.object(boot, "MtdWriter", return_value=nullcontext()),
             patch.object(boot, "apply_sectors", side_effect=ValueError("mock erase failed")),
@@ -382,6 +394,112 @@ CONFIG_DEFAULT_DEVICE_TREE="rk3566-orangepi-3b-v2.1"
             with self.assertRaisesRegex(ValueError, "mock erase failed"):
                 boot.execute_transaction("update", "mtd0", None, None, Path(tmp) / "snapshot", "token")
             self.assertIn("mock erase failed", journal.call_args.args[-1])
+
+    def test_first_write_gate_separate_and_case_bound(self):
+        self.assertFalse(boot.SPI_FIRST_WRITE_ENABLED)
+        self.assertFalse(boot.SPI_FIRST_WRITE_CASES)
+        self.assertFalse(boot.SPI_FIRST_WRITE_SIGNERS)
+        original = b"synthetic"
+        board = "b" * 64
+        case = (board, boot.sha(original), boot.SPI_SHA256)
+        with (patch.object(boot, "SPI_FIRST_WRITE_CASES", (case,)),
+              patch.object(boot, "SPI_FIRST_WRITE_SIGNERS", ("synthetic",)),
+              patch.object(boot, "MtdWriter") as writer, patch.object(boot, "spi_lock") as lock):
+            with self.assertRaisesRegex(ValueError, "first-write engineering"):
+                boot.execute_transaction("update", "mtd0", None, None, None, "token", qualification=True)
+            writer.assert_not_called()
+            lock.assert_not_called()
+            boot.first_write_case(board, original)
+            with self.assertRaises(ValueError):
+                boot.first_write_case(board, original + b"x")
+            with patch.object(boot, "SPI_FIRST_WRITE_ENABLED", True):
+                self.assertIsNone(boot.gate_blocker(True))
+                self.assertIsNotNone(boot.gate_blocker(False))
+            with patch.object(boot, "TRUSTED_SPI_SIGNERS", ("synthetic",)):
+                with self.assertRaises(ValueError):
+                    boot.approval_signers(True)
+
+    def test_signed_clock_boot_expiry_and_revocation_window(self):
+        boot_id = "12345678-1234-1234-1234-123456789abc"
+        anchor = {"boot_id": boot_id, "boottime_ns": 10**9, "utc": 1000}
+        with (patch.object(boot, "clock_sample", return_value={"boot_id": boot_id, "boottime_ns": 11*10**9}) as sample,
+              patch.object(boot.time, "time", return_value=1010) as wall,
+              patch.object(boot, "SPI_KEYRING_REVIEWED_AT", 999),
+              patch.object(boot, "SPI_KEYRING_VALID_UNTIL", 1020)):
+            self.assertEqual(boot.trusted_approval_time(anchor, 1100), 1010)
+            for other, expiry in ((anchor | {"boot_id": "wrong"}, 1100),
+                                  (anchor | {"boottime_ns": 12*10**9}, 1100),
+                                  (anchor, 1010), (anchor, 1901), (anchor, True)):
+                with self.assertRaises(ValueError):
+                    boot.trusted_approval_time(other, expiry)
+            wall.return_value = 990
+            with self.assertRaisesRegex(ValueError, "untrusted recovery time"):
+                boot.trusted_approval_time(anchor, 1100)
+            wall.return_value = 1021
+            sample.return_value = {"boot_id": boot_id, "boottime_ns": 22*10**9}
+            with self.assertRaisesRegex(ValueError, "keyring review"):
+                boot.trusted_approval_time(anchor, 1100)
+
+    def test_first_write_restore_bounded_envelope(self):
+        original = b"O" * (16 * 1024 * 1024)
+        before = b"N" + original[1:]
+        target = {"device": "mtd0", "name": "spi4.0", "size": len(original), "erasesize": 4096, "offset": None}
+        with (patch.object(boot, "spi_target", return_value=target),
+              patch.object(boot, "qualified_target"),
+              patch.object(boot, "backup_snapshot", return_value=({"sha256": boot.sha(original)}, original)),
+              patch.object(boot, "current_bytes", return_value=before) as current,
+              patch.object(boot, "local_console"), patch.object(boot, "recovery_runtime"),
+              patch.object(boot, "qualified_board_id", side_effect=ValueError("not enrolled"))):
+            report, _, desired = boot.transaction_plan("restore", "mtd0", None, None, qualification=True)
+            self.assertEqual(desired, original)
+            self.assertEqual(report["plan"]["erase_extent"], boot.SPI_UPDATE_EXTENT)
+            self.assertFalse(report["ready"])
+            current.return_value = original
+            with self.assertRaisesRegex(ValueError, "no-op"):
+                boot.transaction_plan("restore", "mtd0", None, None, qualification=True)
+            current.return_value = original[:-1] + b"X"
+            with self.assertRaisesRegex(ValueError, "outside approved envelope"):
+                boot.transaction_plan("restore", "mtd0", None, None, qualification=True)
+
+    def test_preliminary_isolation_and_storage_fail_before_receipt_or_writer(self):
+        from contextlib import nullcontext
+        target = {"device": "mtd0", "erasesize": 4}
+        before = b"abcdefgh"
+        report = {"ready": True, "confirmation": "token", "approval_id": "a" * 32,
+                  "target": target, "plan": {"erase_extent": 4}}
+        with (tempfile.TemporaryDirectory() as tmp,
+              patch.object(boot, "TRUSTED_SPI_SIGNERS", ("synthetic",)),
+              patch.object(boot, "SPI_PHYSICAL_WRITE_QUALIFIED", True),
+              patch.object(boot, "qualified_board_id"), patch.object(boot, "local_console"),
+              patch.object(boot, "spi_lock", return_value=nullcontext()),
+              patch.object(boot, "transaction_plan", return_value=(report, before, b"XYZdefgh")),
+              patch.object(boot, "backup", return_value={"target": target, "sha256": boot.sha(before)}),
+              patch.object(boot, "recovery_runtime"), patch.object(boot, "journal"),
+              patch.object(boot, "runtime_storage", return_value=(1, 2, "3")) as storage,
+              patch.object(boot, "runtime_isolation", side_effect=ValueError("synthetic B failure")) as isolation,
+              patch.object(boot, "approval_receipt") as receipt, patch.object(boot, "MtdWriter") as writer):
+            with self.assertRaisesRegex(ValueError, "synthetic B"):
+                boot.execute_transaction("update", "mtd0", None, None, Path(tmp) / "snapshot", "token")
+            receipt.assert_not_called()
+            writer.assert_not_called()
+            isolation.side_effect = [None, ValueError("synthetic final B failure")]
+            with self.assertRaisesRegex(ValueError, "synthetic final B"):
+                boot.execute_transaction("update", "mtd0", None, None, Path(tmp) / "snapshot", "token")
+            receipt.assert_called_once_with("a" * 32, consume=True)
+            writer.assert_not_called()
+            receipt.reset_mock()
+            isolation.side_effect = None
+            storage.side_effect = ValueError("synthetic SD failure")
+            with self.assertRaisesRegex(ValueError, "synthetic SD"):
+                boot.execute_transaction("update", "mtd0", None, None, Path(tmp) / "snapshot", "token")
+            receipt.assert_not_called()
+            writer.assert_not_called()
+
+    def test_runtime_storage_refuses_other_parent(self):
+        with patch.object(boot, "trusted_path") as trusted:
+            with self.assertRaisesRegex(ValueError, "direct child"):
+                boot.runtime_storage(Path("/tmp/arbitrary"))
+            trusted.assert_not_called()
 
     def test_update_range_preserves_final_sector_tail_and_remainder(self):
         original = b"O" * 0x1000000

@@ -27,15 +27,21 @@ capture() {
         lsblk) printf '179:2 mmcblk1p2 part\n259:0 nvme0n1 disk nvme\n253:0 dm-0 crypt\n251:0 zram0 disk\n' ;;
         findmnt)
             if [[ $* == *'--mountpoint /boot' ]]; then printf '%s\n' '/dev/mmcblk1p1 vfat'
+            elif [[ ${*: -1} == OPTIONS ]]; then
+                if [[ $scenario == storage-readonly ]]; then printf 'ro,relatime\n'
+                else printf 'rw,relatime\n'; fi
             elif [[ ${*: -1} == TARGET ]]; then printf '/\n'
             elif [[ ${*: -1} == FSTYPE,TARGET ]]; then
                 if [[ $scenario == reference-not-tmpfs ]]; then printf 'btrfs /\n'
                 else printf 'tmpfs %s\n' "$RAM"; fi
+            elif [[ $scenario == storage-foreign ]]; then printf '%s\n' '/dev/nvme0n1p2 btrfs'
             else printf '%s\n' '/dev/mmcblk1p2[/@] btrfs'; fi ;;
         opiarch-boot)
             [[ $# == 2 && $2 == status ]] || return 92
             if [[ $scenario == incomplete-backend-status || $scenario == temporary-* ]]; then printf '%s\n' '{"writes_enabled": false}'; return; fi
-            printf '%s\n' '{"writes_enabled": false, "physical_write_qualified": false, "v2_1_detected": true, "private": "do-not-disclose-status"}' ;;
+            if [[ $scenario == first-write-open ]]; then
+                printf '%s\n' '{"writes_enabled": false, "physical_write_qualified": false, "first_write_qualification_enabled": true, "v2_1_detected": true}'
+            else printf '%s\n' '{"writes_enabled": false, "physical_write_qualified": false, "v2_1_detected": true, "private": "do-not-disclose-status"}'; fi ;;
         tty)
             [[ $scenario != no-tty ]] || return 1
             if [[ $scenario == pty ]]; then printf '/dev/pts/3\n'; else printf '/dev/tty8\n'; fi ;;
@@ -75,7 +81,10 @@ capture() {
                     *) command "$@" ;;
                 esac ;;
             esac ;;
-        btrfs) printf 'Total devices 1 FS bytes used 10\n  devid 1 size 100 used 10 path /dev/mmcblk1p2\n' ;;
+        btrfs)
+            if [[ $scenario == storage-multi ]]; then
+                printf 'Total devices 2 FS bytes used 10\n  devid 1 size 100 used 10 path /dev/mmcblk1p2\n  devid 2 size 100 used 10 path /dev/nvme0n1p2\n'
+            else printf 'Total devices 1 FS bytes used 10\n  devid 1 size 100 used 10 path /dev/mmcblk1p2\n'; fi ;;
         *) command "$@" ;;
     esac
 }
@@ -186,6 +195,14 @@ BACKEND
     unknown-recovery) printf 'unknown\000' > "$SYS/firmware/devicetree/base/chosen/u-boot,version" ;;
 esac
 
+if [[ $scenario == storage-* ]]; then
+    case $scenario in
+        storage-other) storage_probe "$fixture";;
+        storage-child) storage_probe "$snapshot";;
+        *) storage_probe "$snapshot_parent";;
+    esac
+    exit $?
+fi
 check_recovery
 check_isolation
 check_nor
@@ -253,7 +270,8 @@ class CollectorTests(unittest.TestCase):
             )
             for secret in ("do-not-disclose", digest, str(d)):
                 self.assertNotIn(secret, result.stdout)
-            self.assertIn("Open blockers:", result.stdout)
+            if not scenario.startswith("storage-"):
+                self.assertIn("Open blockers:", result.stdout)
             return result
 
     def test_baseline(self):
@@ -268,6 +286,18 @@ class CollectorTests(unittest.TestCase):
                 self.assertIn("E.readiness | PASS |", result.stdout)
                 for stage in "DEG":
                     self.assertIn(f"{stage} | NOT PROVEN |", result.stdout)
+
+    def test_transaction_storage_probe(self):
+        for scenario in ("storage-ok", "storage-child"):
+            with self.subTest(scenario=scenario):
+                result = self.run_scenario(scenario)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(result.stdout.strip(), "E.runtime | PASS | Qualified private SD storage.")
+        for scenario in ("storage-readonly", "storage-other", "storage-multi", "storage-foreign"):
+            with self.subTest(scenario=scenario):
+                result = self.run_scenario(scenario)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertNotIn("E.runtime | PASS |", result.stdout)
 
     def test_temporary_backend_and_private_reference(self):
         result = self.run_scenario("temporary-backend")
@@ -317,6 +347,7 @@ class CollectorTests(unittest.TestCase):
             "reference-nul": ("C", "NOT PROVEN"), "reference-not-tmpfs": ("C", "NOT PROVEN"),
             "temporary-tampered": ("A A.temporary", "NOT PROVEN"), "temporary-wrong-commit": ("A A.temporary", "NOT PROVEN"),
             "pty": ("F", "STOP"), "ssh": ("F", "STOP"), "inactive-vt": ("F", "STOP"),
+            "first-write-open": ("A A.installed", "STOP"),
             "incomplete-backend-status": ("A", "NOT PROVEN"), "no-tty": ("F", "NOT PROVEN"), "missing-tool": ("A B C D E F", "NOT PROVEN"),
         }
         for scenario, (stages, state) in cases.items():

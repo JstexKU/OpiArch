@@ -34,6 +34,7 @@ backend_state() {
     local output=$1
     if [[ $output =~ \"writes_enabled\"[[:space:]]*:[[:space:]]*true[,[:space:]\}] ||
           $output =~ \"physical_write_qualified\"[[:space:]]*:[[:space:]]*true[,[:space:]\}] ||
+          $output =~ \"first_write_qualification_enabled\"[[:space:]]*:[[:space:]]*true[,[:space:]\}] ||
           $output =~ \"v2_1_detected\"[[:space:]]*:[[:space:]]*false[,[:space:]\}] ]]; then
         return 2
     fi
@@ -551,6 +552,16 @@ on_expected_sd() {
     ((count == 1 && total == 1))
 }
 
+storage_probe() {
+    local path=$1 opts
+    [[ $path == "$snapshot_parent" || ${path%/*} == "$snapshot_parent" ]] || return 1
+    have timeout stat readlink cat findmnt btrfs || return 1
+    safe_path "$path" private && on_expected_sd "$path" || return 1
+    opts=$(capture findmnt -rn -T "$path" -o OPTIONS) || return 1
+    [[ ,$opts, == *,rw,* && ,$opts, != *,ro,* ]] || return 1
+    printf '%s\n' 'E.runtime | PASS | Qualified private SD storage.'
+}
+
 check_storage() {
     local receipt=$receipt_dir phase
     local parent_state='not checked' snapshot_state='absent or unspecified' journal_state=absent receipt_state=absent
@@ -652,6 +663,11 @@ main() {
     set +vx
     if [[ $# == 1 && $1 == --isolation-only ]]; then
         isolation_only
+        return $?
+    fi
+    if [[ $# == 2 && $1 == --storage-only ]]; then
+        ((EUID == 0)) || return 1
+        storage_probe "$2"
         return $?
     fi
     while (($#)); do
