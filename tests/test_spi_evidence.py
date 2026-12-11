@@ -227,27 +227,26 @@ class StorageTests(unittest.TestCase):
             self.assertEqual(record.read_bytes(), original)
             self.assertEqual(len(list(directory.iterdir())), 1)
 
-    def test_replay_receipt_is_exclusive_but_directory_rollback_is_outside_its_proof(self):
+    def test_legacy_receipts_block_external_ledger_until_migrated(self):
         with tempfile.TemporaryDirectory() as tmp:
             directory = Path(tmp)
             nonce = "1" * 32
-            with (patch.object(boot, "SPI_USED_APPROVALS", directory),
+            receipt = directory / nonce
+            receipt.touch()
+            with (patch.object(boot, "SPI_LEDGER_UUID", "09000000-0000-4000-8000-000000000001"),
+                  patch.object(boot, "SPI_USED_APPROVALS", directory),
                   patch.object(boot, "trusted_path", side_effect=lambda path, **kwargs: path)):
-                boot.approval_receipt(nonce, consume=True)
-                with self.assertRaises(FileExistsError):
-                    boot.approval_receipt(nonce, consume=True)
-                with self.assertRaisesRegex(ValueError, "already consumed"):
+                with self.assertRaisesRegex(ValueError, "require reviewed offline migration"):
                     boot.approval_receipt(nonce)
-                # Synthetic rollback: the current implementation has no
-                # external monotonic ledger that can preserve this receipt.
-                (directory / nonce).unlink()
-                boot.approval_receipt(nonce)
-                self.assertFalse(boot.SPI_PHYSICAL_WRITE_QUALIFIED)
+                with self.assertRaisesRegex(ValueError, "require reviewed offline migration"):
+                    boot.approval_receipt(nonce, consume=True)
+                self.assertEqual(list(directory.iterdir()), [receipt])
 
     def test_kernel_asset_is_not_enabled_by_qualification(self):
         self.assertFalse(boot.SPI_PHYSICAL_WRITE_QUALIFIED)
         self.assertFalse(boot.TRUSTED_SPI_SIGNERS)
         self.assertFalse(boot.QUALIFIED_SPI_BOARD_IDS)
+        self.assertIsNone(boot.SPI_LEDGER_UUID)
 
     def test_host_backup_requires_distinct_hardware_and_private_file(self):
         with tempfile.TemporaryDirectory() as tmp:

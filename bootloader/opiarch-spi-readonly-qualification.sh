@@ -590,7 +590,7 @@ check_storage() {
             receipt_state='verified SD'
         else receipt_state='unsafe or indeterminate'; unsafe=1; fi
     fi
-    report E.durability 'NOT PROVEN' "Snapshot: $snapshot_state. Journal: $journal_state. Receipts: $receipt_state. Durability and anti-rollback require separate proof."
+    report E.durability 'NOT PROVEN' "Snapshot: $snapshot_state. Journal: $journal_state. Legacy SD receipts: $receipt_state. Qualify the external ledger separately."
     if ((unsafe)); then report E 'NOT PROVEN' 'Existing transaction path unsafe or indeterminate.'
     else report E 'NOT PROVEN' 'See E.readiness and E.backup. Physical transaction durability remains unproven.'; fi
 }

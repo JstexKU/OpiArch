@@ -27,5 +27,6 @@ package() {
     install -Dm755 "$startdir/opiarch-boot.py" "$pkgdir/usr/bin/opiarch-boot"
     install -Dm755 "$startdir/opiarch-spi-readonly-qualification.sh" "$pkgdir/usr/bin/opiarch-spi-qualify"
     install -Dm644 "$startdir/opiarch-spi-evidence.py" "$pkgdir/usr/lib/opiarch/spi-evidence.py"
+    install -d -m755 "$pkgdir/var/lib/opiarch-spi-ledger"
     # No install script, hooks, /boot writes, device access or flash tools.
 }

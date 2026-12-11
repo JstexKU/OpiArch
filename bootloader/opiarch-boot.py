@@ -40,6 +40,9 @@ TRUSTED_SPI_SIGNERS = ()
 # No board identity source has been qualified on hardware.
 QUALIFIED_SPI_BOARD_IDS = ()
 SPI_USED_APPROVALS = Path("/var/lib/opiarch/spi-used-approvals")
+SPI_LEDGER_MOUNT = Path("/var/lib/opiarch-spi-ledger")
+# A reviewed deployment must enroll the UUID of its dedicated ext4 USB volume.
+SPI_LEDGER_UUID = None
 SPI_KEYRING = Path("/usr/share/opiarch/keys/spi-release.gpg")
 SPI_LOCK = Path("/run/lock/opiarch-spi.lock")
 
@@ -67,7 +70,8 @@ def inventory(dt=Path("/sys/firmware/devicetree/base"), mtd=Path("/sys/class/mtd
             "mtd": devices, "writes_enabled": False,
             "reference_recovery_access_qualified": True,
             "physical_write_qualified": SPI_PHYSICAL_WRITE_QUALIFIED,
-            "write_policy_configured": bool(SPI_PHYSICAL_WRITE_QUALIFIED and TRUSTED_SPI_SIGNERS and QUALIFIED_SPI_BOARD_IDS)}
+            "write_policy_configured": bool(SPI_PHYSICAL_WRITE_QUALIFIED and TRUSTED_SPI_SIGNERS
+                                            and QUALIFIED_SPI_BOARD_IDS and SPI_LEDGER_UUID)}
 
 
 def digest(path):
@@ -597,21 +601,85 @@ def sync_directory(path):
         os.close(fd)
 
 
-def approval_receipt(approval_id, *, consume=False):
-    directory = trusted_path(SPI_USED_APPROVALS, directory=True)
-    if directory.stat().st_mode & 0o077:
-        raise ValueError("SPI approval state must be private")
-    receipt = directory / approval_id
-    if consume:
-        fd = os.open(receipt, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600)
+def fd_mount_id(fd):
+    info = Path(f"/proc/self/fdinfo/{fd}").read_text()
+    match = re.search(r"^mnt_id:[ \t]+([0-9]+)$", info, re.M)
+    if not match:
+        raise ValueError("SPI approval ledger mount ID unavailable")
+    return match[1]
+
+
+def validate_ledger_mount(fd):
+    mount_id = fd_mount_id(fd)
+    dev = os.fstat(fd).st_dev
+    devnum = f"{os.major(dev)}:{os.minor(dev)}"
+    for line in Path("/proc/self/mountinfo").read_text().splitlines():
+        mount, _, superblock = line.partition(" - ")
+        fields = mount.split()
+        if fields[0] == mount_id:
+            if (fields[2:5] == [devnum, "/", str(SPI_LEDGER_MOUNT)]
+                    and "rw" in fields[5].split(",") and superblock.split()[0:1] == ["ext4"]):
+                break
+            raise ValueError("SPI approval ledger requires a dedicated writable ext4 mount")
+    else:
+        raise ValueError("SPI approval ledger mount is unavailable")
+
+    block = (Path("/sys/dev/block") / devnum).resolve(strict=True)
+    if not any((parent / "subsystem").resolve().name == "usb" for parent in block.parents):
+        raise ValueError("SPI approval ledger must be on a direct USB block device")
+    identity = (Path("/dev/disk/by-uuid") / SPI_LEDGER_UUID).stat()
+    if not stat.S_ISBLK(identity.st_mode) or identity.st_rdev != dev:
+        raise ValueError("SPI approval ledger UUID does not match the mounted device")
+    return mount_id
+
+
+@contextlib.contextmanager
+def approval_ledger():
+    if not isinstance(SPI_LEDGER_UUID, str) or not re.fullmatch(
+            r"[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}", SPI_LEDGER_UUID):
+        raise ValueError("external SPI approval ledger is not enrolled")
+    if os.path.lexists(SPI_USED_APPROVALS) and any(trusted_path(SPI_USED_APPROVALS, directory=True).iterdir()):
+        raise ValueError("legacy SPI approval receipts require reviewed offline migration")
+    flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC
+    mount_fd = os.open(trusted_path(SPI_LEDGER_MOUNT, directory=True), flags)
+    try:
+        root = os.fstat(mount_fd)
+        if root.st_uid != 0 or root.st_mode & 0o022:
+            raise ValueError("unsafe SPI approval ledger root")
+        mount_id = validate_ledger_mount(mount_fd)
+        receipts_fd = os.open("receipts", flags, dir_fd=mount_fd)
         try:
-            os.fsync(fd)
+            receipts = os.fstat(receipts_fd)
+            if receipts.st_uid != 0 or stat.S_IMODE(receipts.st_mode) != 0o700:
+                raise ValueError("SPI approval receipts directory must be private and root-owned")
+            if fd_mount_id(receipts_fd) != mount_id:
+                raise ValueError("SPI approval receipts directory is on another mount")
+            yield mount_fd, receipts_fd
         finally:
-            os.close(fd)
-        sync_directory(directory)
-        sync_directory(directory.parent)
-    elif receipt.exists() or receipt.is_symlink():
-        raise ValueError("SPI approval already consumed")
+            os.close(receipts_fd)
+    finally:
+        os.close(mount_fd)
+
+
+def approval_receipt(approval_id, *, consume=False):
+    if not isinstance(approval_id, str) or not re.fullmatch(r"[a-f0-9]{32}", approval_id):
+        raise ValueError("invalid SPI approval ID")
+    with approval_ledger() as (mount_fd, receipts_fd):
+        if consume:
+            fd = os.open(approval_id, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC,
+                         0o600, dir_fd=receipts_fd)
+            try:
+                os.fsync(fd)
+            finally:
+                os.close(fd)
+            os.fsync(receipts_fd)
+            os.fsync(mount_fd)
+        else:
+            try:
+                os.stat(approval_id, dir_fd=receipts_fd, follow_symlinks=False)
+            except FileNotFoundError:
+                return
+            raise ValueError("SPI approval already consumed")
 
 
 def transaction_plan(operation, device, backup_dir, approval_dir, directory=INSTALLED):
@@ -652,6 +720,8 @@ def transaction_plan(operation, device, backup_dir, approval_dir, directory=INST
     elif board_id is not None:
         approval_id = validate_approval(signed_approval(approval_dir), target, original, operation, plan, board_id)
         approval_receipt(approval_id)
+    if not SPI_LEDGER_UUID:
+        blockers.append("external SPI approval ledger is not enrolled")
     if os.geteuid() != 0:
         blockers.append("root required")
     token_data = {"operation": operation, "target": target, "before": sha(before),

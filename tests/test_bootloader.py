@@ -3,6 +3,7 @@ import importlib.util
 import io
 from unittest.mock import patch
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -328,17 +329,31 @@ CONFIG_DEFAULT_DEVICE_TREE="rk3566-orangepi-3b-v2.1"
             boot.unique_json('{"target":{"device":"mtd1","device":"mtd0"}}')
 
     def test_approval_receipt_blocks_replay(self):
+        from contextlib import nullcontext
         with tempfile.TemporaryDirectory() as tmp:
             directory = Path(tmp)
-            with patch.object(boot, "SPI_USED_APPROVALS", directory), patch.object(
-                    boot, "trusted_path", side_effect=lambda p, **kw: p):
-                approval_id = "a" * 32
-                boot.approval_receipt(approval_id)
-                boot.approval_receipt(approval_id, consume=True)
-                with self.assertRaisesRegex(ValueError, "already consumed"):
+            receipts = directory / "receipts"
+            receipts.mkdir()
+            parent_fd, fd = os.open(directory, os.O_DIRECTORY), os.open(receipts, os.O_DIRECTORY)
+            try:
+                with patch.object(boot, "approval_ledger", return_value=nullcontext((parent_fd, fd))):
+                    approval_id = "a" * 32
                     boot.approval_receipt(approval_id)
-                with self.assertRaises(FileExistsError):
                     boot.approval_receipt(approval_id, consume=True)
+                    with self.assertRaisesRegex(ValueError, "already consumed"):
+                        boot.approval_receipt(approval_id)
+                    with self.assertRaises(FileExistsError):
+                        boot.approval_receipt(approval_id, consume=True)
+            finally:
+                os.close(fd)
+                os.close(parent_fd)
+
+    def test_receipt_without_external_enrollment_does_not_use_legacy_directory(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(boot, "SPI_USED_APPROVALS", Path(tmp)), \
+                patch.object(boot, "trusted_path", side_effect=lambda path, **kwargs: path):
+            with self.assertRaisesRegex(ValueError, "external SPI approval ledger is not enrolled"):
+                boot.approval_receipt("a" * 32, consume=True)
+            self.assertEqual(list(Path(tmp).iterdir()), [])
 
     def test_failure_retains_the_original_exception_if_journal_fails(self):
         from contextlib import nullcontext
