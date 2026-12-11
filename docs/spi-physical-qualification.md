@@ -28,6 +28,24 @@ The original SPI prefix matches Armbian package `26.11.0-trunk.81`. Disassembly 
 
 [Repository checks](https://github.com/JstexKU/OpiArch/actions/runs/48781244637) · [SPI qualification CI](https://github.com/JstexKU/OpiArch/actions/runs/48781244645)
 
+## P6 — physical acceptance of the changed mechanisms (2026-12-11)
+
+**PASS 7/7 in the scope below on one reference Orange Pi 3B v2.1.** Owner-provided console observations, not a fresh independent lab test. Exact tools revision `785eb3c454404f1895c0f8c68277cb565ded30f9` (Draft PR #11). [Repository checks 48804706917](https://github.com/JstexKU/OpiArch/actions/runs/48804706917), [SPI qualification 48804706868](https://github.com/JstexKU/OpiArch/actions/runs/48804706868), and [setup wizard 48804706828](https://github.com/JstexKU/OpiArch/actions/runs/48804706828) passed. Local tools [artifact 16532581996](https://github.com/JstexKU/OpiArch/actions/runs/48804706868/artifacts/16532581996), ZIP SHA256 `5cf1ff633bcadb4eb9d79eb36220163b18937c241ffaf24eadcda18ee21a33e7`. The owner reported successful archive and 20-entry manifest checks, the exact commit marker, and re-verification of the staged backend, evidence helper and qualifier in root-private tmpfs. The installed evidence helper matched the staged bytes. No new kernel, U-Boot binary or SD image was built or installed.
+
+| Observation | Result | Scope |
+| --- | --- | --- |
+| P6.1 | PASS | Both write policies closed; enrollment lists empty and relevant pins unset. |
+| P6.2 | PASS | Previously absent private backup parent created on the qualified SD; runtime storage accepted it and rejected an outside path. No physical NOR snapshot or durability experiment was performed by P6. |
+| P6.3 | PASS | Two monotonic samples on the same boot advanced; an anchor without reviewed trust was refused. No signed external time grant was exercised. |
+| P6.4 | PASS | Both authorization modes rejected missing trust. No real key, approval or consumed receipt. |
+| P6.5.remote | PASS | Active-local-VT guard refused SSH. |
+| P6.5.local | PASS | Guard accepted active foreground HDMI VT and expected RAM Recovery. |
+| P6.5.runtime | PASS | Staged Python backend invoked the new qualifier; all 12 B subchecks and aggregate B returned PASS (14 namespaces, 15 rooted views). |
+
+The first runtime B attempt returned NOT PROVEN for namespaces/access/mounts/Btrfs/fd/repeat and aggregate B; six other subchecks passed, no STOP was reported, and the backend refused to proceed. After a repeat from the local VT, with instructions to close other SSH sessions, the owner reported full PASS. The cause of the initial incomplete observation was not independently isolated; do not describe it as a proven NVMe consumer or a proven specific process race. Both observations are useful. No relaxation of B was made.
+
+P6 used a temporary, root-controlled backend with its qualifier path directed to the verified temporary script; it did not replace the installed package or test an authorized writable transaction. PASS establishes the tested read-only integration and refusals, not a live signature/time/ledger authorization, durable real transaction journal, exclusive device ownership, physical write, physical restore, or power-loss recovery. Prior A–G observations remain historical evidence in their recorded scope; do not repeat them merely to record P6. Per-transaction runtime guards remain mandatory. Next: separate private configuration review and owner decision under the [first-write procedure](spi-write.md#private-first-write-admission-checklist). All write gates remain closed.
+
 ## Prepare on the workstation
 
 1. Verify the pinned Recovery ZIP digest, file inventory, loader checksum and CI artifact using the [RAM Recovery instructions](ram-recovery.md). Record the verified artifact ID, CI run and observed MaskROM/DownloadBoot sequence privately.
