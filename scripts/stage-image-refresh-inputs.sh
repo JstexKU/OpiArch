@@ -62,8 +62,8 @@ printf '%s\n' "$head" > kernel-input/validation-commit.txt
 jq -n --arg run "$run" --arg id "$kernel_id" --arg zip "$kernel_digest" \
   --arg build "$build" --arg previous "$validated" --arg current "$head" \
   --arg kernel_sha "$kernel_sha" --arg uid "$uboot_id" --arg uzip "$uboot_digest" \
-  '{kernel:{run_id:$run,artifact_id:$id,zip_sha256:$zip,build_sha:$build,prior_validation_sha:$previous,package_sha256:$kernel_sha},uboot:{artifact_id:$uid,zip_sha256:$uzip,package_build_sha:$current},validation_sha:$current,console_manifest:"console/SHA256SUMS"}' \
+  '{kernel:{run_id:$run,artifact_id:$id,zip_sha256:$zip,build_sha:$build,prior_validation_sha:$previous,package_sha256:$kernel_sha},uboot:{artifact_id:$uid,zip_sha256:$uzip,package_build_sha:$current},validation_sha:$current,signed_input_resolution:"sync/"}' \
   > kernel-input/input-provenance.json
 test "$(sha256sum "$kernel" | cut -d' ' -f1)" = "$kernel_sha"
 (cd kernel-input; find . -type f ! -path ./SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS; sha256sum -c SHA256SUMS)
-echo "PASS: original kernel bytes, re-packaged U-Boot bytes, signed console inputs"
+echo "PASS: original kernel bytes, re-packaged U-Boot bytes, checksum-bound sync metadata for signed inputs"

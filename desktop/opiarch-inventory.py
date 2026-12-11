@@ -3,6 +3,7 @@
 """Unprivileged, local-only system inventory for CLI and Control Center."""
 import json
 import os
+import platform
 from pathlib import Path
 import shutil
 import subprocess
@@ -28,6 +29,21 @@ def query(*args):
         return p.stdout.strip() if p.returncode == 0 else None
     except (OSError, subprocess.TimeoutExpired):
         return None
+
+
+def package_version(name):
+    result = query("/usr/bin/pacman", "-Q", name)
+    return result.partition(" ")[2] if result else None
+
+
+def bootloader_status():
+    status = query("/usr/bin/opiarch-boot", "status")
+    if status:
+        try:
+            return json.loads(status)
+        except ValueError:
+            pass
+    return {}
 
 
 def directories(pattern):
@@ -63,7 +79,19 @@ def inventory():
     # is-active exits nonzero for inactive/failed; preserve unknown rather
     # than invent a live state when no systemd bus is available.
     active = {name: query("systemctl", "is-active", name) for name in services}
-    return {"board": text("/sys/firmware/devicetree/base/model"), "hostname": u.nodename,
+    boot = bootloader_status()
+    os_release = {}
+    try:
+        os_release = platform.freedesktop_os_release()
+    except OSError:
+        pass
+    return {"os_name": os_release.get("PRETTY_NAME"),
+            "os_version": os_release.get("VERSION_ID") or os_release.get("BUILD_ID"),
+            "branding_version": package_version("opiarch-branding"),
+            "bootloader_package_version": package_version("uboot-opiarch"),
+            "bootloader_running_version": boot.get("bootloader_version"),
+            "spi_writes_enabled": boot.get("writes_enabled"),
+            "board": text("/sys/firmware/devicetree/base/model"), "hostname": u.nodename,
             "kernel": u.release, "architecture": u.machine, "memory_bytes": memory,
             "root": {"filesystem": query("findmnt", "-n", "-o", "FSTYPE", "--target", "/"),
                      "total_bytes": root.total, "free_bytes": root.free},

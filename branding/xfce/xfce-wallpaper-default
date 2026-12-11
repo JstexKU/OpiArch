@@ -1,0 +1,27 @@
+#!/bin/bash
+# SPDX-License-Identifier: GPL-3.0-only
+set -euo pipefail
+state=${XDG_STATE_HOME:-$HOME/.local/state}/opiarch
+[[ -f "$HOME/.opiarch-xfce-wallpaper-default" && ! -e "$state/xfce-wallpaper" ]] || exit 0
+channel=xfce4-desktop
+# Wait for xfdesktop to initialize the connected monitor properties.
+for ((attempt=0; attempt<20; attempt++)); do
+    properties=$(xfconf-query -c "$channel" -l)
+    [[ "$properties" == *'/last-image'* ]] && break
+    sleep 1
+done
+found=false
+while IFS= read -r property; do
+    [[ "$property" == /backdrop/screen*/monitor*/workspace*/last-image ]] || continue
+    found=true
+    current=$(xfconf-query -c "$channel" -p "$property")
+    case "$current" in
+      /usr/share/backgrounds/xfce/*|/usr/share/xfce4/backdrops/*)
+        xfconf-query -c "$channel" -p "$property" -s /usr/share/backgrounds/opiarch/desktop-dark.svg
+        ;;
+    esac
+done <<< "$properties"
+if "$found"; then
+    mkdir -p "$state"
+    touch "$state/xfce-wallpaper"
+fi

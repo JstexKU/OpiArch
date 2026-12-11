@@ -55,7 +55,11 @@ RU = {
     "enabled": "включена", "disabled": "выключена", "active": "активна",
     "inactive": "неактивна", "failed": "ошибка", "GiB": "ГиБ", "MiB": "МиБ",
     "Refresh system information": "Обновить сведения о системе",
-    "OpiArch": "OpiArch",
+    "OpiArch": "OpiArch", "About OpiArch": "Об OpiArch",
+    "Operating system": "Операционная система", "System version": "Версия системы",
+    "Branding package": "Пакет оформления", "Installed U-Boot package": "Установленный пакет U-Boot",
+    "Running U-Boot": "Загрузчик при запуске", "SPI write access": "Доступ на запись SPI",
+    "Allowed": "Разрешён", "Blocked": "Заблокирован",
 }
 GROUPS = {"sound":"Sound", "console":"Console tools", "development":"Development",
           "browser":"Web browser", "multimedia":"Multimedia", "office":"Office", "touch":"Touch input"}
@@ -329,8 +333,16 @@ class App(Adw.Application):
             return tr(str(v)) if v is not None else tr("Unknown")
         def size(n, power, unit):
             return f"{n / 1024**power:.2f} {tr(unit)}" if n is not None else tr("Unknown")
-        status = Adw.PreferencesGroup(title=tr("System"))
+        status = Adw.PreferencesGroup(title=tr("About OpiArch"))
         self.system_info.append(status)
+        for label, key in (("Operating system", "os_name"), ("System version", "os_version"),
+                           ("Branding package", "branding_version"),
+                           ("Installed U-Boot package", "bootloader_package_version"),
+                           ("Running U-Boot", "bootloader_running_version")):
+            self.row(status, tr(label), value(data.get(key)))
+        spi = data.get("spi_writes_enabled")
+        self.row(status, tr("SPI write access"),
+                 tr({True: "Allowed", False: "Blocked"}.get(spi, "Unknown")))
         self.row(status, tr("Desktop profile"), tr(self.current_profile))
         for name, key in (("Board","board"), ("Kernel","kernel"), ("Architecture","architecture"), ("Hostname","hostname")):
             self.row(status, tr(name), value(data.get(key)))

@@ -1,9 +1,7 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-only
-if ! command -v fastfetch >/dev/null 2>&1; then
-    printf '%s\n' 'OpiArch — Arch Linux ARM for Orange Pi'
-    printf 'Kernel: '; uname -r
-    printf 'Architecture: '; uname -m
-    exit 0
+if [ "${1:-}" = --graphical ]; then
+    shift
+    set -- --logo-type kitty-direct --logo /usr/share/opiarch/branding/logo.png --logo-width 18 "$@"
 fi
 exec fastfetch --config /usr/share/opiarch/branding/fastfetch.jsonc "$@"

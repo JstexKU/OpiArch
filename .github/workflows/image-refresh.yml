@@ -9,6 +9,9 @@ on:
       - 'packaging/opiarch-branding/**'
       - 'scripts/fetch-image-console-inputs.sh'
       - 'installer/install-console-inputs.sh'
+      - 'installer/resolve-image-inputs.sh'
+      - 'installer/image-layout.py'
+      - 'tests/test_branding.py'
       - 'installer/check-image-package-delta.py'
       - 'installer/stage-engineering-root.sh'
       - 'tests/test_image_refresh.py'
@@ -36,8 +39,9 @@ jobs:
           sudo apt-get install -y --no-install-recommends zstd unzip librsvg2-bin
           bash -n scripts/stage-image-refresh-inputs.sh scripts/fetch-image-console-inputs.sh installer/install-console-inputs.sh installer/stage-engineering-root.sh
           python3 tests/test_image_refresh.py
+          python3 tests/test_branding.py
           python3 tests/test_bootloader.py
-      - name: Reuse kernel and repackage U-Boot; verify signed console packages
+      - name: Reuse kernel and repackage U-Boot; prepare signed package resolution
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash scripts/stage-image-refresh-inputs.sh

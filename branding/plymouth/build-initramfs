@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-only
+set -euo pipefail
+release=$1
+assets=/usr/share/opiarch/branding
+[[ "$release" =~ ^[a-zA-Z0-9._+-]+$ ]]
+test -d "/usr/lib/modules/$release"
+test -x /usr/bin/plymouth
+if [[ ! -e /etc/plymouth/plymouthd.conf ]] ||
+   ! awk '/^[[:space:]]*Theme[[:space:]]*=/ {found=1} END {exit !found}' /etc/plymouth/plymouthd.conf; then
+    # The target package supplies a skeleton; preserve any administrator theme.
+    if [[ -s /etc/plymouth/plymouthd.conf ]]; then
+        printf '\n[Daemon]\nTheme=opiarch\nShowDelay=0\n' >> /etc/plymouth/plymouthd.conf
+    else
+        install -Dm644 "$assets/plymouthd.conf" /etc/plymouth/plymouthd.conf
+    fi
+fi
+tmp=$(mktemp /boot/.opiarch-splash.XXXXXX)
+listing=$(mktemp)
+trap 'rm -f -- "$tmp" "$listing"' EXIT
+mkinitcpio -c "$assets/opiarch-mkinitcpio.conf" -k "$release" -g "$tmp"
+lsinitcpio "$tmp" > "$listing"
+grep -Fq 'usr/bin/plymouthd' "$listing"
+grep -Fq 'usr/lib/plymouth/' "$listing"
+grep -Fq "$release/" "$listing"
+grep -Eq 'rockchipdrm\.ko([.]|$)' "$listing"
+grep -Eq 'phy-rockchip-naneng-combphy\.ko([.]|$)' "$listing"
+chmod 0644 "$tmp"
+mv -f -- "$tmp" /boot/initramfs-opiarch-splash.img

@@ -16,12 +16,12 @@ class ImageRefresh(unittest.TestCase):
     def setUp(self):
         self.before = {"linux-opiarch": "7.3.8-1", "uboot-opiarch": "2026.01-1",
                        "ncurses": "6.5-1", "kbd": "2.9-1", "python": "3.14-1"}
-        self.selected = {"kitty-terminfo": "1-1"}
+        self.selected = {"kitty-terminfo": "1-1", "fastfetch": "2.70-1"}
         self.after = self.before | self.selected | delta.LOCAL
 
     def test_console_archive_formats(self):
         root = Path(__file__).resolve().parents[1]
-        fetch = (root / "scripts/fetch-image-console-inputs.sh").read_text()
+        fetch = (root / "installer/resolve-image-inputs.sh").read_text()
         install = (root / "installer/install-console-inputs.sh").read_text()
         pattern = fetch.split('"$file" =~ ', 1)[1].split(' ]]', 1)[0]
         for suffix, valid in (("xz", True), ("zst", True), ("gz", False),
@@ -30,9 +30,8 @@ class ImageRefresh(unittest.TestCase):
             result = subprocess.run(["bash", "-c", '[[ "$1" =~ ' + pattern + ' ]]',
                                      "bash", name], check=False)
             self.assertEqual(result.returncode == 0, valid, name)
-        for script in (fetch, install):
-            self.assertIn("*.pkg.tar.xz", script)
-            self.assertIn("*.pkg.tar.zst", script)
+        self.assertIn("*.pkg.tar.xz", install)
+        self.assertIn("*.pkg.tar.zst", install)
 
     def test_exact_delta(self):
         self.assertEqual(delta.verify(self.before, self.after, self.selected), self.after)
@@ -57,6 +56,15 @@ class ImageRefresh(unittest.TestCase):
                          self.selected | {"unknown": "1"}):
             with self.assertRaises(ValueError):
                 delta.verify(self.before, self.after, selected)
+
+    def test_touch_dependency_resolution(self):
+        selected = self.selected | {"plymouth": "26.134.222-2", "yyjson": "1-1"}
+        after = self.before | selected | delta.LOCAL
+        self.assertEqual(delta.verify(self.before, after, selected, "touch", selected), after)
+        with self.assertRaises(ValueError):
+            delta.verify(self.before, after, selected, "base", selected)
+        with self.assertRaises(ValueError):
+            delta.verify(self.before, after, selected, "touch", self.selected)
 
     def test_wrong_local_version(self):
         with self.assertRaises(ValueError):

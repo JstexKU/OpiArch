@@ -11,4 +11,6 @@ install -Dm755 "$layer/apply-desktop" "$root/usr/lib/opiarch/apply-desktop"
 install -Dm755 "$layer/install-desktop" "$root/usr/lib/opiarch/install-desktop"
 install -Dm644 "$layer/org.opiarch.desktop.policy" "$root/usr/share/polkit-1/actions/org.opiarch.desktop.policy"
 install -Dm644 "$layer/org.opiarch.ControlCenter.desktop" "$root/usr/share/applications/org.opiarch.ControlCenter.desktop"
-install -Dm644 "$layer/org.opiarch.ControlCenter.svg" "$root/usr/share/icons/hicolor/scalable/apps/org.opiarch.ControlCenter.svg"
+icon="$root/usr/share/opiarch/branding/logo.svg"
+if [[ ! -f "$icon" ]]; then icon="$layer/org.opiarch.ControlCenter.svg"; fi
+install -Dm644 "$icon" "$root/usr/share/icons/hicolor/scalable/apps/org.opiarch.ControlCenter.svg"

@@ -13,6 +13,7 @@
     "os",
     "host",
     "kernel",
+    {"type": "kernel", "key": "Architecture", "format": "{arch}"},
     "uptime",
     "packages",
     "shell",

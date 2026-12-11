@@ -77,7 +77,10 @@ def profile_plan(profiles, manifest, profile, groups):
 
 
 def plan(profile, groups=()):
-    return profile_plan(read(PROFILES), read(MANIFEST), profile, groups)
+    result = profile_plan(read(PROFILES), read(MANIFEST), profile, groups)
+    if result.get("manager") and Path("/usr/lib/opiarch/enable-splash").is_file():
+        result["packages"].append("plymouth")
+    return result
 
 
 def installed(packages):
@@ -180,6 +183,11 @@ def apply_locked(result, *, allow_install=False, noninteractive=False):
     verify_session(result)
     try:
         set_login(result)
+        if result.get("manager") and Path("/usr/lib/opiarch/enable-splash").is_file():
+            if result["manager"] == "gdm.service" and Path("/usr/bin/dconf").is_file():
+                run("/usr/bin/dconf", "update")
+            # An optional splash failure must leave the accepted text menu usable.
+            run("/usr/lib/opiarch/enable-splash", check=False)
         atomic(SELECTED, result)
         atomic(PUBLIC, {"profile": result["profile"], "groups": result["groups"],
                         "activation": "next boot"}, 0o644)

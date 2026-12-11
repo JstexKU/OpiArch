@@ -68,16 +68,19 @@ cmp "$input/packages.txt" "$output/packages-before.txt"
 # The mkinitcpio package hook runs every enabled preset. Keep the known
 # stock fallback initramfs since its kernel and modules are unchanged.
 cp -a "$root/boot/initramfs-linux.img" "$work/stock-initramfs.img"
+bash installer/resolve-image-inputs.sh "$root" "$packages/sync" "$work/signed-inputs" "$variant"
 # The builder writes a new fstab for fresh partition UUIDs after installation.
 : > "$root/etc/fstab"
 rm "$root/boot/initramfs-opiarch-pciefix.img"
 
-unshare --mount --propagation private --pid --fork --net bash -se -- "$root" "$packages" "$release" "$output" <<'CHROOT'
+unshare --mount --propagation private --pid --fork --net bash -se -- "$root" "$packages" "$release" "$output" "$work/signed-inputs" "$variant" <<'CHROOT'
 set -euo pipefail
 root=$1
 packages=$2
 release=$3
 output=$4
+signed=$5
+variant=$6
 mount -t proc -o ro,nosuid,nodev,noexec proc "$root/proc"
 mount -t sysfs -o ro,nosuid,nodev,noexec sysfs "$root/sys"
 mount -t tmpfs -o mode=755,nosuid,noexec tmpfs "$root/dev"
@@ -94,6 +97,9 @@ mount -t tmpfs -o mode=1777,nosuid,nodev tmpfs "$root/tmp"
 mkdir "$root/run/opiarch-packages"
 mount --bind "$packages" "$root/run/opiarch-packages"
 mount -o remount,bind,ro "$root/run/opiarch-packages"
+mkdir "$root/run/opiarch-signed-inputs"
+mount --bind "$signed" "$root/run/opiarch-signed-inputs"
+mount -o remount,bind,ro "$root/run/opiarch-signed-inputs"
 chroot "$root" /usr/bin/bash -se < installer/install-console-inputs.sh
 cp "$root/run/opiarch-console-selected.txt" "$output/console-installed.txt"
 awk '
@@ -108,10 +114,20 @@ export LC_ALL=C
 pacman --config /run/opiarch-build-pacman.conf -U --noconfirm \
     /run/opiarch-packages/linux-opiarch-7.3.8-2-aarch64.pkg.tar.zst \
     /run/opiarch-packages/uboot-opiarch-2026.01-3-aarch64.pkg.tar.zst \
-    /run/opiarch-packages/opiarch-branding-0.1.0-2-any.pkg.tar.zst
+    /run/opiarch-packages/opiarch-branding-0.1.0-3-any.pkg.tar.zst
 pacman -Qk linux-opiarch linux-aarch64 opiarch-kernel-hooks uboot-opiarch opiarch-branding
-test "$(pacman -Qqo /usr/share/opiarch/branding/logo.svg)" = opiarch-branding
-test "$(pacman -Qqo /usr/share/backgrounds/opiarch/desktop-dark.svg)" = opiarch-branding
+for asset in /usr/share/opiarch/branding/{logo.svg,fastfetch.jsonc} \
+    /usr/bin/opiarch-fastfetch /etc/profile.d/opiarch-branding.sh \
+    /usr/share/fish/vendor_conf.d/opiarch-branding.fish \
+    /usr/share/backgrounds/opiarch/{desktop-dark,desktop-light,touch-portrait,touch-landscape,login}.svg \
+    /etc/dconf/db/gdm.d/90-opiarch /usr/share/sddm/themes/breeze/theme.conf.user \
+    /etc/lightdm/lightdm-gtk-greeter.conf.d/90-opiarch.conf \
+    /etc/xdg/autostart/opiarch-wallpaper.desktop \
+    /usr/share/plasma/shells/org.kde.plasma.desktop/contents/updates/opiarch-wallpaper.js \
+    /usr/share/plymouth/themes/opiarch/opiarch.plymouth; do
+    test "$(pacman -Qqo "$asset")" = opiarch-branding
+done
+/usr/bin/opiarch-fastfetch --pipe true --format json > /run/opiarch-fastfetch.json
 otp=$(modinfo -k "$release" -F filename nvmem-rockchip-otp)
 test "$(pacman -Qqo "$otp")" = linux-opiarch
 modinfo -F vermagic "$otp" | grep -F "$release "
@@ -120,14 +136,27 @@ test -s /boot/initramfs-opiarch-pciefix.img
 lsinitcpio /boot/initramfs-opiarch-pciefix.img > /tmp/opiarch-initramfs.list
 grep -F "$release/" /tmp/opiarch-initramfs.list >/dev/null
 grep -E 'phy-rockchip-naneng-combphy\.ko([.]|$)' /tmp/opiarch-initramfs.list
+! grep -Fq usr/bin/plymouthd /tmp/opiarch-initramfs.list
+test "$(pacman -Qqo /usr/bin/fastfetch)" = fastfetch
 TARGET
+if [[ "$variant" == touch ]]; then
+    chroot "$root" /usr/bin/pacman -Q plymouth
+    chroot "$root" /usr/lib/opiarch/build-splash-initramfs "$release"
+    chroot "$root" /usr/bin/lsinitcpio /boot/initramfs-opiarch-splash.img > "$output/splash-initramfs.txt"
+    grep -Fq usr/share/plymouth/themes/opiarch/opiarch.script "$output/splash-initramfs.txt"
+fi
 CHROOT
 mv "$work/stock-initramfs.img" "$root/boot/initramfs-linux.img"
 (cd "$root"; sha256sum -c "$output/stock-and-uboot.sha256")
 
 GITHUB_ACTIONS=true python3 scripts/install-fix04.py --image-root "$root"
-if [[ -f "$root/usr/bin/opiarch-control-center" ]]; then
-    install -m755 desktop/opiarch-control-center.py "$root/usr/bin/opiarch-control-center"
+bash desktop/install-control-center.sh "$root"
+install -Dm755 desktop/opiarch-desktop.py "$root/usr/bin/opiarch-desktop"
+install -Dm755 desktop/opiarch-inventory.py "$root/usr/bin/opiarch-inventory"
+install -Dm644 desktop/profiles.json "$root/usr/share/opiarch/desktop-profiles.json"
+install -Dm644 installer/image-layout.py "$root/usr/lib/opiarch/image-layout.py"
+if [[ -x "$root/usr/bin/dconf" ]]; then
+    chroot "$root" /usr/bin/dconf update
 fi
 if [[ -x "$root/usr/bin/glib-compile-schemas" && -f "$root/usr/share/glib-2.0/schemas/org.gnome.desktop.background.gschema.xml" ]]; then
     chroot "$root" /usr/bin/glib-compile-schemas --strict /usr/share/glib-2.0/schemas
@@ -174,11 +203,9 @@ install -Dm644 "$packages/git-commit.txt" "$root/usr/share/opiarch/engineering-b
 install -Dm644 "$packages/validation-commit.txt" "$root/usr/share/opiarch/engineering-validation.txt"
 chroot "$root" /usr/bin/pacman -Q > "$output/packages.txt"
 python3 installer/check-image-package-delta.py "$output/packages-before.txt" \
-    "$output/packages.txt" "$output/console-installed.txt"
-if [[ -d "$packages/console" ]]; then
-    cp "$packages/console/SHA256SUMS" "$output/console-inputs.sha256"
-    cp "$packages/console/sources.tsv" "$output/console-sources.tsv"
-fi
+    "$output/packages.txt" "$output/console-installed.txt" "$variant" "$work/signed-inputs/selection.txt"
+cp "$work/signed-inputs/SHA256SUMS" "$output/signed-inputs.sha256"
+cp "$work/signed-inputs/sources.tsv" "$output/signed-sources.tsv"
 cp "$packages/SHA256SUMS" "$output/kernel-SHA256SUMS"
 cp "$packages/input-provenance.json" "$output/kernel-input-provenance.json"
 cp installer/ux-inputs.json "$output/fix04-inputs.json"

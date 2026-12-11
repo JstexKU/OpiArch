@@ -9,6 +9,7 @@ work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 cp -a branding "$work/"
 rsvg-convert -w 180 -h 162 "$work/branding/logo.svg" -o "$work/branding/plymouth/logo.png"
+rsvg-convert "$work/branding/plymouth/indicator.svg" -o "$work/branding/plymouth/indicator.png"
 docker run --rm --platform linux/arm64 --network none \
   --security-opt no-new-privileges \
   --mount "type=bind,src=$work/branding,dst=/branding,readonly" \
@@ -22,8 +23,8 @@ docker run --rm --platform linux/arm64 --network none \
     cp /etc/makepkg.conf ci-makepkg.conf
     printf "\nPKGDEST=/home/opiarch-packager\nPKGEXT=.pkg.tar.zst\n" >> ci-makepkg.conf
     chown -R opiarch-packager:opiarch-packager /home/opiarch-packager
-    runuser -u opiarch-packager -- env HOME=/home/opiarch-packager makepkg --config ./ci-makepkg.conf --noconfirm
-    pkg=opiarch-branding-0.1.0-2-any.pkg.tar.zst
-    test "$(pacman -Qp "$pkg")" = "opiarch-branding 0.1.0-2"
+    runuser -u opiarch-packager -- env HOME=/home/opiarch-packager makepkg --config ./ci-makepkg.conf --noconfirm --nodeps
+    pkg=opiarch-branding-0.1.0-3-any.pkg.tar.zst
+    test "$(pacman -Qp "$pkg")" = "opiarch-branding 0.1.0-3"
     install -m644 "$pkg" /out/"$pkg"
   '

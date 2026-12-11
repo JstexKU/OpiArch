@@ -129,7 +129,9 @@ umount "$fat"
 mount "$bootpart" "$root/boot"
 root_uuid=$(blkid -s UUID -o value "$rootpart")
 boot_uuid=$(blkid -s UUID -o value "$bootpart")
-python3 "$repo/installer/image-layout.py" configs "$root_uuid" "$boot_uuid" "$work/config"
+boot_options=()
+if [[ -s "$root/boot/initramfs-opiarch-splash.img" ]]; then boot_options+=(--splash); fi
+python3 "$repo/installer/image-layout.py" configs "$root_uuid" "$boot_uuid" "$work/config" "${boot_options[@]}"
 install -m644 "$work/config/fstab" "$root/etc/fstab"
 mkdir -p "$root/boot/extlinux"
 cp "$work/config/extlinux.conf" "$root/boot/extlinux/extlinux.conf"
