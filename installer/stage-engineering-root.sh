@@ -47,7 +47,7 @@ for p in "$boot" "$part"; do
     test -b "$p" && test "$(lsblk -dn -o PKNAME "$p")" = "${source_loop##*/}"
     test "$(blockdev --getro "$p")" = 1
 done
-mount -o ro,nologreplay,subvol=@ "$part" "$source_root"
+mount -o ro,rescue=nologreplay,subvol=@ "$part" "$source_root"
 mount -o ro "$boot" "$source_root/boot"
 rsync -aHAX --exclude=/boot/ --exclude=/home/ --exclude=/var/log/ \
     --exclude=/var/cache/ --exclude=/.snapshots/ "$source_root/" "$root/"
