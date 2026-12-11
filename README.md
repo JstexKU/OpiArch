@@ -50,6 +50,42 @@ Other desktop environments are selectable in the experimental profile backend. P
 
 **Physical acceptance candidate:** FIX-02 Base and Touch passed native image checks (CI 48188568976); the FIX-03 dialog wizard passed frontend regression checks (CI 48189338179). The combined candidate reuses those images without rebuilding the kernel. Physical retest and migration remain pending. See [FIX-02](docs/fix02.md) and [FIX-03](docs/fix03.md).
 
+## OpiArch Control Center
+
+One system, three administration interfaces: an adaptive GTK4/Libadwaita desktop and touch application, the terminal-based `opiarch-config` (including SSH), and a scriptable CLI. Base remains usable without graphical dependencies.
+
+**OPI-011B — modular management.** The shared registry provides the sections below in Control Center, Config TUI and `opiarchctl`.
+
+| Section | Purpose |
+| --- | --- |
+| System | Board, OS, kernel, memory, storage and service status |
+| Desktop & applications | CLI, Phosh, Xfce, GNOME, Plasma; presets and package groups |
+| Updates | Package versions, repositories and update status |
+| Performance & power | CPU, temperatures, memory, ZRAM and power capabilities |
+| Storage | microSD, NVMe, eMMC, partitions and migration readiness |
+| Snapshots & recovery | Btrfs snapshots, backups and recovery readiness |
+| Network | Ethernet, Wi-Fi, Bluetooth, DNS and SSH |
+| Bootloader | Installed versus running U-Boot, SPI protection and Recovery |
+| Appearance | OpiArch wallpapers, Fastfetch and console fonts |
+| Diagnostics | Service status and privacy-aware local reports |
+| Regional settings | Language, timezone, keyboard and hostname |
+| About OpiArch | Build identity, branding, license and documentation |
+
+```mermaid
+flowchart TD
+    G["GUI — GTK4 / Libadwaita"] --> B["Shared management backend"]
+    T["TUI — opiarch-config"] --> B
+    C["CLI / JSON — opiarchctl"] --> B
+    B --> R["Read-only operations"]
+    B --> A["Explicit authorization — Polkit / sudo"]
+    R --> M["System modules"]
+    A --> M
+```
+
+The Control Center uses the established desktop profile and inventory backends. Managed operations include profile changes, regional settings, Bluetooth power and session appearance. The [management guide](docs/management.md) describes the authorization boundaries and availability of updates, rollback, performance tuning and physical storage operations.
+
+See the [roadmap](ROADMAP.md) and [desktop layer documentation](desktop/README.md).
+
 ## Features and development status
 
 | Component | State |
