@@ -57,6 +57,7 @@ cp uboot-package/uboot-opiarch-2026.01-3-aarch64.pkg.tar.zst kernel-input/
 cp uboot-package/package-build-commit.txt kernel-input/uboot-package-build-commit.txt
 printf 'artifact_id=%s\nzip_sha256=%s\n' "$uboot_id" "$uboot_digest" > kernel-input/uboot-input-provenance.txt
 bash scripts/fetch-image-console-inputs.sh
+bash scripts/package-branding.sh
 printf '%s\n' "$head" > kernel-input/validation-commit.txt
 jq -n --arg run "$run" --arg id "$kernel_id" --arg zip "$kernel_digest" \
   --arg build "$build" --arg previous "$validated" --arg current "$head" \

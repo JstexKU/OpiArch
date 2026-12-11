@@ -4,6 +4,9 @@ on:
     paths:
       - '.github/workflows/image-refresh.yml'
       - 'scripts/stage-image-refresh-inputs.sh'
+      - 'scripts/package-branding.sh'
+      - 'branding/**'
+      - 'packaging/opiarch-branding/**'
       - 'scripts/fetch-image-console-inputs.sh'
       - 'installer/install-console-inputs.sh'
       - 'installer/check-image-package-delta.py'

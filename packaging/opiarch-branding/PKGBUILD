@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: GPL-3.0-only
+pkgname=opiarch-branding
+pkgver=0.1.0
+pkgrel=1
+pkgdesc='OpiArch integrated visual identity'
+arch=('any')
+url='https://github.com/JstexKU/OpiArch'
+license=('GPL-3.0-only')
+optdepends=('fastfetch: display OpiArch system information')
+package() {
+    cd "$startdir/branding"
+    install -Dm644 logo.svg "$pkgdir/usr/share/opiarch/branding/logo.svg"
+    install -Dm644 logo.svg "$pkgdir/usr/share/icons/hicolor/scalable/apps/opiarch-brand.svg"
+    install -Dm644 fastfetch-logo.txt "$pkgdir/usr/share/opiarch/branding/fastfetch-logo.txt"
+    install -Dm644 fastfetch.jsonc "$pkgdir/usr/share/opiarch/branding/fastfetch.jsonc"
+    install -Dm644 README.md "$pkgdir/usr/share/doc/opiarch-branding/README.md"
+    for file in wallpapers/*.svg; do
+        install -Dm644 "$file" "$pkgdir/usr/share/backgrounds/opiarch/${file##*/}"
+    done
+}

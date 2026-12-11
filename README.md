@@ -1,6 +1,8 @@
 <div align="center">
 
-# 🍊 OpiArch
+<img src="branding/logo.svg" alt="OpiArch" width="112" />
+
+# OpiArch
 
 **An independent Arch Linux ARM-based system for Orange Pi**
 

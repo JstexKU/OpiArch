@@ -107,8 +107,11 @@ release=$1
 export LC_ALL=C
 pacman --config /run/opiarch-build-pacman.conf -U --noconfirm \
     /run/opiarch-packages/linux-opiarch-7.3.8-2-aarch64.pkg.tar.zst \
-    /run/opiarch-packages/uboot-opiarch-2026.01-3-aarch64.pkg.tar.zst
-pacman -Qk linux-opiarch linux-aarch64 opiarch-kernel-hooks uboot-opiarch
+    /run/opiarch-packages/uboot-opiarch-2026.01-3-aarch64.pkg.tar.zst \
+    /run/opiarch-packages/opiarch-branding-0.1.0-1-any.pkg.tar.zst
+pacman -Qk linux-opiarch linux-aarch64 opiarch-kernel-hooks uboot-opiarch opiarch-branding
+test "$(pacman -Qqo /usr/share/opiarch/branding/logo.svg)" = opiarch-branding
+test "$(pacman -Qqo /usr/share/backgrounds/opiarch/desktop-dark.svg)" = opiarch-branding
 otp=$(modinfo -k "$release" -F filename nvmem-rockchip-otp)
 test "$(pacman -Qqo "$otp")" = linux-opiarch
 modinfo -F vermagic "$otp" | grep -F "$release "
