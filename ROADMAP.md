@@ -2,6 +2,42 @@
 
 **English** | [Русский](ROADMAP.ru.md) · [README](README.md)
 
+## Release roadmap: Alpha to Stable 1.0
+
+Adopted planning direction, 2026-12-11. Version numbers and milestones are planning targets, not published tags or release approvals. The scope of Stable 1.0 is Orange Pi 3B v2.1 (RK3566, AArch64). Arch Linux ARM remains rolling release; stability refers to OpiArch integration, installation, hardware support, updates and recovery. The existing OPI-000–OPI-011 roadmap and evidence below remain authoritative for individual implementation tasks.
+
+### Current checkpoint — engineering Alpha RC1
+
+Proposed designation: `0.1.0-alpha.1-rc.1`. Build commit [65c49a3](https://github.com/JstexKU/OpiArch/commit/65c49a3c7c53cbdc991706a1b385a70c05576aac), [Image Refresh CI 48851685242](https://github.com/JstexKU/OpiArch/actions/runs/48851685242): input preparation, Base and Touch all PASS. [Base 5 GiB](https://github.com/JstexKU/OpiArch/actions/runs/48851685242/artifacts/16558562844), [Touch 8 GiB](https://github.com/JstexKU/OpiArch/actions/runs/48851685242/artifacts/16558007845). Kernel `7.3.8-opiarch-pciefix` (package 7.3.8-2), U-Boot package 2026.01-3 with the unchanged qualified firmware bytes. CI validated signed console inputs, exact package delta, GPT/FAT32/Btrfs, embedded loader readback, expansion and checksums. ZIP digests from CI and GitHub metadata agree:
+
+- Base: `a98dad98b8be086e81ea42c252688a419cee934e9e3b9d0af9295313940f0560`
+- Touch: `63122c818a1ad6d7cad56f306b8e0b3f8a039f49a8b7cd05e878ed7e04537001`
+
+Local download verification and physical acceptance remain pending. These are engineering artifacts, not authenticated public releases. The completed FW-01–FW-06 cycle below remains valid in its recorded scope; both public write gates remain closed. The reference board currently has the restored original SPI loader. This checkpoint supersedes earlier image-refresh plans, not historical evidence or release safety requirements.
+
+### Milestones and exit criteria
+
+| Target | Focus | Exit criteria |
+| --- | --- | --- |
+| 0.1.0-alpha.1 | First public Alpha (OPI-010/011) | Clean Base/Touch installation and first boot, administrator/SSH/keyring/console and desktop acceptance; physical NVMe migration and recovery; eMMC acceptance where hardware is available or explicitly documented as unsupported/unverified; signed packages, repository and images, actual HTTPS client verification, focused security/license/provenance review and EN/RU instructions. SPI production authorization is a separate decision; if not approved, keep writes disabled and disclose the limitation. |
+| 0.2.0-alpha.2 | Hardware and desktop | Establish a tested hardware matrix: GPU acceleration, video decoding, HDMI/audio, Ethernet, Wi-Fi/Bluetooth, USB/PCIe, touchscreen/keyboard, power and thermal behavior. Validate CLI, Xfce (default desktop), Phosh (Touch), optional Plasma/GNOME. Document unsupported features; do not claim blanket hardware compatibility. |
+| 0.3.0-alpha.3 | System integration | Consolidate shared CLI/TUI/GUI backend; Control Center inventory, storage, profiles and package groups, safe kernel/U-Boot lifecycle, Btrfs snapshots/recovery, diagnostics and signed testing/stable channels. Automatic rollback and advanced boot menus are optional unless required for safety. |
+| 0.5.0-beta.1 | Feature complete | Freeze Stable feature scope; validate desktop, touch and headless/server use, normal Pacman upgrades without reinstallation, backup and recovery. |
+| 0.9.0-beta.2 | Stabilization | Target 14–30 days of real use, several successful full upgrade cycles, kernel update/rollback, authorized loader update where enabled, supported storage, tested recovery scenarios, no unresolved critical defects; seek additional v2.1 testers. Physical power interruption is not yet qualified; do not equate simulation with physical evidence. |
+| 1.0.0-rc.1 | Stable release candidate | Feature freeze, signed Base/Touch and packages, verified Beta upgrade and recovery path, supported-hardware matrix, EN/RU documentation, focused security/license review and no critical release blockers. Issue another RC only when needed. |
+| 1.0.0 | Stable | Promote the accepted exact candidate artifacts without unnecessary rebuilds; publish release notes, checksums/signatures, supported scope and maintenance policy. Owner release approval required. |
+
+The milestone sequence may be combined or adjusted according to evidence. A planning horizon of roughly 3–5 months from this checkpoint is illustrative, not a deadline or guarantee. Lack of test hardware or a failed release gate takes precedence over calendar dates.
+
+### Stable maintenance and scope policy
+
+- Keep the upstream rolling base and maintain OpiArch-specific kernel patches, U-Boot, installer, configuration tools and package repository. Track upstream changes and classify patches; validate upgrades through testing before stable promotion.
+- Prefer cohesive functional blocks and targeted CI; reuse unchanged accepted binaries and avoid repeating FW-01–FW-06 without a relevant change or concrete failure. Runtime transaction checks and required release gates are never waived.
+- No public SPI write authorization, release publication, or destructive operation by roadmap status alone. Keep private evidence and keys out of Git.
+- Defer additional boards/SoCs, universal images, app store, A/B OTA, custom mobile shell and cloud device management until after 1.0 unless a proven Stable blocker requires a scope change. MSI-CI-HUB is an optional build optimization, not a release prerequisite.
+
+## Original implementation roadmap and historical checkpoints
+
 | ID | Scope | Status |
 | --- | --- | --- |
 | OPI-000 | Working reference prototype | Done (one physical board) |
