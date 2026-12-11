@@ -90,7 +90,7 @@ jobs:
             (cd "$dest"; sha256sum -c SHA256SUMS)
           }
           fetch "$kernel_id" "$kernel_digest" kernel-input
-          test "$(cat kernel-input/git-commit.txt)" = "$GITHUB_SHA"
+          test "$(cat kernel-input/validation-commit.txt)" = "$GITHUB_SHA"
           test -s kernel-input/uboot-input-provenance.txt
           jq -n --arg run "$KERNEL_RUN" --arg id "$kernel_id" --arg sha "$GITHUB_SHA" --arg digest "$kernel_digest" \
             '{run_id: $run, artifact_id: $id, head_sha: $sha, zip_sha256: $digest}' > kernel-input/input-provenance.json

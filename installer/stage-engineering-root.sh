@@ -23,7 +23,7 @@ test "$(cat "$input/git-commit.txt")" = "$expected"
 (cd "$input"; sha256sum -c SHA256SUMS)
 (cd "$packages"; sha256sum -c SHA256SUMS)
 commit=$(git -c safe.directory="$PWD" rev-parse HEAD)
-test "$(cat "$packages/git-commit.txt")" = "$commit"
+test "$(cat "$packages/validation-commit.txt")" = "$commit"
 release=$(cat "$packages/kernelrelease.txt")
 test "$release" = 7.3.8-opiarch-pciefix
 
@@ -101,7 +101,7 @@ pacman --config /run/opiarch-build-pacman.conf -U --noconfirm \
     /run/opiarch-packages/linux-opiarch-7.3.8-2-aarch64.pkg.tar.zst \
     /run/opiarch-packages/uboot-opiarch-2026.01-2-aarch64.pkg.tar.zst
 pacman -Qk linux-opiarch linux-aarch64 opiarch-kernel-hooks uboot-opiarch
-otp=$(modinfo -k "$release" -F filename rockchip-otp)
+otp=$(modinfo -k "$release" -F filename nvmem-rockchip-otp)
 test "$(pacman -Qqo "$otp")" = linux-opiarch
 modinfo -F vermagic "$otp" | grep -F "$release "
 modinfo -F alias "$otp" | grep -F rk3568-otp
@@ -146,6 +146,7 @@ doc="$root/usr/share/doc/opiarch"
 install -d "$doc"
 install -m644 docs/{engineering-sd,engineering-sd.ru,spi-physical-qualification,spi-physical-qualification.ru,ram-recovery,ram-recovery.ru}.md "$doc/"
 install -Dm644 "$packages/git-commit.txt" "$root/usr/share/opiarch/engineering-build.txt"
+install -Dm644 "$packages/validation-commit.txt" "$root/usr/share/opiarch/engineering-validation.txt"
 chroot "$root" /usr/bin/pacman -Q > "$output/packages.txt"
 diff -u <(sed -E '/^(linux-opiarch|uboot-opiarch) /d' "$output/packages-before.txt") \
     <(sed -E '/^(linux-opiarch|uboot-opiarch) /d' "$output/packages.txt")
@@ -154,5 +155,5 @@ cp "$packages/input-provenance.json" "$output/kernel-input-provenance.json"
 cp installer/ux-inputs.json "$output/fix04-inputs.json"
 (cd "$root"; sha256sum boot/Image-opiarch-pciefix boot/initramfs-opiarch-pciefix.img \
     boot/dtbs/rockchip/rk3566-orangepi-3b-v2.1-pciefix.dtb \
-    "usr/lib/modules/$release/kernel/drivers/nvmem/rockchip-otp.ko") > "$output/engineering-boot.sha256"
+    "usr/lib/modules/$release/kernel/drivers/nvmem/nvmem-rockchip-otp.ko") > "$output/engineering-boot.sha256"
 echo "PASS: exact kernel, DTB, modules and active read-only qualification on new root"

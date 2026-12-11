@@ -21,7 +21,7 @@ required = {
     prefix + "modules.alias", prefix + "modules.builtin",
 }
 if args.otp:
-    required.add(prefix + "kernel/drivers/nvmem/rockchip-otp.ko")
+    required.add(prefix + "kernel/drivers/nvmem/nvmem-rockchip-otp.ko")
 seen = set()
 modules = 0
 def check(condition, message):
