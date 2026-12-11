@@ -63,6 +63,9 @@ cmp "$input/packages.txt" "$output/packages-before.txt"
 (cd "$root"; sha256sum boot/Image boot/initramfs-linux.img \
     boot/dtbs/rockchip/rk3566-orangepi-3b-v2.1.dtb \
     usr/share/opiarch/uboot/u-boot-rockchip{,-spi}.bin) > "$output/stock-and-uboot.sha256"
+# The mkinitcpio package hook runs every enabled preset. Keep the known
+# stock fallback initramfs since its kernel and modules are unchanged.
+cp -a "$root/boot/initramfs-linux.img" "$work/stock-initramfs.img"
 # The builder writes a new fstab for fresh partition UUIDs after installation.
 : > "$root/etc/fstab"
 rm "$root/boot/initramfs-opiarch-pciefix.img"
@@ -111,6 +114,7 @@ grep -F "$release/" /tmp/opiarch-initramfs.list >/dev/null
 grep -E 'phy-rockchip-naneng-combphy\.ko([.]|$)' /tmp/opiarch-initramfs.list
 TARGET
 CHROOT
+mv "$work/stock-initramfs.img" "$root/boot/initramfs-linux.img"
 (cd "$root"; sha256sum -c "$output/stock-and-uboot.sha256")
 
 GITHUB_ACTIONS=true python3 scripts/install-fix04.py --image-root "$root"
