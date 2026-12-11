@@ -2,7 +2,7 @@
 
 [Русский](spi-write.ru.md)
 
-**Writes remain disabled.** The independent RAM access path passed 11/11 on one reference board; no actual SPI write or restore was tested. No pinned SPI signer is enrolled and no existing SPI layout is approved. No CLI flag overrides this. Review the backend independently before enrollment or a physical test. Do not use the raw MTD write tools directly.
+**Public writes remain disabled.** The controlled private FW-01–FW-06 update/restore cycle passed on one reference board; see the result below. No public signer/layout enrollment or CLI override. Do not use raw MTD write tools directly.
 
 ## Authorization
 
@@ -54,7 +54,7 @@ For the first separately authorized physical cycle: update only within [0,0x1b20
 
 ## Private first-write admission checklist
 
-**Current verdict: NO-GO for physical update and restore; GO only for preparation of this checklist.** The [P6 record](spi-physical-qualification.md) accepts the staged `785eb3c` tools in the stated read-only scope. This is a procedure for a future separately approved ceremony, not permission to change constants, generate actual credentials, sign, consume a receipt, or flash now.
+**Historical pre-ceremony verdict:** NO-GO at P6; the checklist below records the procedure, not authorization for another write. See the completed FW cycle below.
 
 ### Decision 0 — review the exact experiment, with no enrollment
 
@@ -85,3 +85,20 @@ Return to independent MaskROM RAM Recovery, verify its exact version and access,
 ### Decision 4 — close the ceremony
 
 Record software revision/private diff digest, public artifact provenance, timestamped redacted PASS/STOP observations, full-image comparison results (private hashes stay off Git), boot outcomes, receipt and journal status privately, and review of any deviations. Retire the private experimental deployment and return to the closed-gate public configuration, preserving the external ledger and originals. The private enrollment permits repeated distinct grants for the same case in code; the one-update/one-restore limit is an operator/review condition, not a cryptographic one-cycle counter. No automatic production promotion. Production remains NO-GO until separate review of the real write/restore evidence and remaining safety/release conditions. P6 and A–G are not rerun as a historical checklist, but every live guarded transaction must pass its own current checks.
+
+## FW-01–FW-06 — completed reference-board engineering cycle (2026-12-11)
+
+**PASS for the controlled physical update/restore cycle on one Orange Pi 3B v2.1; NO-GO for public production writes.** Owner-reported console results, not an independent review of raw transaction logs. Public tools: `785eb3c`, [SPI CI 48804706868](https://github.com/JstexKU/OpiArch/actions/runs/48804706868); engineering Touch `653d148`; independent RAM Recovery `1c44953`. Earlier A–G and P6 results remain valid in their recorded scope.
+
+| Stage | Owner-reported result |
+| --- | --- |
+| FW-01 | PASS — private inputs, board reference and independent original custody prepared. |
+| FW-02 | PASS — exact layout, separate local Ed25519 signer, keyring review, board/case binding and external USB ext4 ledger; both gates initially closed. |
+| FW-03 | PASS — private root-controlled tmpfs backend with engineering gate only; original matched live NOR; candidate verified; 310 changed 4 KiB sectors within [0, 0x1b2000), suffix preserved. Separate signed update grant and ready plan; explicit owner authorization; physical update and double full readback reported PASS. Update result copied privately to workstation. |
+| FW-04 | PASS — cold ordinary boot reported OpiArch U-Boot `2026.01-g127a42c7257a`, kernel `7.3.8-opiarch-pciefix`, SD root/boot, SSH, zero failed systemd units. |
+| FW-05 | PASS — independent MaskROM RAM Recovery marker confirmed again; separately signed restore plan, explicit owner authorization; owner confirmed physical restore PASS (wrapper requires 310 changed sectors, double full readback and original digest equality). |
+| FW-06 | PASS — ordinary cold boot returned the original Armbian U-Boot `2026.01_armbian-2026.01-S127a-Pf040-H1795-Vba38-B56a7-R448a`, same OpiArch kernel and SD root/boot, SSH, zero failed units. Temporary RAM deployment no longer active after reboot. |
+
+The tested pair's approved erase ceiling is 434 sectors; only 310 changed, not a bulk erase. The full 16 MiB intended original was restored per backend result; no NVMe write was authorized. Private original, board identifiers, approval IDs, key material, ledger UUID and raw logs stay off Git. Restore JSON transfer and independent inspection of private journal/receipt evidence have not been independently confirmed here. No deliberate physical power interruption was tested; QEMU fault tests are not hardware interruption evidence. Public package and both public gates remain disabled; no production enrollment, automatic promotion, public release or blanket qualification of other boards/layouts. Do not repeat the completed physical cycle unless a relevant dependency changes or concrete evidence warrants it. Live transaction checks remain mandatory.
+
+Next: integrate the closed-gate public stack, refresh pinned rootfs inputs with console packages, reuse the validated kernel and exact U-Boot bytes, repackage changed tools, assemble Base/Touch and proceed to physical installation/migration acceptance. Public release and production-write decisions remain separate.

@@ -4,7 +4,7 @@
 
 The collector gathers diagnostics on Orange Pi 3B v2.1 during an existing RAM Recovery session. It produces a sanitized A–G report on stdout. It reads NOR through `/dev/mtd0ro`, queries the system and inspects existing paths. It creates no report file, backup, journal, directory, approval or key. A report cannot qualify SPI writes or key enrollment.
 
-## Engineering results A–G
+## Engineering results A–G (historical checkpoint)
 
 The December 11, 2026 observations are scoped to one reference Orange Pi 3B v2.1. The board used engineering Touch `653d148` and RAM Recovery `1c44953`. A, B, C and F were repeated after installing the verified backend from `f6cd94cd4a99cbfc538364eae190cee48370fcf5`. The checks took place across separate sessions.
 
@@ -24,7 +24,7 @@ The saved Linux MTD dump and pinned OpiArch candidate were compared offline. The
 
 The original SPI prefix matches Armbian package `26.11.0-trunk.81`. Disassembly confirmed one registered environment driver, `nowhere`, with no save or erase callbacks. This establishes volatile environment behavior for the matching modern build. The historical factory U-Boot environment remains unclassified in the preserved slots. See the [Armbian and OpiArch binary comparison](spi-binary-comparison.md) for the matched package and configuration evidence.
 
-**Physical SPI update and restore remain NO-GO.** `SPI_PHYSICAL_WRITE_QUALIFIED` is false. Layout approval, production signer and board enrollment, and external ledger enrollment remain open. Physical write, restore and recovery after an interruption on the board still require separate qualification. The [guarded write policy](spi-write.md) describes the remaining review and runtime conditions.
+**Historical A–G checkpoint:** physical update/restore had not yet been accepted. See completed FW-01–FW-06 below; public production writes remain NO-GO.
 
 [Repository checks](https://github.com/JstexKU/OpiArch/actions/runs/48781244637) · [SPI qualification CI](https://github.com/JstexKU/OpiArch/actions/runs/48781244645)
 
@@ -207,3 +207,20 @@ G.host on gigarch checks private file modes, size, stability, full equality and 
 ## Transaction-time isolation
 
 The installed `opiarch-spi-qualify --isolation-only` reports only the twelve B subchecks and aggregate B; it neither changes devices nor prompts for private references. The backend requires all thirteen PASS results and exit status zero. A missing, duplicate, contradictory or failing result blocks the operation. F additionally compares the current VT with sysfs `tty0/active`. The updated runtime checks require validation of the final package, without rewriting historical A–G evidence.
+
+## FW-01–FW-06 — completed reference-board engineering cycle (2026-12-11)
+
+**PASS for the controlled physical update/restore cycle on one Orange Pi 3B v2.1; NO-GO for public production writes.** Owner-reported console results, not an independent review of raw transaction logs. Public tools: `785eb3c`, [SPI CI 48804706868](https://github.com/JstexKU/OpiArch/actions/runs/48804706868); engineering Touch `653d148`; independent RAM Recovery `1c44953`. Earlier A–G and P6 results remain valid in their recorded scope.
+
+| Stage | Owner-reported result |
+| --- | --- |
+| FW-01 | PASS — private inputs, board reference and independent original custody prepared. |
+| FW-02 | PASS — exact layout, separate local Ed25519 signer, keyring review, board/case binding and external USB ext4 ledger; both gates initially closed. |
+| FW-03 | PASS — private root-controlled tmpfs backend with engineering gate only; original matched live NOR; candidate verified; 310 changed 4 KiB sectors within [0, 0x1b2000), suffix preserved. Separate signed update grant and ready plan; explicit owner authorization; physical update and double full readback reported PASS. Update result copied privately to workstation. |
+| FW-04 | PASS — cold ordinary boot reported OpiArch U-Boot `2026.01-g127a42c7257a`, kernel `7.3.8-opiarch-pciefix`, SD root/boot, SSH, zero failed systemd units. |
+| FW-05 | PASS — independent MaskROM RAM Recovery marker confirmed again; separately signed restore plan, explicit owner authorization; owner confirmed physical restore PASS (wrapper requires 310 changed sectors, double full readback and original digest equality). |
+| FW-06 | PASS — ordinary cold boot returned the original Armbian U-Boot `2026.01_armbian-2026.01-S127a-Pf040-H1795-Vba38-B56a7-R448a`, same OpiArch kernel and SD root/boot, SSH, zero failed units. Temporary RAM deployment no longer active after reboot. |
+
+The tested pair's approved erase ceiling is 434 sectors; only 310 changed, not a bulk erase. The full 16 MiB intended original was restored per backend result; no NVMe write was authorized. Private original, board identifiers, approval IDs, key material, ledger UUID and raw logs stay off Git. Restore JSON transfer and independent inspection of private journal/receipt evidence have not been independently confirmed here. No deliberate physical power interruption was tested; QEMU fault tests are not hardware interruption evidence. Public package and both public gates remain disabled; no production enrollment, automatic promotion, public release or blanket qualification of other boards/layouts. Do not repeat the completed physical cycle unless a relevant dependency changes or concrete evidence warrants it. Live transaction checks remain mandatory.
+
+Next: integrate the closed-gate public stack, refresh pinned rootfs inputs with console packages, reuse the validated kernel and exact U-Boot bytes, repackage changed tools, assemble Base/Touch and proceed to physical installation/migration acceptance. Public release and production-write decisions remain separate.
