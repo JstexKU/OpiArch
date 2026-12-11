@@ -70,7 +70,9 @@ jobs:
           bash -n desktop/refresh-control-center.sh
           python3 tests/test_image_layout.py
           bash -n installer/build-sd-image.sh
-          bash -n installer/stage-engineering-root.sh
+          bash -n installer/stage-engineering-root.sh installer/install-console-inputs.sh
+          bash -n scripts/stage-image-refresh-inputs.sh scripts/fetch-image-console-inputs.sh
+          python3 tests/test_image_refresh.py
           python3 tests/test_storage.py
           python3 -m py_compile installer/copy-system.py
           bash -n installer/update-sd-image.sh installer/test-migration.sh installer/opiarch-install

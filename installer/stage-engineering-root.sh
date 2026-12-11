@@ -60,13 +60,8 @@ rm "$source_image"
 
 chroot "$root" /usr/bin/pacman -Q > "$output/packages-before.txt"
 cmp "$input/packages.txt" "$output/packages-before.txt"
-# Refresh the accepted rootfs from the updated Base profile before publishing.
-# Do not fetch unsigned/unpinned packages during offline assembly.
-if ! chroot "$root" /usr/bin/pacman -Q kitty-terminfo ncurses kbd ||
-   ! chroot "$root" /usr/bin/infocmp xterm-kitty >/dev/null; then
-    echo "Accepted rootfs lacks console dependencies; refresh the pinned Base/Touch input." >&2
-    exit 1
-fi
+# The existing inventory is preserved; missing console packages are layered
+# from the signed, checksum-bound input bundle in the networkless chroot.
 (cd "$root"; sha256sum boot/Image boot/initramfs-linux.img \
     boot/dtbs/rockchip/rk3566-orangepi-3b-v2.1.dtb \
     usr/share/opiarch/uboot/u-boot-rockchip{,-spi}.bin) > "$output/stock-and-uboot.sha256"
@@ -77,11 +72,12 @@ cp -a "$root/boot/initramfs-linux.img" "$work/stock-initramfs.img"
 : > "$root/etc/fstab"
 rm "$root/boot/initramfs-opiarch-pciefix.img"
 
-unshare --mount --propagation private --pid --fork --net bash -se -- "$root" "$packages" "$release" <<'CHROOT'
+unshare --mount --propagation private --pid --fork --net bash -se -- "$root" "$packages" "$release" "$output" <<'CHROOT'
 set -euo pipefail
 root=$1
 packages=$2
 release=$3
+output=$4
 mount -t proc -o ro,nosuid,nodev,noexec proc "$root/proc"
 mount -t sysfs -o ro,nosuid,nodev,noexec sysfs "$root/sys"
 mount -t tmpfs -o mode=755,nosuid,noexec tmpfs "$root/dev"
@@ -98,6 +94,8 @@ mount -t tmpfs -o mode=1777,nosuid,nodev tmpfs "$root/tmp"
 mkdir "$root/run/opiarch-packages"
 mount --bind "$packages" "$root/run/opiarch-packages"
 mount -o remount,bind,ro "$root/run/opiarch-packages"
+chroot "$root" /usr/bin/bash -se < installer/install-console-inputs.sh
+cp "$root/run/opiarch-console-selected.txt" "$output/console-installed.txt"
 awk '
   /^[[:space:]]*LocalFileSigLevel[[:space:]]*=/ {next}
   {print}
@@ -166,8 +164,12 @@ install -m644 docs/{engineering-sd,engineering-sd.ru,spi-physical-qualification,
 install -Dm644 "$packages/git-commit.txt" "$root/usr/share/opiarch/engineering-build.txt"
 install -Dm644 "$packages/validation-commit.txt" "$root/usr/share/opiarch/engineering-validation.txt"
 chroot "$root" /usr/bin/pacman -Q > "$output/packages.txt"
-diff -u <(sed -E '/^(linux-opiarch|uboot-opiarch) /d' "$output/packages-before.txt") \
-    <(sed -E '/^(linux-opiarch|uboot-opiarch) /d' "$output/packages.txt")
+python3 installer/check-image-package-delta.py "$output/packages-before.txt" \
+    "$output/packages.txt" "$output/console-installed.txt"
+if [[ -d "$packages/console" ]]; then
+    cp "$packages/console/SHA256SUMS" "$output/console-inputs.sha256"
+    cp "$packages/console/sources.tsv" "$output/console-sources.tsv"
+fi
 cp "$packages/SHA256SUMS" "$output/kernel-SHA256SUMS"
 cp "$packages/input-provenance.json" "$output/kernel-input-provenance.json"
 cp installer/ux-inputs.json "$output/fix04-inputs.json"

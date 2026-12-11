@@ -1,0 +1,111 @@
+name: OPI-010 image refresh
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/image-refresh.yml'
+      - 'scripts/stage-image-refresh-inputs.sh'
+      - 'scripts/fetch-image-console-inputs.sh'
+      - 'installer/install-console-inputs.sh'
+      - 'installer/check-image-package-delta.py'
+      - 'installer/stage-engineering-root.sh'
+      - 'tests/test_image_refresh.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: opiarch-image-refresh-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  inputs:
+    if: github.repository == 'JstexKU/OpiArch' && ((github.event_name == 'pull_request' && github.event.pull_request.number == 11 && github.event.pull_request.head.repo.full_name == github.repository) || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/codex/opi-010-spi-final-qualification'))
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Validate targeted inputs
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends zstd unzip
+          bash -n scripts/stage-image-refresh-inputs.sh scripts/fetch-image-console-inputs.sh installer/install-console-inputs.sh installer/stage-engineering-root.sh
+          python3 tests/test_image_refresh.py
+          python3 tests/test_bootloader.py
+      - name: Reuse kernel and repackage U-Boot; verify signed console packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/stage-image-refresh-inputs.sh
+      - name: Preserve exact combined package inputs
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: image-refresh-inputs-${{ github.event.pull_request.head.sha || github.sha }}
+          path: kernel-input/
+          retention-days: 30
+          compression-level: 0
+          if-no-files-found: error
+  image:
+    needs: inputs
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [base, touch]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: image-refresh-inputs-${{ github.event.pull_request.head.sha || github.sha }}
+          path: kernel-input/
+      - name: Install host tools and check layouts
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gdisk dosfstools btrfs-progs rsync zstd libcap2-bin unzip
+          python3 tests/test_image_layout.py
+          python3 tests/test_image_space.py
+          python3 tests/test_image_refresh.py
+      - name: Fetch pinned read-only FIX-04 source image
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VARIANT: ${{ matrix.variant }}
+        run: |
+          set -euo pipefail
+          mkdir sd-input sd-logs
+          (cd kernel-input; sha256sum -c SHA256SUMS)
+          test "$(cat kernel-input/validation-commit.txt)" = "$(git rev-parse HEAD)"
+          test "$(cat kernel-input/uboot-package-build-commit.txt)" = "$(git rev-parse HEAD)"
+          read -r id digest < <(jq -er --arg variant "$VARIANT" '.variants[$variant] | [.artifact_id,.zip_sha256] | @tsv' installer/ux-inputs.json)
+          [[ "$id" =~ ^[0-9]+$ && "$digest" =~ ^[a-f0-9]{64}$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$RUNNER_TEMP/opiarch-input.zip"
+          printf '%s  %s\n' "$digest" "$RUNNER_TEMP/opiarch-input.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/opiarch-input.zip" -d sd-input
+          rm "$RUNNER_TEMP/opiarch-input.zip"
+          (cd sd-input; sha256sum -c SHA256SUMS)
+      - name: Assemble fresh SD image without recompilation
+        env:
+          VARIANT: ${{ matrix.variant }}
+        run: |
+          set -o pipefail
+          sudo env GITHUB_ACTIONS=true bash installer/build-sd-image.sh "$VARIANT" engineering 2>&1 | tee sd-logs/build.log
+      - name: Preserve verified image candidate
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: opiarch-${{ matrix.variant }}-sd-refresh-${{ github.event.pull_request.head.sha || github.sha }}
+          path: sd-output/
+          retention-days: 30
+          compression-level: 0
+          if-no-files-found: error
+      - name: Preserve image logs
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: image-refresh-${{ matrix.variant }}-logs-${{ github.run_id }}
+          path: sd-logs/
+          retention-days: 30
+          if-no-files-found: warn

@@ -224,7 +224,7 @@ cmp -n "$uboot_bytes" -i 32768:0 "$image" "$work/sd-uboot"
 echo "PASS: compact image capacity, preserved bootloader and repeatable expansion"
 git -c safe.directory="$repo" rev-parse HEAD > "$output/git-commit.txt"
 if [[ "$mode" == engineering ]]; then
-    printf '%s\n' 'Unsigned PR #11 engineering image. CI file checks and loop expansion only. Physical boot, OTP, durability and anti-rollback pending. SPI write gates closed.' > "$output/STATUS.txt"
+    printf '%s\n' 'Unsigned PR #11 engineering image. CI file checks and loop expansion only. Physical acceptance of this image and migration remain pending. Reference-board FW-01–FW-06 recorded separately; both public SPI write gates closed.' > "$output/STATUS.txt"
 else
     cp "$repo/installer/rootfs-inputs.json" "$output/rootfs-inputs.json"
     printf '%s\n' 'Unsigned engineering image candidate. Loop expansion and minimum available capacity checked; physical boot, metadata audit, migration writes and release signing pending. Do not write to reference media.' > "$output/STATUS.txt"
