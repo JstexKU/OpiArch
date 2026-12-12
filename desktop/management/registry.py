@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from pathlib import Path
 import os
 
-from . import appearance, connectivity, desktop, devices, diagnostics, display, media, regional, system
+from . import appearance, connectivity, desktop, devices, diagnostics, display, media, packages, regional, system
 from .core import Error, SCHEMA_VERSION, VERSION, localized
 
 
@@ -42,29 +42,33 @@ class Module:
 
 
 def about():
-    packages = system.pacman_packages()
+    versions = system.pacman_packages()
     inventory = system.inventory(optional=True) or {}
     image_commit = system.image_commit()
-    return {"project": "OpiArch", "system_version": inventory.get("os_version"),
+    return {"project": "OpiArch", "release_name": inventory.get("os_name") or "OpiArch",
+            "system_version": inventory.get("os_version"),
             "stage": inventory.get("os_variant") or ("engineering" if image_commit else None),
-            "control_center_version": packages["opiarch-control-center"],
+            "control_center_version": versions["opiarch-control-center"],
             "backend_version": VERSION, "api_version": SCHEMA_VERSION,
-            "branding_version": packages["opiarch-branding"], "architecture": os.uname().machine,
-            "git_commit": image_commit, "license": "GPL-3.0-only", "logo_status": "working mark",
+            "branding_version": versions["opiarch-branding"], "architecture": os.uname().machine,
+            "git_commit": image_commit, "build_id": image_commit[:12] if image_commit else None,
+            "kernel": os.uname().release, "component_versions": versions, "license": "GPL-3.0-only",
+            "logo_status": "working mark",
             "logo": "/usr/share/opiarch/branding/logo.svg",
             "repository": "https://github.com/JstexKU/OpiArch",
             "roadmap": "https://github.com/JstexKU/OpiArch/blob/main/ROADMAP.md",
             "documentation": "https://github.com/JstexKU/OpiArch/tree/main/docs",
             "upstream": ["Arch Linux ARM", "Linux", "U-Boot", "GTK", "Libadwaita"],
-            "warnings": [localized("Trademark review is required before public release.",
-                                   "Перед публичным релизом нужна проверка товарного знака.")]}
+            "documentation_ru": "https://github.com/JstexKU/OpiArch/blob/main/README.ru.md",
+            "roadmap_ru": "https://github.com/JstexKU/OpiArch/blob/main/ROADMAP.ru.md"}
 
 
 MODULES = {mod.id: mod for mod in (
     Module("system", "System", "Система", system.system, ("/usr/bin/opiarch-inventory",)),
     Module("desktop", "Desktop and applications", "Окружение и приложения", desktop.status, (desktop.DESKTOP,),
            (("presets", "read-only"), ("plan", "read-only"), ("apply", "admin"))),
-    Module("updates", "Updates", "Обновления", system.updates, ("/usr/bin/pacman",)),
+    Module("updates", "Updates", "Обновления", system.updates, ("/usr/bin/pacman",),
+           (("check", "read-only"), ("history", "read-only"), ("changelog", "read-only"), ("apply", "admin"))),
     Module("performance", "Performance and power", "Производительность и питание", system.performance,
            extra=(("media", "read-only"),)),
     Module("storage", "Storage", "Накопители", devices.storage),
@@ -105,6 +109,13 @@ def dispatch(module, action, options):
         return desktop.presets()
     if module == "desktop" and action in {"plan", "apply"}:
         return (desktop.plan if action == "plan" else desktop.apply)(**options)
+    if module == "updates":
+        if action in {"check", "history"} and not options:
+            return (packages.check if action == "check" else packages.history)()
+        if action == "changelog":
+            return packages.changelog(**options)
+        if action == "apply":
+            return packages.apply(**options)
     if module == "performance" and action == "media" and not options:
         return media.status()
     if module == "appearance" and action == "display" and not options:

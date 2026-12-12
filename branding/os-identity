@@ -5,6 +5,7 @@ import hashlib
 import os
 from pathlib import Path
 import stat
+import subprocess
 import sys
 import tempfile
 
@@ -67,3 +68,5 @@ if __name__ == "__main__":
     if os.geteuid() != 0 or sys.argv[1:] not in (["apply"], ["restore"]):
         sys.exit("Usage: opiarch-os-identity apply|restore (root)")
     apply(Path("/"), restore=sys.argv[1] == "restore")
+    if Path("/usr/bin/dconf").is_file():
+        subprocess.run(["/usr/bin/dconf", "update"], check=True)

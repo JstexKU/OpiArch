@@ -109,6 +109,228 @@ RU = {
     "Branding package": "Пакет оформления", "Installed U-Boot package": "Установленный пакет U-Boot",
     "Running U-Boot": "Загрузчик при запуске", "SPI write access": "Доступ на запись SPI",
     "Allowed": "Разрешён", "Blocked": "Заблокирован",
+    "Back": "Назад",
+    "Install selected applications": "Установить выбранные приложения",
+    "Last checked": "Последняя проверка",
+    "Available updates": "Доступные обновления",
+    "Download size": "Объём загрузки",
+    "System updates": "Обновления системы",
+    "Check for updates": "Проверить обновления",
+    "Review and update": "Просмотреть и обновить",
+    "Install a full system update?": "Установить полное обновление системы?",
+    "All packages in the reviewed update will be processed with signature verification.": "Для всех пакетов в транзакции будут проверены подписи.",
+    "Transaction history": "История транзакций",
+    "System updated.": "Система обновлена.",
+    "Selection applied.": "Выбранные настройки применены.",
+    "Restart to activate updated system components.": "Перезагрузите систему для активации обновлённых компонентов.",
+    "The selected environment will be active at the next boot.": "Выбранное окружение запустится при следующей загрузке.",
+    "Display and touch input": "Дисплей и сенсорный ввод",
+    "Release name": "Название выпуска",
+    "Current mapping": "Текущая привязка",
+    "Changes": "Изменения",
+    "No packaged changelog is available.": "В установленном пакете нет списка изменений.",
+    "Estimated download: {size}": "Предполагаемый объём загрузки: {size}",
+    "{installed} installed · {missing} missing": "Установлено {installed} · отсутствует {missing}",
+    "Installed packages": "Установленные пакеты",
+    "Refreshing repository metadata…": "Обновляются данные репозиториев…",
+    "Downloading packages…": "Загружаются пакеты…",
+    "Checking signing keys…": "Проверяются ключи подписей…",
+    "Checking package signatures…": "Проверяются подписи пакетов…",
+    "Installing packages…": "Устанавливаются пакеты…",
+    "Running transaction hooks…": "Выполняются обработчики транзакции…",
+    "Configuring desktop…": "Настраивается рабочее окружение…",
+    "About": "О системе",
+    "Activation": "Активация",
+    "Affected": "Затрагиваемые компоненты",
+    "Appearance": "Персонализация",
+    "Authorization": "Авторизация",
+    "Band": "Диапазон",
+    "Bootloader": "Загрузчик",
+    "Btrfs subvolumes": "Подтома Btrfs",
+    "Build id": "Идентификатор сборки",
+    "Changed": "Изменено",
+    "Changelog": "Список изменений",
+    "Check updates": "Проверка обновлений",
+    "Checked at": "Время проверки",
+    "Children": "Дочерние элементы",
+    "Clock": "Системное время",
+    "Code": "Код",
+    "Codec playback": "Воспроизведение кодеков",
+    "Completed": "Завершено",
+    "Component versions": "Версии компонентов",
+    "Configured": "Настроено",
+    "Connection editor": "Редактор подключений",
+    "Connector": "Разъём",
+    "Console current": "Текущий шрифт консоли",
+    "Console font": "Шрифт консоли",
+    "Console fonts": "Шрифты консоли",
+    "Control center version": "Версия центра управления",
+    "Count": "Количество",
+    "Current": "Текущее",
+    "Default siglevel": "Политика подписей по умолчанию",
+    "Description": "Описание",
+    "Device": "Устройство",
+    "Diagnostics": "Диагностика",
+    "Documentation ru": "Документация на русском",
+    "Download bytes": "Объём загрузки, байт",
+    "Driver": "Драйвер",
+    "Dt compatible": "Совместимость Device Tree",
+    "Fastfetch installed": "Fastfetch установлен",
+    "Firmware health": "Состояние микропрограмм",
+    "Format": "Формат",
+    "Frequency mhz": "Частота, МГц",
+    "Greeting": "Приветствие",
+    "Groups": "Группы",
+    "Gstreamer elements": "Элементы GStreamer",
+    "History": "История",
+    "Identity": "Идентификатор",
+    "Image commit": "Коммит образа",
+    "Installed": "Установлено",
+    "Interface": "Интерфейс",
+    "Kernel controller detected": "Контроллер обнаружен ядром",
+    "Kernel device detected": "Устройство обнаружено ядром",
+    "Key trust verified": "Доверие к ключу проверено",
+    "Keyboard change": "Смена раскладки",
+    "Keymap": "Раскладка",
+    "Keyring present": "Связка ключей присутствует",
+    "Last full upgrade in log": "Последнее полное обновление в журнале",
+    "Last review": "Последняя проверка",
+    "Local greeting enabled": "Локальное приветствие включено",
+    "Locale change": "Смена локали",
+    "Logo": "Логотип",
+    "Map touch": "Привязка тачскрина",
+    "Mapping": "Привязка",
+    "Medium": "Носитель",
+    "Message": "Сообщение",
+    "Migrate": "Перенос",
+    "Missing components": "Недостающие компоненты",
+    "Module": "Модуль",
+    "Module version": "Версия модуля",
+    "Modules": "Модули",
+    "Name": "Имя",
+    "Network": "Сеть",
+    "Nm session authorization": "Авторизация сессии NetworkManager",
+    "Node": "Узел",
+    "Nodes": "Узлы",
+    "Ntp enabled": "Синхронизация NTP включена",
+    "Ntp synchronized": "Время синхронизировано по NTP",
+    "Operation": "Операция",
+    "Operations": "Операции",
+    "Output": "Вывод",
+    "Outputs": "Дисплеи",
+    "Package": "Пакет",
+    "Path": "Путь",
+    "Pending packages": "Доступные обновления",
+    "Performance": "Производительность",
+    "Persist": "Сохранение",
+    "Plan token": "Токен плана",
+    "Powered": "Питание включено",
+    "Presets": "Профили",
+    "Profile": "Профиль",
+    "Project": "Проект",
+    "Proposed": "Предлагаемое",
+    "Reason": "Причина",
+    "Redacted": "Обезличено",
+    "Reference recovery access qualified": "Доступ к восстановлению проверен на эталоне",
+    "Regional": "Региональные настройки",
+    "Repo signature levels": "Политика подписей репозиториев",
+    "Report": "Отчёт",
+    "Requires reboot": "Требуется перезагрузка",
+    "Rollback": "Откат",
+    "Root free bytes": "Свободно в корневой ФС, байт",
+    "Root total bytes": "Размер корневой ФС, байт",
+    "Rtc detected": "Аппаратные часы обнаружены",
+    "Rtc local": "Аппаратные часы используют местное время",
+    "Rtc time": "Время аппаратных часов",
+    "Running in recovery": "Запущена среда восстановления",
+    "Saved clock": "Последнее сохранённое время",
+    "Schema version": "Версия схемы",
+    "Search terms": "Поисковые термины",
+    "Security": "Защита",
+    "Session": "Сессия",
+    "Session restart": "Смена сеанса",
+    "Set preset": "Выбор предустановки",
+    "Setting": "Настройка",
+    "Signal": "Сигнал",
+    "Speed mbps": "Скорость, Мбит/с",
+    "Started": "Начато",
+    "Status": "Состояние",
+    "Storage": "Накопители",
+    "Suggestion": "Предложение",
+    "Theme preference": "Предпочтение темы",
+    "Touchscreens": "Тачскрины",
+    "Updates": "Обновления",
+    "Upstream url": "Адрес сайта проекта",
+    "Uptime seconds": "Время работы, секунды",
+    "Verified": "Проверено",
+    "Video": "Видео",
+    "Vulkan devices": "Устройства Vulkan",
+    "Wallpaper": "Обои",
+    "Wallpapers": "Обои",
+    "Warnings": "Предупреждения",
+    "Wifi": "Wi-Fi",
+    "Wireless": "Беспроводной интерфейс",
+    "Write spi": "Запись SPI",
+    "Written": "Записано",
+    "No": "Нет",
+    "Yes": "Да",
+    "unknown": "неизвестно",
+    "next boot": "при следующей загрузке",
+    "first-boot settings pending": "ожидается первоначальная настройка",
+    "unavailable": "недоступно",
+    "available": "доступно",
+    "unsupported": "не поддерживается",
+    "connected": "подключено",
+    "disconnected": "отключено",
+    "unmanaged": "вне управления",
+    "configuring": "настраивается",
+    "activating": "запускается",
+    "deactivating": "останавливается",
+    "experimental": "экспериментальный",
+    "engineering": "инженерная сборка",
+    "stable": "стабильный",
+    "testing": "тестовый",
+    "working mark": "рабочий логотип",
+    "enabled-runtime": "включена на время сеанса",
+    "static": "подключается другой службой",
+    "masked": "заблокирована",
+    "no-carrier": "нет сигнала",
+    "dormant": "ожидание сигнала",
+    "default": "по умолчанию",
+    "prefer-dark": "тёмная",
+    "prefer-light": "светлая",
+    "Label": "Метка",
+    "Filesystem": "Файловая система",
+    "Fstype": "Тип файловой системы",
+    "Source": "Источник",
+    "Target": "Точка монтирования",
+    "Avail": "Доступное место",
+    "Uuid": "UUID",
+    "Partuuid": "UUID раздела",
+    "Mac": "MAC",
+    "Board model": "Модель платы",
+    "Bytes": "Байты",
+    "Free bytes": "Свободное место, байт",
+    "Total bytes": "Размер, байт",
+    "Celsius": "Температура, °C",
+    "Zone": "Зона",
+    "Compression": "Сжатие",
+    "Services enabled": "Настройка запуска служб",
+    "Services active": "Состояние служб",
+    "Network list": "Список сетей",
+    "Boot target": "Цель запуска",
+    "Memory": "Память",
+    "Address": "Адрес",
+    "Gateway": "Шлюз",
+    "Physical": "Физическое устройство",
+    "Ssid": "SSID",
+    "Rfkill": "rfkill",
+    "Id": "ID",
+    "Drm": "DRM",
+    "Cpu": "CPU",
+    "Mtd": "MTD",
+    "Btrfs": "Btrfs",
+    "Bluetooth": "Bluetooth",
 }
 GROUPS = {"sound":"Sound", "console":"Console tools", "development":"Development",
           "browser":"Web browser", "multimedia":"Multimedia", "office":"Office", "touch":"Touch input",
@@ -182,26 +404,64 @@ class App(Adw.Application):
         try:
             proc = Gio.Subprocess.new([target, *arguments],
                                       Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_PIPE)
-            def done(p, result):
-                try:
-                    _, out, err = p.communicate_utf8_finish(result)
-                    if self.has_management and out:
-                        reply = json.loads(out)
+            if self.has_management:
+                stdout = proc.get_stdout_pipe()
+                stderr = Gio.DataInputStream.new(proc.get_stderr_pipe())
+                progress_labels = {
+                    "refresh": "Refreshing repository metadata…", "download": "Downloading packages…",
+                    "keyring": "Checking signing keys…", "signatures": "Checking package signatures…",
+                    "install": "Installing packages…", "hooks": "Running transaction hooks…",
+                    "configure": "Configuring desktop…",
+                }
+                progress = getattr(self, "operation_progress", None)
+                pending = {"finished": False}
+
+                def line_ready(stream, result):
+                    try:
+                        line, _ = stream.read_line_finish_utf8(result)
+                    except GLib.Error:
+                        return
+                    if line is None:
+                        return
+                    prefix = "OPIARCH_PROGRESS "
+                    if progress and not pending["finished"] and line.startswith(prefix):
+                        stage = progress_labels.get(line[len(prefix):])
+                        if stage:
+                            progress(self.tr(stage))
+                    stream.read_line_async(GLib.PRIORITY_DEFAULT, None, line_ready)
+
+                def copied(buffer, result):
+                    pending["finished"] = True
+                    try:
+                        buffer.splice_finish(result)
+                        reply = json.loads(buffer.steal_as_bytes().get_data())
                         if not reply["ok"]:
-                            err = reply["error"]["message"][self.language()]
-                            raise ValueError(err)
-                        data = reply["data"]
-                    else:
+                            error = reply["error"]
+                            lang = self.language()
+                            detail = error.get("detail", {}).get(lang)
+                            callback(None, detail or error["message"][lang])
+                        else:
+                            callback(reply["data"], "")
+                    except (GLib.Error, ValueError, KeyError) as exc:
+                        callback(None, self.tr("Could not load configuration."))
+                stderr.read_line_async(GLib.PRIORITY_DEFAULT, None, line_ready)
+                buffer = Gio.MemoryOutputStream.new_resizable()
+                flags = Gio.OutputStreamSpliceFlags.CLOSE_SOURCE | Gio.OutputStreamSpliceFlags.CLOSE_TARGET
+                buffer.splice_async(stdout, flags, GLib.PRIORITY_DEFAULT, None, copied)
+            else:
+                def done(p, result):
+                    try:
+                        _, out, err = p.communicate_utf8_finish(result)
                         if not p.get_successful():
-                            raise ValueError(err or out or "Backend failed")
+                            raise ValueError(err or out or self.tr("Could not load configuration."))
                         data = json.loads(out)
-                except (GLib.Error, ValueError) as exc:
-                    callback(None, str(exc))
-                    return
-                callback(data, "")
-            proc.communicate_utf8_async(None, None, done)
-        except GLib.Error as exc:
-            callback(None, str(exc))
+                    except (GLib.Error, ValueError) as exc:
+                        callback(None, str(exc))
+                        return
+                    callback(data, "")
+                proc.communicate_utf8_async(None, None, done)
+        except GLib.Error:
+            callback(None, self.tr("Could not load configuration."))
 
     def activate_window(self, app):
         if self.get_active_window():
@@ -209,7 +469,7 @@ class App(Adw.Application):
             return
         tr = self.tr
         self.window = Adw.ApplicationWindow(application=self, title=tr("OpiArch Control Center"))
-        self.window.set_default_size(420, 650)
+        self.window.set_default_size(400, 520)
         self.window.connect("close-request", lambda *_: self.busy)
         layout = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         header = Adw.HeaderBar()
@@ -261,9 +521,12 @@ class App(Adw.Application):
         self.apply_button.add_css_class("suggested-action")
         self.apply_button.connect("clicked", lambda *_: self.plan(True))
         env.append(self.apply_button)
-        env.append(self.label(tr("Changes take effect on next reboot.")))
+        self.apply_groups_button = Gtk.Button(label=tr("Install selected applications"))
+        self.apply_groups_button.connect("clicked", lambda *_: self.plan(True, groups_only=True))
+        env.append(self.apply_groups_button)
         details = Gtk.Expander(label=tr("Details"))
         self.details = self.label("")
+        self.details_expander = details
         details.set_child(self.details)
         env.append(details)
         self.system_body = self.page("system", tr("System"))
@@ -376,11 +639,36 @@ class App(Adw.Application):
             button = Gtk.Button(label=tr("Refresh"))
             button.connect("clicked", lambda *_: self.refresh_module(name))
             page.append(button)
+        if name == "updates":
+            self.update_controls(page, data)
+        elif name == "about":
+            lang = self.language()
+            for title, key in (("Repository", "repository"), ("Documentation", "documentation"), ("Roadmap", "roadmap")):
+                url = data.get(key + "_ru") if lang == "ru" else None
+                page.append(Gtk.LinkButton(uri=url or data[key], label=tr(title)))
+        elif name == "appearance":
+            self.appearance_controls(page, data, capabilities)
+            page.append(self.label(tr("Display and touch input")))
+            self.module_button(page, "Touchscreen mapping",
+                               lambda: self.query(["appearance", "display"], self.display_options))
+        elif name == "diagnostics":
+            self.diagnostic_controls(page, data)
+        elif name == "network":
+            self.module_button(page, "Wi-Fi networks", self.network_options)
+            self.module_button(page, "Saved connections", lambda: self.network_options(saved=True))
+            if capabilities.get("connection_editor", {}).get("available"):
+                self.module_button(page, "Saved Wi-Fi and Ethernet settings", self.open_network_editor)
+        elif name == "performance":
+            self.module_button(page, "Graphics and media diagnostics",
+                               lambda: self.query(["performance", "media"],
+                                  lambda data, error: self.notice(self.format_data(data) if data else error)))
+
         group = Adw.PreferencesGroup(title=tr("State"))
         page.append(group)
         capabilities = data.get("capabilities", {})
         for key, value in data.items():
-            if key in {"capabilities", "warnings", "logo", "wallpapers"}:
+            if key in {"capabilities", "warnings", "logo", "wallpapers", "last_review", "logo_status",
+                       "repository", "roadmap", "documentation", "roadmap_ru", "documentation_ru"}:
                 continue
             title = tr(key.replace("_", " ").capitalize())
             if isinstance(value, (dict, list)):
@@ -404,21 +692,6 @@ class App(Adw.Application):
                 reason = state.get("reason", {}).get(self.language())
                 title = tr(capability.replace("_", " ").capitalize())
                 self.row(blocked, title, reason or tr("Available" if state["available"] else "Unavailable"))
-        if name == "appearance":
-            self.appearance_controls(page, data, capabilities)
-            self.module_button(page, "Touchscreen mapping",
-                               lambda: self.query(["appearance", "display"], self.display_options))
-        elif name == "diagnostics":
-            self.diagnostic_controls(page, data)
-        elif name == "network":
-            self.module_button(page, "Wi-Fi networks", self.network_options)
-            self.module_button(page, "Saved connections", lambda: self.network_options(saved=True))
-            if capabilities.get("connection_editor", {}).get("available"):
-                self.module_button(page, "Saved Wi-Fi and Ethernet settings", self.open_network_editor)
-        elif name == "performance":
-            self.module_button(page, "Graphics and media diagnostics",
-                               lambda: self.query(["performance", "media"],
-                                  lambda data, error: self.notice(self.format_data(data) if data else error)))
 
     def module_button(self, page, label, action):
         button = Gtk.Button(label=self.tr(label))
@@ -462,10 +735,21 @@ class App(Adw.Application):
             return
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         inputs = Gtk.DropDown.new_from_strings([row["name"] + " (" + row["id"] + ")" for row in devices])
+        current = self.label("")
+        def mapping(*_):
+            identity = devices[inputs.get_selected()].get("current") or []
+            selected = next((index for index, row in enumerate(outputs) if row["identity"] == identity), None)
+            current.set_text(self.tr("Current mapping") + " · " + (
+                " ".join(str(value) for value in identity if value) or self.tr("None")))
+            if selected is not None:
+                displays.set_selected(selected)
+        inputs.connect("notify::selected", mapping)
         displays = Gtk.DropDown.new_from_strings([row["connector"] + " · " + " ".join(row["identity"][:2])
                                                   for row in outputs])
         box.append(inputs)
+        box.append(current)
         box.append(displays)
+        mapping()
         self.prompt("Select touchscreen and display", "", lambda: self.review_display(
             devices[inputs.get_selected()]["id"], outputs[displays.get_selected()]["connector"]), box)
 
@@ -622,11 +906,17 @@ class App(Adw.Application):
 
     def format_data(self, value):
         if isinstance(value, dict):
-            return "\n".join(f"{self.tr(key.replace('_', ' ').capitalize())}  {self.format_data(item)}"
+            return "\n".join(f"{self.field_title(key)}  {self.format_data(item)}"
                              for key, item in value.items())
         if isinstance(value, list):
             return "\n".join(self.format_data(item) for item in value) or self.tr("None")
         return self.tr("Unknown") if value is None else self.tr(str(value))
+
+    def field_title(self, key):
+        title = key.replace("_", " ").capitalize()
+        if "." in key or "/" in key or "-" in key:
+            return key
+        return self.tr(title) if title in RU else key
 
     def select_file(self, save, callback):
         tr = self.tr
@@ -714,7 +1004,7 @@ class App(Adw.Application):
         self.busy = busy
         self.spinner.set_spinning(busy)
         for widget in (self.choice, self.preset_group, *self.groups.values(),
-                       self.preview_button, self.apply_button):
+                       self.preview_button, self.apply_button, self.apply_groups_button):
             widget.set_sensitive(not busy and not self.configuration_error)
 
     def loaded_status(self, data, error):
@@ -726,8 +1016,7 @@ class App(Adw.Application):
             return
         self.current_profile = data.get("profile", "Unknown")
         self.choice.set_selected(PROFILES.index(data["profile"]) if data.get("profile") in PROFILES else 0)
-        for name, row in self.groups.items():
-            row.set_active(name in data.get("groups", []))
+        self.show_desktop_status(data)
         self.query(["presets"], self.loaded_presets)
 
     def loaded_presets(self, data, error):
@@ -740,6 +1029,15 @@ class App(Adw.Application):
             self.details.set_text(error)
         self.set_busy(False)
 
+    def show_desktop_status(self, data):
+        installed = data.get("installed_groups", {})
+        for name, row in self.groups.items():
+            state = installed.get(name)
+            row.set_active(name in data.get("groups", []))
+            if state is not None:
+                row.set_subtitle(self.tr("{installed} installed · {missing} missing").format(
+                    installed=len(state["installed"]), missing=len(state["missing"])))
+
     def select_preset(self, button, preset):
         self.choice.set_selected(PROFILES.index(preset["profile"]))
         for name, row in self.groups.items():
@@ -749,10 +1047,14 @@ class App(Adw.Application):
         return ["--profile", PROFILES[self.choice.get_selected()],
                 *[v for name, row in self.groups.items() if row.get_active() for v in ("--group", name)]]
 
-    def plan(self, apply):
+    def plan(self, apply, groups_only=False):
         if self.busy:
             return
         selection = self.selection()
+        if groups_only:
+            if self.current_profile not in PROFILES:
+                return
+            selection[1] = self.current_profile
         self.set_busy(True)
         self.summary.set_text(self.tr("Checking…"))
         self.details.set_text("")
@@ -761,14 +1063,20 @@ class App(Adw.Application):
     def planned(self, data, error, selection, apply):
         tr = self.tr
         if data is None:
-            self.summary.set_text(error_message(error, tr))
+            self.summary.set_text(error)
             self.details.set_text(error)
+            self.details_expander.set_expanded(True)
             self.set_busy(False)
             return
         missing = data.get("missing_packages", [])
         summary = "\n".join((tr("Profile: {profile}").format(profile=data["profile"]),
-                    tr("Packages: {packages}").format(packages=", ".join(data["packages"]) or tr("None")),
-                    tr("Missing packages: {packages}").format(packages=", ".join(missing) or tr("None"))))
+                    tr("Missing packages: {packages}").format(
+                        packages=f"{len(missing)}" + (" · " + ", ".join(missing[:3]) if missing else "")),
+                    tr("Estimated download: {size}").format(size=self.bytes_label(data.get("download_bytes")))))
+        installed = data.get("installed_packages", [name for name in data["packages"] if name not in missing])
+        self.details_expander.set_expanded(False)
+        self.details.set_text(tr("Installed packages") + "\n" + ", ".join(installed) + "\n\n" +
+                              tr("Missing packages: {packages}").format(packages=", ".join(missing) or tr("None")))
         self.summary.set_text(summary)
         if not apply:
             self.set_busy(False)
@@ -802,14 +1110,19 @@ class App(Adw.Application):
                 self.summary.set_text(tr("Could not load configuration."))
                 self.set_busy(False)
                 return
+            self.operation_progress = self.summary.set_text
             def completed(data, error):
+                self.operation_progress = None
                 self.set_busy(False)
                 if data:
                     self.current_profile = data["profile"]
-                    self.summary.set_text(tr("Profile applied. Reboot when ready."))
+                    self.summary.set_text(self.operation_result(data, "Selection applied."))
+                    self.query(["status"], lambda state, err: self.show_desktop_status(state) if state else None)
                     self.refresh_inventory()
                 else:
                     self.summary.set_text(error)
+                    self.details.set_text(error)
+                    self.details_expander.set_expanded(True)
             self.query(["desktop", "apply", "--polkit", "--confirm", self.plan_token,
                         *selection, *(["--install"] if install else [])], completed)
             return
@@ -837,6 +1150,96 @@ class App(Adw.Application):
             self.summary.set_text(error_message(str(exc), tr))
             self.details.set_text(str(exc))
             self.set_busy(False)
+
+    def bytes_label(self, size):
+        if not isinstance(size, int):
+            return self.tr("Unknown")
+        return f"{size / 1024**2:.1f} {self.tr('MiB')}"
+
+    def operation_result(self, data, message):
+        notices = [self.tr(message)]
+        if data.get("requires_reboot"):
+            notices.append(self.tr("Restart to activate updated system components."))
+        elif data.get("session_restart"):
+            notices.append(self.tr("The selected environment will be active at the next boot."))
+        return "\n".join(notices)
+
+    def update_controls(self, page, data):
+        tr = self.tr
+        state = data.get("last_review")
+        group = Adw.PreferencesGroup(title=tr("System updates"))
+        page.append(group)
+        self.row(group, tr("Last checked"), state.get("checked_at") if state else tr("Unknown"))
+        self.row(group, tr("Available updates"), state["count"] if state else tr("Unknown"))
+        self.row(group, tr("Download size"), self.bytes_label(state.get("download_bytes")) if state else tr("Unknown"))
+        message = self.label("")
+        buttons = []
+        def run(arguments, finish):
+            if self.busy or "updates" in self.reading:
+                return
+            self.set_busy(True)
+            self.reading.add("updates")
+            for button in buttons:
+                button.set_sensitive(False)
+            message.set_text(tr("Working…"))
+            self.operation_progress = message.set_text
+            def completed(result, error):
+                self.operation_progress = None
+                self.reading.discard("updates")
+                self.set_busy(False)
+                for button in buttons:
+                    button.set_sensitive(True)
+                if result is None:
+                    message.set_text(error)
+                else:
+                    finish(result)
+            self.query(["updates", *arguments], completed)
+        buttons.append(self.module_button(page, "Check for updates", lambda: run(
+            ["check"], lambda result: self.refresh_module("updates"))))
+        def history():
+            self.query(["updates", "history"], lambda result, err: self.notice(self.format_data(
+                result["history"]) if result and result["available"] else err or tr("Unavailable")))
+        buttons.append(self.module_button(page, "Transaction history", history))
+        if state and state["count"]:
+            def apply():
+                self.prompt("Install a full system update?", "All packages in the reviewed update will be processed with signature verification.",
+                            lambda: run(["apply", "--polkit", "--confirm", state["plan_token"]],
+                                        lambda result: self.update_success(result)))
+            button = self.module_button(page, "Review and update", apply)
+            button.set_sensitive(not data.get("transaction_pending"))
+            buttons.append(button)
+            entries = Adw.ExpanderRow(title=tr("Available updates"))
+            group.add(entries)
+            for item in state["packages"]:
+                row = Adw.ActionRow(title=item["package"], use_markup=False, subtitle=(
+                    (item.get("installed") or tr("None")) + " → " + item["available"]))
+                link = Gtk.Button(label=tr("Changes"), valign=Gtk.Align.CENTER)
+                link.connect("clicked", lambda _, name=item["package"]: self.package_changes(name))
+                row.add_suffix(link)
+                entries.add_row(row)
+        page.append(message)
+
+    def update_success(self, result):
+        self.refresh_module("updates")
+        self.notice(self.operation_result(result, "System updated."))
+
+    def package_changes(self, name):
+        def show(result, error):
+            if not result:
+                self.notice(error)
+                return
+            body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+            scroll = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, max_content_height=220,
+                                        propagate_natural_height=True)
+            scroll.set_child(self.label(result["changelog"] or self.tr("No packaged changelog is available.")))
+            body.append(scroll)
+            if result["upstream_url"]:
+                body.append(Gtk.LinkButton(uri=result["upstream_url"], label=self.tr("Upstream")))
+            dialog = Adw.MessageDialog(transient_for=self.window, heading=name, heading_use_markup=False)
+            dialog.set_extra_child(body)
+            dialog.add_response("close", self.tr("Back"))
+            dialog.present()
+        self.query(["updates", "changelog", "--package", name], show)
 
     def refresh_inventory(self):
         self.refresh_button.set_sensitive(False)

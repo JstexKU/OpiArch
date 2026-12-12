@@ -11,7 +11,20 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
+
+if Path("/usr/lib/opiarch/management").is_dir():
+    sys.path.insert(0, "/usr/lib/opiarch")
+
+try:
+    from management import packages as transactions
+    from management.core import Error
+except ImportError:
+    # Alpha overlay tests and legacy firstboot run without the management package.
+    transactions = None
+    class Error(Exception):
+        pass
 
 PROFILES = Path("/usr/share/opiarch/desktop-profiles.json")
 MANIFEST = Path("/usr/share/opiarch/packages.json")
@@ -24,6 +37,8 @@ DEFAULT = Path("/usr/share/opiarch/default-desktop")
 UNIT_DIR = Path("/usr/lib/systemd/system")
 ALIAS = Path("/etc/systemd/system/display-manager.service")
 ACCOUNTS = Path("/var/lib/AccountsService/users")
+LOCAL_SESSIONS = Path("/usr/local/share")
+VENDOR_SESSIONS = Path("/usr/share")
 MANAGERS = ("gdm.service", "sddm.service", "lightdm.service")
 GUI_PACKAGES = ("python-gobject", "gtk4", "libadwaita", "polkit")
 PRESETS = {"server": ("cli", ["console"]), "tablet": ("phosh", ["sound", "touch"]),
@@ -138,6 +153,35 @@ def seed_gdm_session(result):
             os.unlink(temp)
 
 
+def refresh_login_sessions(profile=None):
+    """Hide only incidental sessions and leave all Pacman-owned files intact."""
+    branded = (VENDOR_SESSIONS / "wayland-sessions/opiarch-phosh.desktop").is_file()
+    profile = profile or (read(SELECTED)["profile"] if SELECTED.is_file() else (
+        DEFAULT.read_text().strip() if DEFAULT.is_file() else None))
+    selected = STATE / "gnome-session-selected.json"
+    if profile == "gnome" and not selected.exists():
+        atomic(selected, True)
+    pacman = run("pacman", "-Qe", "gnome-shell", check=False,
+                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    hide = {"phosh": branded, "gnome": branded and profile == "phosh" and
+            not selected.exists() and pacman.returncode != 0}
+    for namespace in ("wayland-sessions", "xsessions"):
+        for stem in ("phosh", "gnome", "gnome-wayland", "gnome-xorg", "gnome-classic", "gnome-classic-wayland"):
+            path = LOCAL_SESSIONS / namespace / (stem + ".desktop")
+            variant = "phosh" if stem == "phosh" else "gnome"
+            upstream = VENDOR_SESSIONS / namespace / path.name
+            entry = "# OpiArch profile session mask\n[Desktop Entry]\nName=" + stem + "\nHidden=true\n"
+            if path.is_symlink() or (path.exists() and (not path.is_file() or path.read_text() != entry)):
+                continue
+            if hide[variant] and upstream.is_file():
+                path.parent.mkdir(parents=True, exist_ok=True)
+                if not path.exists():
+                    with path.open("x") as stream:
+                        stream.write(entry)
+            elif path.exists():
+                path.unlink()
+
+
 def set_login(result):
     # Reject foreign managers before changing any existing boot configuration.
     verify_session(result)
@@ -158,6 +202,7 @@ def set_login(result):
         if not ALIAS.is_symlink() or ALIAS.resolve() != (UNIT_DIR / result["manager"]).resolve():
             raise ValueError("unexpected display-manager alias after enable")
         run("systemctl", "--root=/", "set-default", "graphical.target")
+    refresh_login_sessions(result.get("profile"))
 
 
 def missing_packages(result):
@@ -166,39 +211,57 @@ def missing_packages(result):
 
 def apply_locked(result, *, allow_install=False, noninteractive=False):
     """Caller owns the shared first-boot lock; not exposed as a CLI operation."""
-    if os.geteuid() != 0 or not ADMIN.is_file():
-        raise ValueError("administrator and root authorization required")
-    if not installed(result["packages"]):
+    if os.geteuid() != 0:
+        raise ValueError("root authorization required")
+    if not ADMIN.is_file():
+        raise transactions.failure("FIRSTBOOT") if transactions else ValueError("administrator marker missing")
+    outcome = {"requires_reboot": False}
+    missing = missing_packages(result)
+    if missing:
         if not allow_install:
-            raise ValueError("packages missing; explicit network installation required")
-        if shutil.disk_usage("/").free < 2 * 1024 ** 3:
-            raise ValueError("less than 2 GiB free; defer desktop install")
-        if run("findmnt", "--fstab", "--mountpoint", "/boot", check=False).returncode == 0:
-            run("mountpoint", "-q", "/boot")
-        if not Path("/etc/pacman.d/gnupg/pubring.gpg").exists():
-            run("pacman-key", "--init")
-            run("pacman-key", "--populate", "archlinuxarm")
-        run("pacman", "-Syu", "--needed", *(["--noconfirm"] if noninteractive else []), *result["packages"])
+            raise transactions.failure("CONFIRM_UPGRADE") if transactions else ValueError("packages missing; explicit network installation required")
+        if transactions:
+            outcome = transactions.transaction(missing, interactive=not noninteractive)
+        else:
+            if shutil.disk_usage("/").free < 2 * 1024 ** 3:
+                raise ValueError("less than 2 GiB free; defer desktop install")
+            if run("findmnt", "--fstab", "--mountpoint", "/boot", check=False).returncode == 0:
+                run("mountpoint", "-q", "/boot")
+            if not Path("/etc/pacman.d/gnupg/pubring.gpg").exists():
+                run("pacman-key", "--init")
+                run("pacman-key", "--populate", "archlinuxarm")
+            run("pacman", "-Syu", "--needed", *(["--noconfirm"] if noninteractive else []), *missing)
         if not installed(result["packages"]):
-            raise ValueError("incomplete package installation")
+            raise transactions.failure("DEPENDENCIES", "OPERATION_FAILED") if transactions else ValueError("incomplete package installation")
     manifest = read(MANIFEST)
     if not installed(manifest["required"] + manifest["local"]):
-        raise ValueError("mandatory system packages missing")
-    verify_session(result)
+        raise transactions.failure("SYSTEM_PACKAGES") if transactions else ValueError("mandatory system packages missing")
+    saved_profile = read(SELECTED)["profile"] if SELECTED.is_file() else None
+    changed = saved_profile != result["profile"]
     try:
-        set_login(result)
-        if result.get("manager") and Path("/usr/lib/opiarch/enable-splash").is_file():
+        if changed:
+            if transactions:
+                transactions.progress("configure")
+            try:
+                set_login(result)
+            except ValueError:
+                if transactions:
+                    raise transactions.failure("SESSION")
+                raise
+        if changed and result.get("manager") and Path("/usr/lib/opiarch/enable-splash").is_file():
             if result["manager"] == "gdm.service" and Path("/usr/bin/dconf").is_file():
                 run("/usr/bin/dconf", "update")
             # An optional splash failure must leave the accepted text menu usable.
             run("/usr/lib/opiarch/enable-splash", check=False)
         atomic(SELECTED, result)
+        activation = "next boot" if changed else public_profile().get("activation", "active")
         atomic(PUBLIC, {"profile": result["profile"], "groups": result["groups"],
-                        "activation": "next boot"}, 0o644)
-    except (OSError, ValueError, subprocess.CalledProcessError):
-        run("systemctl", "--root=/", "set-default", "multi-user.target", check=False)
+                        "activation": activation, "session_restart": changed}, 0o644)
+    except (OSError, ValueError, subprocess.CalledProcessError, Error):
+        if changed:
+            run("systemctl", "--root=/", "set-default", "multi-user.target", check=False)
         raise
-    return result
+    return result | outcome | {"session_restart": changed}
 
 
 def public_profile():
@@ -215,7 +278,7 @@ def apply(profile, groups=(), *, allow_install=False, noninteractive=False, plan
     if os.geteuid() != 0:
         raise ValueError("root authorization required")
     if not ADMIN.is_file() or not COMPLETE.is_file():
-        raise ValueError("complete administrator and first-boot settings first")
+        raise transactions.failure("FIRSTBOOT") if transactions else ValueError("complete administrator and first-boot settings first")
     with (STATE / "lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         result = plan(profile, groups)
@@ -243,6 +306,7 @@ def main():
     sub.add_parser("presets")
     sub.add_parser("inventory")
     sub.add_parser("firstboot")
+    sub.add_parser("refresh-login-sessions")
     for command in ("plan", "apply"):
         p = sub.add_parser(command)
         p.add_argument("--profile", choices=["cli", "phosh", "plasma", "gnome", "xfce"], required=True)
@@ -261,6 +325,18 @@ def main():
             return
         elif args.command == "status":
             result = public_profile()
+            if transactions:
+                names = transactions.inventory().keys()
+                result["installed_groups"] = {
+                    group: {"installed": [pkg for pkg in members if pkg in names],
+                            "missing": [pkg for pkg in members if pkg not in names]}
+                    for group, members in read(MANIFEST)["groups"].items()
+                }
+        elif args.command == "refresh-login-sessions":
+            if os.geteuid() != 0:
+                raise ValueError("root authorization required")
+            refresh_login_sessions()
+            return
         elif args.command == "firstboot":
             firstboot()
             return
@@ -271,8 +347,14 @@ def main():
                 raise ValueError("noninteractive requires explicit network installation")
             result = apply(args.profile, args.group, allow_install=args.install,
                            noninteractive=args.noninteractive, plan_token=args.plan_token)
-        print(json.dumps(result, indent=2))
+        print("OPIARCH_RESULT " + json.dumps(result) if args.command == "apply" and args.plan_token else json.dumps(result, indent=2))
+    except Error as exc:
+        parser.exit(1, f"OPIARCH_ERROR {exc.reason or exc.code}\n")
+    except (BlockingIOError, PermissionError):
+        parser.exit(1, "OPIARCH_ERROR BUSY\n")
     except (OSError, ValueError, KeyError, subprocess.CalledProcessError) as exc:
+        if str(exc) == "OPIARCH_STALE_PLAN":
+            parser.exit(1, "OPIARCH_ERROR STALE_PLAN\n")
         parser.exit(1, f"ERROR: {exc}\n")
 
 

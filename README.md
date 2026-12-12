@@ -253,3 +253,6 @@ Independent SPI audit [PR #3](https://github.com/JstexKU/OpiArch/pull/3), harden
 The engineering kit keeps Base console-only and provides the full Phosh Touch
 profile. The [engineering guide](docs/engineering-sd.md#opi-011c-final-engineering-kit)
 lists the XFCE, GNOME and Plasma profile components and the targeted acceptance.
+
+[Management and Touch acceptance](docs/management.md#updates-and-optional-applications)
+covers package updates, optional applications and the next Touch login checks.

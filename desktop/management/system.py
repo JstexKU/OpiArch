@@ -30,6 +30,22 @@ def uptime():
     return float(values[0]) if values else None
 
 
+def clock_status():
+    queried = tool("timedatectl", "show", "-p", "NTP", "-p", "NTPSynchronized",
+                   "-p", "LocalRTC", "-p", "RTCTimeUSec", optional=True)
+    values = dict(line.split("=", 1) for line in (queried or "").splitlines() if "=" in line)
+    clock = Path("/var/lib/systemd/timesync/clock")
+    try:
+        last_known = time.strftime("%Y-%m-%d %H:%M:%S UTC", time.gmtime(clock.stat().st_mtime))
+    except OSError:
+        last_known = None
+    boolean = {"yes": True, "no": False}
+    return {"rtc_detected": any(Path("/sys/class/rtc").glob("rtc*")),
+            "rtc_time": values.get("RTCTimeUSec") or None, "rtc_local": boolean.get(values.get("LocalRTC")),
+            "ntp_enabled": boolean.get(values.get("NTP")), "ntp_synchronized": boolean.get(values.get("NTPSynchronized")),
+            "saved_clock": last_known}
+
+
 def system():
     status = inventory()
     cpu = json_tool("lscpu", "-J", optional=True)
@@ -37,6 +53,7 @@ def system():
         "cpu": cpu.get("lscpu") if cpu else None, "dt_compatible": compatible(),
         "uptime_seconds": uptime(), "root_mount": mount("/"), "boot_mount": mount("/boot"),
         "image_commit": image_commit(),
+        "clock": clock_status(),
         "profile": (json_tool("opiarch-desktop", "status", optional=True) or {}).get("profile"),
     }
 
@@ -76,6 +93,8 @@ def last_upgrade(path=Path("/var/log/pacman.log")):
 
 
 def updates():
+    from . import packages
+    previous = packages.latest()
     repos = tool("pacman-conf", "--repo-list", optional=True)
     sig = tool("pacman-conf", "SigLevel", optional=True)
     keys = Path("/etc/pacman.d/gnupg")
@@ -88,6 +107,9 @@ def updates():
         "keyring_present": (keys / "pubring.gpg").is_file() or (keys / "pubring.kbx").is_file(),
         "key_trust_verified": None,
         "transaction_pending": Path("/var/lib/pacman/db.lck").exists(),
+        "checked_at": previous.get("checked_at"), "pending_packages": previous.get("count"),
+        "download_bytes": previous.get("download_bytes"),
+        "last_review": previous if previous.get("checked_at") else None,
         "last_full_upgrade_in_log": last_upgrade(),
         "channels": {name: {"configured": any(repo == name or repo == "opiarch-" + name
                                              for repo in (repos or "").splitlines())}

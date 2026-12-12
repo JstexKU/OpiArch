@@ -16,7 +16,7 @@ class ImageRefresh(unittest.TestCase):
     def setUp(self):
         self.before = delta.BOOT | {
                        "ncurses": "6.5-1", "kbd": "2.9-1", "python": "3.14-1"}
-        self.selected = {"kitty-terminfo": "1-1", "fastfetch": "2.70-1"}
+        self.selected = {"kitty-terminfo": "1-1", "fastfetch": "2.70-1", "pacman-contrib": "1.13-1"}
         self.after = self.before | self.selected | delta.LOCAL
 
     def test_console_archive_formats(self):

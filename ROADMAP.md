@@ -136,3 +136,6 @@ Touchscreen mapping, NetworkManager session controls, firstboot dialogs, system 
 
 - OPI-011C-FINAL prepares complete Desktop profiles and a checksum-bound Base/Touch
   refresh using the accepted boot artifacts. Full AP6256 redistribution remains blocked.
+
+- OPI-012 adds signed system updates, fixes optional application authorization
+  and prepares the Touch login handoff for hardware acceptance.

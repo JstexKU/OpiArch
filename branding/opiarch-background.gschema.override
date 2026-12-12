@@ -6,3 +6,6 @@ picture-options='zoom'
 [org.gnome.desktop.background:Phosh]
 picture-uri='file:///usr/share/backgrounds/opiarch/touch-portrait.svg'
 picture-uri-dark='file:///usr/share/backgrounds/opiarch/touch-portrait.svg'
+
+[org.gnome.desktop.screensaver:Phosh]
+picture-uri='file:///usr/share/backgrounds/opiarch/touch-landscape.svg'

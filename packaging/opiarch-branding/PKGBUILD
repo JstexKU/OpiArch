@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 pkgname=opiarch-branding
 pkgver=0.1.0
-pkgrel=5
+pkgrel=6
 pkgdesc='OpiArch integrated visual identity'
 arch=('any')
 url='https://github.com/JstexKU/OpiArch'
@@ -20,6 +20,7 @@ package() {
     install -Dm644 logo.svg "$pkgdir/usr/share/icons/hicolor/scalable/apps/opiarch-brand.svg"
     install -Dm644 plymouth/logo.png "$pkgdir/usr/share/opiarch/branding/logo.png"
     install -Dm644 fish/opiarch-branding.fish "$pkgdir/usr/share/fish/vendor_conf.d/opiarch-branding.fish"
+    install -Dm644 gdm/logo.png "$pkgdir/usr/share/opiarch/branding/greeter-logo.png"
     install -Dm644 gdm/profile "$pkgdir/etc/dconf/profile/gdm"
     install -Dm644 gdm/90-opiarch "$pkgdir/etc/dconf/db/gdm.d/90-opiarch"
     install -Dm644 sddm/20-opiarch.conf "$pkgdir/etc/sddm.conf.d/20-opiarch.conf"

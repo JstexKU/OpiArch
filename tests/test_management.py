@@ -76,7 +76,7 @@ class Management(unittest.TestCase):
             with patch.object(desktop, "STATE", state), patch.object(desktop.os, "geteuid", return_value=1000), \
                  patch.object(desktop, "arguments", return_value=["--profile", "xfce"]), \
                  patch.object(desktop, "plan", return_value={"plan_token": good, "missing_packages": []}), \
-                 patch.object(desktop.subprocess, "run") as process:
+                 patch.object(desktop.packages, "authorize") as process:
                 for token, code in [("2" * 64, "STALE_PLAN"), (good, "NOT_AUTHORIZED")]:
                     with self.assertRaises(core.Error) as error:
                         desktop.apply("xfce", [], token)
@@ -87,21 +87,19 @@ class Management(unittest.TestCase):
         good = "1" * 64
         with tempfile.TemporaryDirectory() as folder:
             state = Path(folder)
-            for name in ("setup-complete", "admin-ready"):
-                (state / name).touch()
-            with patch.object(desktop, "STATE", state), patch.object(desktop, "arguments", return_value=["--profile", "xfce"]), \
-                 patch.object(desktop, "plan") as plan, patch.object(desktop.subprocess, "run") as process, \
+            state.chmod(0o700)
+            with patch.object(desktop, "STATE", state), patch.object(desktop.Path, "is_file", side_effect=PermissionError), \
+                 patch.object(desktop, "arguments", return_value=["--profile", "xfce"]), \
+                 patch.object(desktop, "plan") as plan, patch.object(desktop.packages, "authorize") as process, \
                  patch.object(desktop, "status", return_value={"profile": "xfce", "groups": []}):
-                process.return_value.returncode = 0
+                process.return_value = {}
                 for install in (False, True):
                     plan.return_value = {"plan_token": good, "missing_packages": ["xfce4"] if install else []}
                     self.assertTrue(desktop.apply("xfce", [], good, install=install, polkit=True)["verified"])
                     self.assertEqual(process.call_args.args[0], [
                         "/usr/bin/pkexec", "/usr/lib/opiarch/" + ("install-desktop" if install else "apply-desktop"),
                         "--profile", "xfce", "--plan-token", good])
-                process.return_value.returncode = 126
-                process.return_value.stderr = ""
-                process.return_value.stdout = ""
+                process.side_effect = core.Error("CANCELLED")
                 with self.assertRaises(core.Error) as error:
                     desktop.apply("xfce", [], good, install=True, polkit=True)
                 self.assertEqual(error.exception.code, "CANCELLED")

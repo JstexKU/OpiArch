@@ -107,3 +107,45 @@ otherwise occupied paths for administrator review. User homes and firstboot
 state are outside the migration.
 
 [Русский](management.ru.md)
+
+## Updates and optional applications
+
+Use `opiarchctl updates check`, `updates status --json`, `updates history`
+or `updates changelog --package mesa`. Review the plan before running
+`sudo opiarchctl updates apply --confirm PLAN_TOKEN`. Control Center uses
+the dedicated active-session administrator Polkit action.
+
+Checks use the temporary pacman-contrib database and keep their last result
+in per-user state. The privileged helper rechecks the plan and verifies
+repository signature settings, available space, the database lock and the
+configured boot mount before a full Pacman transaction. The changelog
+shows the installed package's change history when provided, alongside a
+repository upstream link. The transaction view displays recent ALPM history.
+Installing applications for the current desktop retains its active profile
+and login manager. Btrfs snapshot and rollback operations remain separate.
+
+## Touch acceptance for the next image
+
+Verify the OpiArch Phosh session is the only choice on clean Touch and
+that choosing GNOME restores its upstream entry. Verify one password
+prompt at GDM, and manual locking and idle locking after admission into
+Phosh. The one-shot handoff covers a new active local `gdm-password`
+Wayland session with matching UID, unlocked and non-idle logind state.
+Fresh board logs are still needed to distinguish the original second
+prompt from an independent idle, suspend, or lock event.
+
+Exercise 800×480, 1024×600, 1280×720 and 1920×1080 at 1× and supported
+2× in both orientations. Check the user chooser, on-screen keyboard,
+power controls, lock screen and Polkit dialog. GDM and Phoc keep their own
+display configuration. Combined rotation, scaling and the upstream
+lockscreen at small logical resolutions still require hardware acceptance.
+
+Check RTC presence, the saved systemd clock and NTP synchronization in
+`opiarchctl system status --json` after a cold start with and without a
+network. GDM starts without waiting for NTP. The observed August date
+alone does not distinguish an RTC problem from the clock fallback epoch.
+
+Use the [owner-only AP6256 build](engineering-sd.md#owner-only-ap6256-build)
+for future authorized private images. The firmware package is preinstalled
+before firstboot. Public redistribution remains blocked. The Keenetic
+association failure with `status_code=16` and all-zero BSSID remains open.

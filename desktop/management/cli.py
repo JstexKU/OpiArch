@@ -26,7 +26,7 @@ def main(argv=None):
     parser.add_argument("--install", action="store_true", default=argparse.SUPPRESS)
     parser.add_argument("--polkit", action="store_true", default=argparse.SUPPRESS)
     parser.add_argument("--interactive", action="store_true", default=argparse.SUPPRESS)
-    for name in ("host", "locale", "timezone", "keymap", "setting", "value", "output", "device"):
+    for name in ("host", "locale", "timezone", "keymap", "setting", "value", "output", "device", "package"):
         parser.add_argument("--" + name, default=argparse.SUPPRESS)
     parser.add_argument("--format", choices=("txt", "json"), default=argparse.SUPPRESS)
 
@@ -66,7 +66,12 @@ def main(argv=None):
     if machine:
         print(json.dumps(result, ensure_ascii=False))
     else:
-        print(f'{error.code}: {result["error"]["message"]["en"]}', file=sys.stderr)
+        import os
+        lang = "ru" if (os.environ.get("LANGUAGE") or os.environ.get("LC_ALL") or
+                        os.environ.get("LANG", "")).startswith("ru") else "en"
+        print(f'{error.code}: {result["error"]["message"][lang]}', file=sys.stderr)
+        if error.detail:
+            print(error.detail[lang], file=sys.stderr)
     return EXIT[error.code]
 
 

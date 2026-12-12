@@ -14,6 +14,8 @@ icon="$root/usr/share/opiarch/branding/logo.svg"
 if [[ ! -f "$icon" ]]; then icon="$layer/org.opiarch.ControlCenter.svg"; fi
 install -Dm644 "$icon" "$root/usr/share/icons/hicolor/scalable/apps/org.opiarch.ControlCenter.svg"
 
+install -Dm755 "$layer/phosh-login.py" "$root/usr/lib/opiarch/phosh-login"
+install -Dm644 "$layer/opiarch-phosh-shell.conf" "$root/usr/lib/systemd/user/mobi.phosh.Shell.service.d/30-opiarch-login.conf"
 install -Dm755 "$layer/opiarch-phosh-session" "$root/usr/bin/opiarch-phosh-session"
 install -Dm644 "$layer/opiarch-phosh.desktop" "$root/usr/share/wayland-sessions/opiarch-phosh.desktop"
 for entry in lstopo qv4l2 qvidcap vim nvim; do

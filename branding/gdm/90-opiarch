@@ -1,2 +1,5 @@
 [org/gnome/login-screen]
-logo='/usr/share/opiarch/branding/logo.png'
+logo='/usr/share/opiarch/branding/greeter-logo.png'
+
+[org/gnome/desktop/a11y/applications]
+screen-keyboard-enabled=true

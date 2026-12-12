@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 pkgname=opiarch-control-center
 pkgver=0.1.0
-pkgrel=2
+pkgrel=3
 pkgdesc='GTK and Libadwaita frontend for OpiArch management'
 arch=('any')
 url='https://github.com/JstexKU/OpiArch'

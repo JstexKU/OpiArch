@@ -117,12 +117,50 @@ class Center:
         reply = json.loads(result.stdout)
         if not reply["ok"]:
             error = reply["error"]
-            raise ValueError(error["message"]["ru" if self.ui.ru else "en"])
+            raise ValueError(error.get("detail", error["message"])["ru" if self.ui.ru else "en"])
         return reply["data"]
 
     def managed_view(self, module):
         data = self.management("network", "scan") if module == "network-scan" else self.management(module, "status")
         self.view(module, json.dumps(data, ensure_ascii=False, indent=2))
+
+    def package_updates(self, action):
+        if action == "history":
+            data = self.management("updates", "history")
+            self.view(self.tr("Transaction history", "История транзакций"),
+                      json.dumps(data["history"], ensure_ascii=False, indent=2))
+            return
+        if action == "changelog":
+            name = self.ui.dialog("--inputbox", self.tr("Package name", "Имя пакета"), "0", "0")
+            if name:
+                data = self.management("updates", "changelog", "--package", name)
+                self.view(name, data["changelog"] + "\n" + (data["upstream_url"] or ""))
+            return
+        env = os.environ.copy()
+        invoking_user = env.get("SUDO_USER") if os.geteuid() == 0 else None
+        command = [str(MANAGEMENT), "--json", "updates", "check"]
+        if invoking_user:
+            command = ["/usr/bin/sudo", "-u", invoking_user, "-H", "--", *command]
+        result = subprocess.run(command, stdout=subprocess.PIPE, text=True, timeout=220)
+        envelope = json.loads(result.stdout)
+        if not envelope["ok"]:
+            error = envelope["error"]
+            raise ValueError(error.get("detail", error["message"])["ru" if self.ui.ru else "en"])
+        plan = envelope["data"]
+        title = self.tr("System updates", "Обновление системы")
+        lines = [plan["checked_at"], self.tr("Packages", "Пакеты") + f": {plan['count']}"]
+        if plan["download_bytes"] is not None:
+            lines.append(f"{plan['download_bytes'] / 1024**2:.1f} MiB")
+        lines.extend(f"{row['package']}  {row['installed'] or '-'} → {row['available']}" for row in plan["packages"])
+        self.view(title, "\n".join(lines))
+        if action == "apply" and plan["count"] and self.ui.confirm(self.tr(
+                "Apply this full signed system upgrade?", "Установить это полное обновление с проверкой подписей?")):
+            args = ["updates", "apply", "--confirm", plan["plan_token"]]
+            if os.geteuid() != 0:
+                args.append("--polkit")
+            applied = self.management(*args, timeout=None)
+            self.ui.message("System updated." + (" Restart to activate updated components." if applied["requires_reboot"] else ""),
+                            "Система обновлена." + (" Перезагрузитесь для активации новых компонентов." if applied["requires_reboot"] else ""))
 
     def view(self, title, output):
         # Private transient file; no persistent diagnostic or secret logs.
@@ -348,6 +386,13 @@ class Center:
             actions.extend(item for name in extra for item in old[name])
             if key:
                 actions.extend(item for item in old[key] if item[0] not in move.get(key, set()))
+            if module == "updates":
+                actions.extend((
+                    ("u:check", self.tr("Check for updates", "Проверить обновления")),
+                    ("u:apply", self.tr("Review and update", "Просмотреть и обновить")),
+                    ("u:history", self.tr("Transaction history", "История транзакций")),
+                    ("u:changelog", self.tr("Package changelog", "Список изменений пакета")),
+                ))
             if module == "network":
                 actions.append(("m:network-scan", self.tr("Cached Wi-Fi networks", "Последний список Wi-Fi")))
             if module == "regional":
@@ -439,6 +484,8 @@ class Center:
             self.spi_action(action)
         elif action.startswith("m:"):
             self.managed_view(action[2:])
+        elif action.startswith("u:"):
+            self.package_updates(action[2:])
         elif action.startswith("r:"):
             self.read(action[2:])
         elif action.startswith("w:"):

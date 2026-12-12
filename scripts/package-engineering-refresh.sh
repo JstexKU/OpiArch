@@ -19,6 +19,7 @@ printf "\nPKGEXT=.pkg.tar.zst\n" >> "$work/makepkg.conf"
 bash scripts/package-management.sh build "$out" "$work/makepkg.conf"
 cp -r branding "$work/"
 cp packaging/opiarch-branding/PKGBUILD "$work/"
+rsvg-convert -w 96 -h 86 "$work/branding/logo.svg" -o "$work/branding/gdm/logo.png"
 rsvg-convert -w 180 -h 162 "$work/branding/logo.svg" -o "$work/branding/plymouth/logo.png"
 rsvg-convert "$work/branding/plymouth/indicator.svg" -o "$work/branding/plymouth/indicator.png"
 (cd "$work"; PKGDEST="$out" makepkg --config "$work/makepkg.conf" --nodeps --noconfirm)
