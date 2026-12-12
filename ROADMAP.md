@@ -133,3 +133,6 @@ Common management registry and JSON protocol for Control Center, Config TUI and 
 ## OPI-011C — hardware and desktop integration
 
 Touchscreen mapping, NetworkManager session controls, firstboot dialogs, system identity and scoped Touch menus are prepared for hardware retest. Public firmware distribution and the SD Wi-Fi association issue remain open. See [the hardware matrix and retest plan](docs/hardware-integration.md).
+
+- OPI-011C-FINAL prepares complete Desktop profiles and a checksum-bound Base/Touch
+  refresh using the accepted boot artifacts. Full AP6256 redistribution remains blocked.

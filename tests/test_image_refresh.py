@@ -14,7 +14,7 @@ spec.loader.exec_module(delta)
 
 class ImageRefresh(unittest.TestCase):
     def setUp(self):
-        self.before = {"linux-opiarch": "7.3.8-1", "uboot-opiarch": "2026.01-1",
+        self.before = delta.BOOT | {
                        "ncurses": "6.5-1", "kbd": "2.9-1", "python": "3.14-1"}
         self.selected = {"kitty-terminfo": "1-1", "fastfetch": "2.70-1"}
         self.after = self.before | self.selected | delta.LOCAL
@@ -59,11 +59,11 @@ class ImageRefresh(unittest.TestCase):
 
     def test_touch_dependency_resolution(self):
         selected = self.selected | dict.fromkeys(delta.TOUCH, "1-1") | {"yyjson": "1-1"}
-        after = self.before | selected | delta.LOCAL
+        after = self.before | selected | delta.LOCAL | delta.FRONTEND
         self.assertEqual(delta.verify(self.before, after, selected, "touch", selected), after)
         without_editor = {key: value for key, value in selected.items() if key != "nm-connection-editor"}
         with self.assertRaisesRegex(ValueError, "missing required signed packages"):
-            delta.verify(self.before, self.before | without_editor | delta.LOCAL, without_editor, "touch", without_editor)
+            delta.verify(self.before, self.before | without_editor | delta.LOCAL | delta.FRONTEND, without_editor, "touch", without_editor)
         with self.assertRaises(ValueError):
             delta.verify(self.before, after, selected, "base", selected)
         with self.assertRaises(ValueError):
@@ -72,6 +72,12 @@ class ImageRefresh(unittest.TestCase):
     def test_wrong_local_version(self):
         with self.assertRaises(ValueError):
             delta.verify(self.before, self.after | {"uboot-opiarch": "2026.01-2"}, self.selected)
+
+    def test_private_firmware_is_only_allowed_with_explicit_private_visibility(self):
+        after = self.after | delta.PRIVATE_FIRMWARE
+        with self.assertRaises(ValueError):
+            delta.verify(self.before, after, self.selected)
+        self.assertEqual(delta.verify(self.before, after, self.selected, visibility="private"), after)
 
     def test_duplicate_inventory(self):
         with self.assertRaises(ValueError):

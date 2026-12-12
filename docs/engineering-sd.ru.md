@@ -23,3 +23,64 @@ Base (5 ГиБ) и Touch (8 ГиБ) используют файловые сис
 Старые FIX-04 Base/Touch остаются закреплёнными по SHA256 и открываются только для чтения. Отдельный этап получает точные архивы kitty-terminfo/ncurses/kbd и отделённые подписи из HTTPS-зеркал, проверяет обязательное доверие Pacman в одноразовом контейнере и формирует манифест. В сетево изолированном chroot устанавливаются только отсутствующие пакеты с повторной проверкой обязательных подписей по временной связке доверия исходного rootfs. Никакого частичного обновления существующих пакетов: точная инвентаризация сравнивается до/после. При несовместимости, отсутствии подписи или доверия сборка останавливается; обходов нет. Локальные OpiArch-пакеты пока являются неподписанными CI-кандидатами с проверенными SHA256, а не публичными подписанными релизами.
 
 Выходы: Base/Touch с новым GPT/UUID, исправленным firstboot/keyring, терминалом и TUI; контрольные суммы, источники консольных пакетов и версия сборки ядра/проверки. Срок хранения новых образов 30 дней. Оба публичных SPI-гейта закрыты. FW-01–FW-06 не повторяются, физическая приёмка именно новых образов и NVMe/eMMC остаётся отдельной.
+
+## OPI-011C-FINAL — комплект Base и Touch
+
+Base остаётся консольным и содержит пакет `opiarch-management`. Touch добавляет
+Phosh и пакет `opiarch-control-center`. Для установки графического окружения из
+Base используйте нужный профиль мастера или `opiarch-desktop`. XFCE — профиль
+Desktop, Phosh — Touch. GNOME и Plasma доступны отдельно. Штатные настройки
+окружений доступны из меню, Control Center предоставляет функции OpiArch.
+
+| Профиль | Настройки, интеграция и приложения |
+|---|---|
+| XFCE | XFCE Settings, Power Manager, Appfinder, Terminal, уведомления, PipeWire через XFCE PulseAudio plugin, Screensaver, Thunar и Thunar Volman/GVfs, NetworkManager Applet, Blueman, агент polkit-gnome и портал GTK |
+| Phosh | Phosh Mobile Settings, GNOME Control Center, Squeekboard, GNOME Console, Files, Papers и mpv, редактор NetworkManager, встроенный агент Phosh, порталы Phosh и GTK |
+| GNOME | GNOME Control Center и Settings Daemon, встроенный агент Shell, GNOME Bluetooth, Console и Files/GVfs, порталы GNOME и GTK |
+| Plasma | System Settings, KScreen, PowerDevil, экранная блокировка, Plasma NM и PA, BlueDevil, Dolphin и Konsole, агент Polkit и портал KDE |
+
+Следующий инженерный комплект использует проверенные загрузочные файлы из
+[CI 48866236597](https://github.com/JstexKU/OpiArch/actions/runs/48866236597).
+В одной проверке Management разрешаются четыре профиля и их объединённая
+транзакция по реальным базам Arch Linux ARM aarch64. Оба артефакта содержат
+`packages.txt`, сведения об источниках и `SHA256SUMS`. Сводный артефакт
+`opiarch-engineering-kit-<SHA>` содержит хеши Base и Touch. Если разрешение
+требует заменить уже установленный пакет из принятого образа, сборка
+останавливается до безопасного согласования набора пакетов.
+
+### Частная сборка с файлами владельца
+
+Нужны чистая копия итогового коммита, отдельная машина AArch64 с sudo и loop,
+Pacman, makepkg/fakeroot, GnuPG, rsvg-convert, curl, jq, unzip, zstd, gdisk,
+dosfstools, btrfs-progs, rsync и GNU coreutils. Входные ZIP брать из
+указанного CI. SHA256 закреплены в `installer/engineering-refresh-inputs.json`.
+
+```bash
+bash scripts/build-engineering-refresh-local.sh \
+  /path/to/opiarch-base-16566715058.zip \
+  /path/to/opiarch-touch-16564969553.zip \
+  /private/opiarch-011c-final \
+  /private/owner-ap6256
+```
+
+Четвёртый аргумент указывайте только при наличии права на использование файлов.
+В каталоге должны быть ровно требуемые файлы по именам из
+`firmware/confirmed.sha256`. Перед упаковкой и после установки сверяются четыре
+SHA256. Результат с firmware остаётся частным. Для сборки без закрытого firmware
+опустите четвёртый аргумент. Публичное распространение полного AP6256 остаётся
+NO-GO до подтверждения прав.
+
+### Короткая физическая приёмка
+
+1. На новой SD пройдите мастер в малом VT или SSH. Проверьте обзор, подтверждение
+   применения и окно перезагрузки. Сверьте `/etc/os-release` и About в Control Center.
+2. В Touch проверьте сканирование и подключение в графическом менеджере.
+   Выберите выход для тачскрина, поверните дисплей и проверьте привязку после входа.
+3. В XFCE откройте настройки дисплея, клавиатуры, мыши, оформления, питания и
+   звука. Проверьте блокировку, сетевой апплет, Bluetooth и автомонтирование в Thunar.
+   Если установлена группа hardware, проверьте аппаратное устройство через
+   `opiarchctl performance media --json`.
+4. Сравните SD и NVMe на одной точке WPA2-AES-only с одинаковым свежим
+   тестовым профилем. Сопоставьте вывод `opiarch-radio-evidence` на SD и
+   `bash scripts/opiarch-radio-evidence.sh` на NVMe по живому FDT и runtime PM SDIO.
+   Сохраните эталонный профиль и исключите из отчёта сетевые идентификаторы.

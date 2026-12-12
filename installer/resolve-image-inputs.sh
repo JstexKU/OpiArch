@@ -37,7 +37,7 @@ done
 : > "$dest/selection.raw"
 if (("${#missing[@]}")); then
     chroot "$root" /usr/bin/pacman --config /run/opiarch-resolver/pacman.conf \
-  --dbpath /run/opiarch-resolver/db -Sp --needed \
+  --dbpath /run/opiarch-resolver/db -Sp --noconfirm --needed \
   --print-format 'OPIARCH_PACKAGE %n %r %f' "${missing[@]}" > "$dest/selection.raw"
 fi
 cat "$dest/selection.raw"

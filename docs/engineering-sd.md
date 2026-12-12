@@ -23,3 +23,64 @@ The dedicated `image-refresh.yml` workflow checks out the exact PR #11 head. It 
 FIX-04 Base/Touch inputs remain SHA256-pinned and are mounted read-only. A separate input stage retrieves kitty-terminfo/ncurses/kbd archives and detached signatures from HTTPS mirrors, requires trusted Pacman signatures in a disposable container and records the exact manifest. The networkless image chroot installs only missing packages, again requiring trusted signatures using a temporary keyring initialized from the input rootfs trust roots. No partial upgrade of existing packages: exact before/after inventories are compared. Missing signatures, incompatible dependencies or trust failures stop assembly. Local OpiArch packages are checksum-verified unsigned CI candidates, not signed public releases.
 
 Outputs: Base/Touch with new GPT/UUIDs, updated firstboot/keyring, terminal and TUI; checksums, console package sources and distinct kernel build/validation revisions. New images retained for 30 days. Both public SPI gates remain closed. FW-01–FW-06 are not repeated; physical acceptance of the new images and NVMe/eMMC remains separate.
+
+## OPI-011C-FINAL engineering kit
+
+Base is the console image with packaged OpiArch Management. Touch adds
+Phosh and the packaged Control Center. XFCE is the Desktop profile.
+Use the normal profile installer when enabling a graphical session from
+Base. Each environment keeps its standard controls and appropriate
+Polkit agent and XDG portals.
+
+| Profile | Native configuration and core applications |
+|---|---|
+| XFCE | XFCE Settings, Power Manager, Appfinder, Terminal, notifications, XFCE PulseAudio plugin on PipeWire, Screensaver, Thunar and Thunar Volman/GVfs, NetworkManager Applet, Blueman, polkit-gnome and GTK portal |
+| Phosh | Phosh Mobile Settings, GNOME Control Center, Squeekboard, GNOME Console, Files, Papers and mpv, NetworkManager editor, built-in Phosh agent, and Phosh and GTK portals |
+| GNOME | GNOME Control Center and Settings Daemon, Shell agent, GNOME Bluetooth, Console and Files/GVfs, and GNOME and GTK portals |
+| Plasma | System Settings, KScreen, PowerDevil, screen locker, Plasma NM and PA, BlueDevil, Dolphin and Konsole, KDE Polkit agent and KDE portal |
+
+The kit reuses the verified boot files from [CI 48866236597](https://github.com/JstexKU/OpiArch/actions/runs/48866236597).
+Management CI resolves the four profiles and their combined transaction
+against actual aarch64 repositories. Both artifacts contain package
+inventories, input provenance and SHA256 checksums. The
+`opiarch-engineering-kit-<SHA>` artifact contains the two image checksums.
+A dependency that requires replacing an already installed upstream package
+stops image assembly before a partial update can occur.
+
+### Owner-only AP6256 build
+
+Use a clean checkout of the final commit on a disposable native AArch64 Linux
+build host with sudo, loop devices, Pacman, makepkg/fakeroot, GnuPG,
+rsvg-convert, curl, jq, unzip, zstd, gdisk, dosfstools, btrfs-progs,
+rsync and GNU coreutils. Use the original input ZIPs from the linked CI.
+Their SHA256 values are pinned in `installer/engineering-refresh-inputs.json`.
+
+```bash
+bash scripts/build-engineering-refresh-local.sh \
+  /path/to/opiarch-base-16566715058.zip \
+  /path/to/opiarch-touch-16564969553.zip \
+  /private/opiarch-011c-final \
+  /private/owner-ap6256
+```
+
+Supply the fourth argument only when permitted to use the four files listed
+in `firmware/confirmed.sha256`. The build verifies those hashes before
+packaging and after installation. Keep the firmware-bearing output private.
+Omit the fourth argument for a firmware-free build. Public distribution of
+the full AP6256 set remains blocked pending confirmation of redistribution rights.
+
+### Focused hardware acceptance
+
+1. On a new SD card, review the firstboot summary, apply confirmation, and
+   reboot prompt in a small VT or SSH terminal. Check `/etc/os-release` and
+   Control Center About.
+2. In Touch, scan and connect from the graphical network manager. Map the
+   touchscreen, rotate the display, and verify the mapping survives a new login.
+3. In XFCE, open display, keyboard, mouse, appearance, power, and sound
+   settings. Check the locker, network tray, Bluetooth and removable media
+   in Thunar. If the hardware group is installed, check the device reported
+   by `opiarchctl performance media --json`.
+4. Compare SD and NVMe on the same WPA2-AES-only AP with equivalent fresh
+   test profiles. Use `opiarch-radio-evidence` on SD and
+   `bash scripts/opiarch-radio-evidence.sh` on NVMe to compare the live FDT
+   and SDIO runtime PM. Preserve the reference profile and omit network identifiers.

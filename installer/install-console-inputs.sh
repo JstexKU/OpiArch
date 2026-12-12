@@ -19,9 +19,15 @@ if (("${#selected[@]}")); then
     trap 'gpgconf --homedir "$keyring" --kill all || true; rm -rf -- "$keyring"' EXIT
     pacman-key --gpgdir "$keyring" --init
     pacman-key --gpgdir "$keyring" --populate archlinuxarm
+    mkdir /run/opiarch-console-hooks
+    for hook in /usr/share/libalpm/hooks/*mkinitcpio*.hook; do
+        [[ -e "$hook" ]] || continue
+        ln -s /dev/null "/run/opiarch-console-hooks/${hook##*/}"
+    done
     cat > /run/opiarch-console-pacman.conf <<'CONF'
 [options]
 Architecture = aarch64
+HookDir = /run/opiarch-console-hooks
 SigLevel = Required TrustedOnly
 LocalFileSigLevel = Required TrustedOnly
 GPGDir = /run/opiarch-console-gnupg

@@ -15,6 +15,13 @@ on:
       - 'config/opiarch-firstboot.py'
       - 'profiles/base/packages.json'
       - 'profiles/touch/packages.txt'
+      - '.github/workflows/image-refresh.yml'
+      - 'installer/*engineering*'
+      - 'installer/check-desktop-packages.sh'
+      - 'installer/build-sd-image.sh'
+      - 'installer/install-console-inputs.sh'
+      - 'scripts/*engineering-refresh*.sh'
+      - 'tests/test_desktop_profiles.py'
       - 'installer/check-image-package-delta.py'
       - 'installer/resolve-image-inputs.sh'
       - 'tests/test_image_refresh.py'
@@ -40,20 +47,33 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+  actions: read
 jobs:
   management:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 15
+    outputs:
+      refresh: ${{ steps.refresh.outputs.needed }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
           fetch-depth: 0
+      - name: Detect the pinned engineering refresh
+        id: refresh
+        if: github.event_name == 'push' && github.ref == 'refs/heads/codex/opi-010-spi-final-qualification'
+        env:
+          PREVIOUS: ${{ github.event.before }}
+        run: |
+          if git cat-file -e "$PREVIOUS^{commit}" && ! git diff --quiet "$PREVIOUS" HEAD -- installer/engineering-refresh-inputs.json; then
+            echo needed=true >> "$GITHUB_OUTPUT"
+          fi
       - name: Protocol, permissions and console compatibility
         run: |
           set -euo pipefail
           python3 tests/test_management.py
           python3 tests/test_image_refresh.py
+          python3 tests/test_desktop_profiles.py
           python3 security/audit-source.py
           for suite in desktop config config_tui firstboot setup_tui fix02 inventory control_center_policy branding bootloader spi_approval; do
             python3 "tests/test_$suite.py"
@@ -95,3 +115,21 @@ jobs:
           for lang in en ru; do
             OPIARCH_TEST_LANGUAGE="$lang" xvfb-run -a dbus-run-session -- /usr/bin/python3 tests/test_control_center_gtk.py
           done
+      - name: Resolve each desktop and the combined transaction against Arch Linux ARM
+        if: steps.refresh.outputs.needed == 'true' || github.event_name == 'workflow_dispatch'
+        run: bash installer/check-desktop-packages.sh desktop-package-resolution
+      - name: Preserve the exact resolution and repository snapshot
+        if: steps.refresh.outputs.needed == 'true' || github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: desktop-package-resolution-${{ github.sha }}
+          path: desktop-package-resolution/
+          retention-days: 30
+          if-no-files-found: error
+  engineering:
+    needs: management
+    if: needs.management.outputs.refresh == 'true'
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/image-refresh.yml

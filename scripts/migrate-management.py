@@ -145,8 +145,10 @@ def pacman_path(root, absolute):
     return path
 
 
-def package_files(root, pacman, files, firmware=False):
+def package_files(root, pacman, files, firmware=False, console_only=False):
     required, allowed = ({FIRMWARE}, {FIRMWARE}) if firmware else (REQUIRED, ALLOWED)
+    if console_only and not firmware:
+        required, allowed = {"opiarch-management"}, {"opiarch-management", "opiarch-branding"}
     versions, payload = {}, {}
     for package in files:
         name, version = pacman("-Qp", "--", package).split()
@@ -160,7 +162,7 @@ def package_files(root, pacman, files, firmware=False):
                 fail(f"Conflicting package payloads: {path}")
             payload[path] = (name, is_dir)
     if not required <= versions.keys():
-        fail("Both management packages are required")
+        fail("Missing required migration package")
     return versions, payload
 
 
@@ -303,7 +305,7 @@ def verify_firmware_payload(archive, payload, expected):
             fail(f"Private firmware hash mismatch: {path}")
 
 
-def install(root, pacman, directory, files, expected, archive_modified, *, firmware=False):
+def install(root, pacman, directory, files, expected, archive_modified, *, firmware=False, console_only=False):
     database_idle(root)
     for backup in sorted(directory.glob("alpha-*")):
         if (backup / "manifest.json").is_file() and not any(
@@ -316,7 +318,7 @@ def install(root, pacman, directory, files, expected, archive_modified, *, firmw
             copy_input(Path(file), dst)
             copy_input(Path(str(file) + ".sig"), Path(str(dst) + ".sig"))
             source.append(dst)
-        versions, payload = package_files(root, pacman, source, firmware)
+        versions, payload = package_files(root, pacman, source, firmware, console_only)
         # Resolve the full transaction before making any overlay file unavailable.
         pacman("-U", "--print", "--print-format", "%n", "--", *source)
         if firmware:

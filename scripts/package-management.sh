@@ -7,6 +7,8 @@ mode=$1
 case "$mode" in stage|build) ;; *) exit 2 ;; esac
 out=$(realpath -m -- "$2")
 mkdir -p "$out"
+config=()
+if [[ $# == 3 ]]; then config=(--config "$(realpath -e -- "$3")"); fi
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 for name in opiarch-management opiarch-control-center; do
@@ -23,7 +25,7 @@ for name in opiarch-management opiarch-control-center; do
             source PKGBUILD
             package
         else
-            PKGDEST="$out" makepkg --nodeps --noconfirm
+            PKGDEST="$out" makepkg "${config[@]}" --nodeps --noconfirm
         fi
     )
 done
