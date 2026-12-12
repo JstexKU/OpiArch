@@ -1,0 +1,11 @@
+[Unit]
+Description=Apply the saved OpiArch performance profile
+ConditionPathExists=/etc/opiarch/performance.json
+After=systemd-sysctl.service power-profiles-daemon.service tuned.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/opiarch/apply-performance boot
+
+[Install]
+WantedBy=multi-user.target

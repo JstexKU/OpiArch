@@ -204,6 +204,13 @@
     "touch": [
       "squeekboard"
     ],
+    "benchmark": [
+      "sysbench",
+      "fio",
+      "lm_sensors",
+      "htop",
+      "nvme-cli"
+    ],
     "hardware": [
       "vulkan-panfrost",
       "vulkan-tools",

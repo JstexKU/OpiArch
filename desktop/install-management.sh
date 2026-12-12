@@ -22,3 +22,7 @@ install -Dm755 "$layer/opiarch-snapshot-recovery" "$root/usr/bin/opiarch-snapsho
 for unit in opiarch-snapshot.service opiarch-snapshot.timer; do
     install -Dm644 "$layer/$unit" "$root/usr/lib/systemd/system/$unit"
 done
+install -Dm755 "$layer/apply-performance" "$root/usr/lib/opiarch/apply-performance"
+install -Dm644 "$layer/opiarch-performance.service" "$root/usr/lib/systemd/system/opiarch-performance.service"
+install -Dm644 "$layer/50-opiarch-performance.preset" "$root/usr/lib/systemd/system-preset/50-opiarch-performance.preset"
+install -Dm644 "$layer/96-opiarch-performance.hook" "$root/usr/share/libalpm/hooks/96-opiarch-performance.hook"

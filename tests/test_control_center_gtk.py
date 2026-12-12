@@ -86,6 +86,8 @@ class GtkSmoke(unittest.TestCase):
                     app.stack.set_visible_child_name("performance")
                     self.assertIsNotNone(app.timer)
                     self.assertIsNotNone(app.pages["performance"].get_first_child())
+                    self.assertEqual(len(app.performance_view), 6)
+                    self.assertEqual(app.performance_view["Processor"][2][-1], 25)
                     app.stack.set_visible_child_name("diagnostics")
                     self.assertIsNone(app.timer)
                     self.assertIsNotNone(app.pages["diagnostics"].get_first_child())

@@ -95,6 +95,7 @@ jobs:
           python3 tests/test_management.py
           python3 tests/test_management_updates.py
           python3 tests/test_management_snapshots.py
+          python3 tests/test_management_performance.py
           python3 tests/test_control_center_translation.py
           python3 tests/test_image_refresh.py
           python3 tests/test_desktop_profiles.py

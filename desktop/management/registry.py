@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from pathlib import Path
 import os
 
-from . import appearance, connectivity, desktop, devices, diagnostics, display, media, packages, regional, snapshots, system
+from . import appearance, connectivity, desktop, devices, diagnostics, display, media, packages, performance, regional, snapshots, system
 from .core import Error, SCHEMA_VERSION, VERSION, localized
 
 
@@ -69,8 +69,9 @@ MODULES = {mod.id: mod for mod in (
            (("presets", "read-only"), ("plan", "read-only"), ("apply", "admin"))),
     Module("updates", "Updates", "Обновления", system.updates, ("/usr/bin/pacman",),
            (("check", "read-only"), ("history", "read-only"), ("changelog", "read-only"), ("apply", "admin"))),
-    Module("performance", "Performance and power", "Производительность и питание", system.performance,
-           extra=(("media", "read-only"),)),
+    Module("performance", "Performance and power", "Производительность и питание", performance.status,
+           extra=(("media", "read-only"), ("plan", "read-only"), ("apply", "admin"),
+                  ("diagnostics", "read-only"), ("benchmark", "user"), ("session", "user"))),
     Module("storage", "Storage", "Накопители", devices.storage),
     Module("snapshots", "Snapshots and recovery", "Снимки и восстановление", snapshots.status,
            extra=(("plan", "read-only"), ("create", "admin"), ("apply", "admin"))),
@@ -119,8 +120,15 @@ def dispatch(module, action, options):
             return packages.apply(**options)
     if module == "snapshots":
         return snapshots.request(action, **options)
-    if module == "performance" and action == "media" and not options:
-        return media.status()
+    if module == "performance":
+        if action in {"media", "diagnostics"} and not options:
+            return (media.status if action == "media" else performance.diagnostics)()
+        if action == "benchmark":
+            return performance.benchmark(**options)
+        if action == "session":
+            return performance.session_settings(**options)
+        if action in {"plan", "apply"}:
+            return performance.request(action, **options)
     if module == "appearance" and action == "display" and not options:
         return display.status()
     if module == "appearance" and action == "plan-touch":

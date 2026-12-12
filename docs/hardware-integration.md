@@ -81,3 +81,12 @@ reported BSSID do not identify their underlying cause.
   It stops if the assumed existing inventory would need a partial upgrade.
   Kernel, U-Boot and existing SPI gates are unchanged. Public image readiness
   remains conditional on firmware rights and the targeted hardware checks.
+
+## OPI-014 performance support
+
+| Function | Implementation and evidence |
+|---|---|
+| CPUFreq and Panfrost devfreq | Device capabilities and available values are discovered dynamically. Synthetic policies test validation, restore and rollback. Frequency limits and governor behavior still require RK3566 validation. |
+| Temperature and cooling | Reads thermal trips and cooling state, plus fan RPM where hwmon exports it. Fan control and the Phosh battery indication need board data. |
+| Memory and storage | Reads PSI, ZRAM and supported scheduler lists. ZRAM settings are deferred to reboot. The specific SD/NVMe/eMMC/USB controls still need board verification. |
+| Sleep and brightness | Sleep capability is reported without enabling suspend. Brightness requires a backlight interface. |

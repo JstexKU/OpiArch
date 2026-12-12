@@ -120,41 +120,6 @@ def updates():
     }
 
 
-def cpu_ticks():
-    fields = (text("/proc/stat") or "").splitlines()
-    if not fields or not fields[0].startswith("cpu "):
-        return None
-    values = list(map(int, fields[0].split()[1:9]))
-    return sum(values), sum(values[3:5])
-
-
-def cpu_usage():
-    first = cpu_ticks()
-    if first is None:
-        return None
-    time.sleep(0.15)
-    second = cpu_ticks()
-    if second is None or second[0] <= first[0]:
-        return None
-    busy = 1 - (second[1] - first[1]) / (second[0] - first[0])
-    return round(max(0, min(busy, 1)) * 100, 1)
-
-
-def performance():
-    info = inventory(optional=True) or {}
-    frequencies = {f.parent.name: int(value) for f in Path("/sys/devices/system/cpu/cpufreq").glob("policy*/scaling_cur_freq")
-                   if (value := text(f)) and value.isdecimal()}
-    gpu = sorted({str(item.resolve().name) for item in Path("/sys/class/drm").glob("card*/device/driver") if item.exists()})
-    power = {path.parent.name: int(value) / 1_000_000 for path in Path("/sys/class/power_supply").glob("*/power_now")
-             if (value := text(path)) and value.lstrip("-").isdecimal()}
-    return {"cpu_usage_percent": cpu_usage(), "cpu_frequency_khz": frequencies,
-            "load_average": list(os.getloadavg()), "gpu_drivers": gpu, "power_watts": power or None,
-            **{key: info.get(key) for key in ("governors", "thermal", "memory_bytes", "zram")},
-            "presets": ["Power Saver", "Balanced", "Performance", "Custom"],
-            "capabilities": {"set_preset": unavailable(
-                "Power presets and voltage control are not qualified.", "Профили питания и управление напряжением не проверены.")}}
-
-
 def parse_config(path, allowed):
     values = {}
     for line in (text(path) or "").splitlines():

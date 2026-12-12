@@ -184,3 +184,54 @@ remain available. Collisions and interrupted staging require inspection.
 Physical boot of the generated entry still needs board acceptance.
 
 Keep an independent backup on a different device.
+
+## Performance, power and thermal controls
+
+```bash
+opiarchctl performance status --json
+opiarchctl performance plan --preset balanced --json
+sudo opiarchctl performance apply --preset balanced --confirm PLAN_TOKEN
+opiarchctl performance diagnostics
+opiarchctl performance session
+opiarchctl performance benchmark --seconds 3
+```
+
+Control Center and `opiarch-config` expose the same profiles and reviewed
+changes. Use the **Custom** profile for a supported CPUFreq policy, Panfrost
+devfreq device, disk scheduler, hardware backlight, ZRAM, swappiness or
+warning threshold. For example, give both plan and apply
+`--preset custom --settings '{"swappiness":60,"warning_c":80}'`. A device
+change uses `{"devices":{"cpu:policy0":{"governor":"schedutil"}}}` only when
+that policy and governor appear in status. Use **Restore defaults** to restore
+the values saved before the first change. A one-shot service reapplies validated
+settings and tolerates missing devices. With power-profiles-daemon active,
+standard profiles are delegated when advertised. Other competing system
+services prevent competing CPU/GPU writes.
+
+Balanced is the default profile label. Power Saver, Performance and Server
+use available governors and preserve kernel thermal rules. ZRAM presets
+are staged in an OpiArch-owned zram-generator drop-in and take effect at boot.
+No active swap is recycled during the change. Session settings retain screen
+locking and limit the power button to interactive or no action where supported.
+For XFCE and Plasma use their native session power panels. No sleep state is
+enabled by the performance manager. HDMI brightness depends on an exposed
+hardware backlight. Fan speed is reported when hwmon exposes it. Fan curves
+and GPU utilization remain unavailable without confirmed interfaces.
+
+The GTK overview polls only while visible, uses lightweight kernel counters,
+and keeps notification history in the user's state directory. Extended process,
+media and Btrfs diagnostics run on request. The bounded benchmark can be
+cancelled and stops at the warning temperature when a sensor is available.
+The optional `benchmark` group installs measurement tools through the signed
+Update Manager and OPI-013 recovery-point policy.
+
+### Next engineering kit
+
+First retain the known Base/Touch inputs and the verified kernel, DTBs, U-Boot
+and initramfs. Run the existing engineering build against the final OPI-014
+commit as a separate task, using the current management and frontend packages.
+Use the private owner-provided AP6256 path only where licensed. Recheck
+OPI-012 login, OPI-013 offline recovery and the published Wi-Fi association,
+PanVK, HEVC/VP9 and sleep limitations on hardware. Check CPU policies, fan and
+battery sensor identity, and supported power states on the actual board before
+raising their acceptance status.

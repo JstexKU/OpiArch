@@ -259,3 +259,6 @@ covers package updates, optional applications and the next Touch login checks.
 
 [Create recovery points and stage offline restore](docs/management.md#btrfs-recovery-points-and-offline-recovery)
 with OpiArch Management. User data remains on its separate subvolume.
+
+[Performance and power management](docs/management.md#performance-power-and-thermal-controls)
+covers reviewed profiles, lightweight monitoring and deferred ZRAM changes.

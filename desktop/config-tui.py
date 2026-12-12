@@ -124,6 +124,40 @@ class Center:
         data = self.management("network", "scan") if module == "network-scan" else self.management(module, "status")
         self.view(module, json.dumps(data, ensure_ascii=False, indent=2))
 
+    def performance_menu(self):
+        choice = self.ui.choose(self.tr("Performance and power", "Производительность и питание"), [
+            (key, self.tr(en, ru)) for key, en, ru in (
+                ("power-saver", "Power Saver", "Энергосбережение"), ("balanced", "Balanced", "Сбалансированный"),
+                ("performance", "Performance", "Производительный"), ("server", "Server", "Сервер"),
+                ("default", "Restore defaults", "Вернуть штатные настройки"), ("custom", "Custom", "Пользовательский"),
+                ("diagnostics", "Diagnostics", "Диагностика"), ("media", "Graphics and media", "Графика и медиа"),
+                ("benchmark", "Short CPU benchmark", "Короткий тест CPU"))])
+        if not choice:
+            return
+        if choice in {"diagnostics", "media", "benchmark"}:
+            if choice == "benchmark" and not self.ui.confirm(self.tr(
+                    "Run a three-second CPU test? Stop it if temperature rises.",
+                    "Запустить трёхсекундный тест CPU? Отмените его при росте температуры.")):
+                return
+            result = self.management("performance", choice, *(["--seconds", "3"] if choice == "benchmark" else []))
+        else:
+            args = ["--preset", choice]
+            if choice == "custom":
+                settings = self.ui.dialog("--inputbox", self.tr(
+                    'Settings JSON, example {"swappiness":60}', 'Настройки JSON, пример {"swappiness":60}'), "0", "0")
+                if not settings:
+                    return
+                args += ["--settings", settings]
+            plan = self.management("performance", "plan", *args)
+            self.view(self.tr("Performance plan", "План производительности"),
+                      json.dumps({k: v for k, v in plan.items() if k != "plan_token"}, ensure_ascii=False, indent=2))
+            if not self.ui.confirm(self.tr("Apply the reviewed settings?", "Применить проверенные настройки?")):
+                return
+            auth = [] if os.geteuid() == 0 else ["--polkit"]
+            result = self.management("performance", "apply", *args, "--confirm", plan["plan_token"], *auth)
+        self.view(self.tr("Performance and power", "Производительность и питание"),
+                  json.dumps(result, ensure_ascii=False, indent=2))
+
     def recovery_points(self):
         action = self.ui.choose(self.tr("Recovery points", "Точки восстановления"), [
             (key, self.tr(en, ru)) for key, en, ru in (
@@ -442,6 +476,7 @@ class Center:
             elif module == "bootloader":
                 actions.extend(items("storage", move["storage"] - {"r:zram"}))
             elif module == "performance":
+                actions.append(("performance-settings", self.tr("Performance profiles and diagnostics", "Профили и диагностика производительности")))
                 actions.extend(items("storage", {"r:zram"}))
             result.append((module, labels[module][lang], actions))
         return result
@@ -522,6 +557,8 @@ class Center:
     def dispatch(self, action):
         if action in ("spi-audit", "spi-backup", "spi-write"):
             self.spi_action(action)
+        elif action == "performance-settings":
+            self.performance_menu()
         elif action == "recovery-points":
             self.recovery_points()
         elif action.startswith("m:"):

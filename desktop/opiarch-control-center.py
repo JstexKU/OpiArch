@@ -364,10 +364,61 @@ RU = {
     "Before desktop": "Перед сменой окружения",
     "Periodic": "Периодически",
     "Root volume": "Корневой подтом",
+    "Processor": "Процессор",
+    "Memory": "Память",
+    "Temperature": "Температура",
+    "Frequency": "Частота",
+    "Storage activity": "Активность накопителей",
+    "Network activity": "Сетевая активность",
+    "Performance profiles": "Профили производительности",
+    "Custom performance settings": "Ручные настройки производительности",
+    "Extended performance diagnostics": "Расширенная диагностика производительности",
+    "Benchmark tools": "Инструменты измерений",
+    "Nvme temperatures": "Температуры NVMe",
+    "Process count": "Число процессов",
+    "Short CPU benchmark": "Короткий тест CPU",
+    "Screen and power settings": "Экран и питание",
+    "High temperature": "Высокая температура",
+    "Apply performance settings?": "Применить настройки производительности?",
+    "Choose a profile to review before applying.": "Выберите профиль и проверьте параметры перед применением.",
+    "New value": "Новое значение",
+    "Change one setting and review the plan.": "Измените один параметр и проверьте план.",
+    "Use the desktop's native screen and power settings.": "Откройте штатные настройки дисплея и питания.",
+    "Idle and lock delay use seconds. Power button accepts interactive or nothing.": "Интервалы бездействия и блокировки задаются в секундах. Для кнопки питания доступны interactive и nothing.",
+    "Run a three-second CPU test? Stop it if temperature rises.": "Запустить трёхсекундный тест CPU? Отмените его при росте температуры.",
+    "power-saver": "Энергосбережение",
+    "balanced": "Сбалансированный",
+    "performance": "Производительный",
+    "server": "Сервер",
+    "custom": "Пользовательский",
+    "default": "Штатный",
+    "Current frequency": "Текущая частота",
+    "Minimum": "Минимум",
+    "Maximum": "Максимум",
+    "Brightness": "Яркость",
+    "Cooling": "Охлаждение",
+    "Controls": "Регуляторы",
+    "Swappiness": "Swappiness",
+    "Pressure": "Давление PSI",
+    "Power supplies": "Источники питания",
+    "Sleep modes": "Режимы сна",
+    "Backlights": "Подсветка",
+    "Mode": "Режим",
+    "Size mib": "Размер, МиБ",
+    "Algorithm": "Алгоритм",
+    "Priority": "Приоритет",
+    "Warning c": "Предупреждение, °C",
+    "Duration seconds": "Длительность, с",
+    "Bytes processed": "Обработано байт",
+    "Skipped": "Пропущено",
+    "Conflicting services": "Управляющие службы",
+    "Power button": "Кнопка питания",
+    "Idle delay": "Таймер бездействия",
+    "Lock delay": "Задержка блокировки",
 }
 GROUPS = {"sound":"Sound", "console":"Console tools", "development":"Development",
           "browser":"Web browser", "multimedia":"Multimedia", "office":"Office", "touch":"Touch input",
-          "hardware":"GPU and video diagnostics"}
+          "hardware":"GPU and video diagnostics", "benchmark":"Benchmark tools"}
 
 
 def translator(language=None):
@@ -662,6 +713,10 @@ class App(Adw.Application):
     def show_module(self, name, data, error):
         self.reading.discard(name)
         page = self.pages[name]
+        if name == "performance" and (data is not None or hasattr(self, "performance_view")):
+            if data is not None and self.stack.get_visible_child_name() == "performance":
+                self.show_performance(page, data)
+            return
         while (child := page.get_first_child()) is not None:
             page.remove(child)
         if data is None:
@@ -693,11 +748,6 @@ class App(Adw.Application):
             self.module_button(page, "Saved connections", lambda: self.network_options(saved=True))
             if capabilities.get("connection_editor", {}).get("available"):
                 self.module_button(page, "Saved Wi-Fi and Ethernet settings", self.open_network_editor)
-        elif name == "performance":
-            self.module_button(page, "Graphics and media diagnostics",
-                               lambda: self.query(["performance", "media"],
-                                  lambda data, error: self.notice(self.format_data(data) if data else error)))
-
         group = Adw.PreferencesGroup(title=tr("State"))
         page.append(group)
         capabilities = data.get("capabilities", {})
@@ -1198,6 +1248,240 @@ class App(Adw.Application):
         elif data.get("session_restart"):
             notices.append(self.tr("The selected environment will be active at the next boot."))
         return "\n".join(notices)
+
+    def show_performance(self, page, data):
+        tr = self.tr
+        axes = ("Processor", "Memory", "Temperature", "Frequency", "Storage activity", "Network activity")
+        if not hasattr(self, "performance_view"):
+            self.performance_view = {}
+            self.performance_latest = {}
+            for name in axes:
+                group = Adw.PreferencesGroup(title=tr(name))
+                bars = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=1, height_request=24)
+                series = []
+                for _ in range(18):
+                    bar = Gtk.ProgressBar(orientation=Gtk.Orientation.VERTICAL, inverted=True, hexpand=True)
+                    bars.append(bar)
+                    series.append(bar)
+                row = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+                value = self.label(tr("Unknown"))
+                row.append(value)
+                row.append(bars)
+                group.add(row)
+                page.append(group)
+                self.performance_view[name] = (value, series, [])
+            self.module_button(page, "Performance profiles", self.performance_profiles)
+            self.module_button(page, "Custom performance settings", self.performance_custom)
+            self.module_button(page, "Screen and power settings", self.performance_session)
+            self.module_button(page, "Extended performance diagnostics", lambda: self.query(
+                ["performance", "diagnostics"], lambda state, err: self.notice(self.format_data(state) if state else err)))
+            self.module_button(page, "Graphics and media diagnostics", lambda: self.query(
+                ["performance", "media"], lambda state, err: self.notice(self.format_data(state) if state else err)))
+            self.module_button(page, "Short CPU benchmark", self.performance_benchmark)
+            self.performance_details = self.label("")
+            self.performance_expander = Gtk.Expander(label=tr("Details"), child=self.performance_details)
+            self.performance_expander.connect("notify::expanded", lambda *_: self.render_performance_details())
+            page.append(self.performance_expander)
+        self.performance_latest = data
+        memory = data.get("memory") or {}
+        zones = [z for z in data.get("thermal", []) if isinstance(z.get("temperature_millic"), int)]
+        hot = max(zones, key=lambda z: z["temperature_millic"]) if zones else None
+        sensors = {k: v for k, v in data.get("controls", {}).items() if v.get("current_frequency")}
+        frequencies = {k: v["current_frequency"] / (1000 if v["unit"] == "kHz" else 1000000)
+                       for k, v in sensors.items()}
+        current_frequencies = " · ".join(f"{key} {value:.0f} MHz" for key, value in frequencies.items())
+        measures = {
+            "Processor": (data.get("cpu_usage_percent"), 100, "%"),
+            "Memory": ((memory.get("used") or 0) / memory["total"] * 100 if memory.get("total") else None, 100, "%"),
+            "Temperature": (hot["temperature_millic"] / 1000 if hot else None, 100, "°C"),
+            "Frequency": (max(frequencies.values()) if frequencies else None, 0, "MHz"),
+            "Storage activity": (sum(sum(row.values()) for row in data["storage_activity"].values()) if "storage_activity" in data else None, 0, "B/s"),
+            "Network activity": (sum(sum(row.values()) for row in data["network_activity"].values()) if "network_activity" in data else None, 0, "B/s"),
+        }
+        for name, (amount, limit, unit) in measures.items():
+            label, bars, series = self.performance_view[name]
+            message = tr("Unknown") if amount is None else f"{amount:.1f} {unit}"
+            if name == "Frequency" and current_frequencies:
+                message = current_frequencies
+            elif name == "Temperature" and hot:
+                message = f'{hot["type"] or hot["sensor"]} · {message}'
+            label.set_text(message)
+            series.append(amount)
+            del series[:-len(bars)]
+            peak = limit or max((item for item in series if item is not None), default=1) or 1
+            for index, bar in enumerate(bars):
+                item = series[index - (len(bars) - len(series))] if index >= len(bars) - len(series) else None
+                bar.set_fraction(min(1, max(0, item / peak)) if item is not None else 0)
+        self.render_performance_details()
+        if hot:
+            self.performance_warning(hot, data.get("warning_c", 80))
+
+    def render_performance_details(self):
+        if not self.performance_expander.get_expanded():
+            return
+        data = self.performance_latest
+        self.performance_details.set_text(self.format_data({name: data[name] for name in (
+            "profile", "cpu_cores_percent", "controls", "zram", "swappiness", "pressure", "thermal", "cooling", "fans",
+            "throttle_counters", "root_free_bytes", "nvme_temperatures", "process_count", "power_supplies",
+            "sleep_modes", "memory_sleep_modes", "backlights"
+        ) if name in data}))
+
+    def performance_warning(self, row, threshold):
+        if row["temperature_millic"] < (threshold - 5) * 1000:
+            self.temperature_warned = False
+        if row["temperature_millic"] < threshold * 1000 or getattr(self, "temperature_warned", False):
+            return
+        import datetime
+        self.temperature_warned = True
+        title = self.tr("High temperature")
+        body = f'{row["type"] or row["sensor"]} · {row["temperature_millic"] / 1000:.1f} °C'
+        notification = Gio.Notification.new(title)
+        notification.set_body(body)
+        self.send_notification("opiarch-temperature", notification)
+        history = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state")) / "opiarch/thermal-events.json"
+        try:
+            previous = json.loads(history.read_text()) if history.is_file() else []
+            history.parent.mkdir(parents=True, mode=0o700, exist_ok=True)
+            import tempfile
+            with tempfile.NamedTemporaryFile(mode="w", dir=history.parent, delete=False) as out:
+                previous = previous if isinstance(previous, list) else []
+                json.dump((previous + [{"created_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+                                         "sensor": row["sensor"], "temperature_millic": row["temperature_millic"]}])[-40:], out)
+                out.flush()
+                os.replace(out.name, history)
+        except (OSError, ValueError):
+            pass
+
+    def performance_change(self, preset, values=None):
+        args = ["--preset", preset]
+        if values is not None:
+            args += ["--settings", json.dumps(values)]
+        def reviewed(plan, error):
+            if not plan:
+                self.notice(error)
+                return
+            def apply():
+                if self.busy:
+                    return
+                self.set_busy(True)
+                def complete(result, err):
+                    self.set_busy(False)
+                    self.notice(self.operation_result(result, "Setting applied.") if result else err)
+                self.query(["performance", "apply", *args, "--confirm", plan["plan_token"], "--polkit"], complete)
+            self.prompt("Apply performance settings?", self.format_data({key: value for key, value in plan.items()
+                         if key != "plan_token"}), apply)
+        self.query(["performance", "plan", *args], reviewed)
+
+    def performance_profiles(self):
+        names = ("power-saver", "balanced", "performance", "server", "default")
+        choices = Gtk.DropDown.new_from_strings([self.tr(name) for name in names])
+        selected = self.performance_latest.get("profile")
+        if selected in names:
+            choices.set_selected(names.index(selected))
+        self.prompt("Performance profiles", "Choose a profile to review before applying.",
+                    lambda: self.performance_change(names[choices.get_selected()]), choices)
+
+    def performance_custom(self):
+        devices = self.performance_latest.get("controls", {})
+        targets = [(key, field) for key, row in devices.items() for field in row["current"]]
+        targets += [("memory", "swappiness"), ("thermal", "warning_c"),
+                    ("zram", "mode"), ("zram", "size_mib"), ("zram", "algorithm"), ("zram", "priority")]
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        selection = Gtk.DropDown.new_from_strings([key + " · " + self.field_title(field) for key, field in targets])
+        current = self.label("")
+        entry = Gtk.Entry(placeholder_text=self.tr("New value"))
+        def selected(*_):
+            key, field = targets[selection.get_selected()]
+            row = devices.get(key, {})
+            supported = (row.get("governors") if field == "governor" else row.get("schedulers") if field == "scheduler"
+                         else row.get("frequencies") or row.get("limits"))
+            value = row.get("current", {}).get(field)
+            if field == "mode":
+                supported = ("automatic", "minimal", "balanced")
+            if field == "algorithm":
+                supported = self.performance_latest.get("zram", {}).get("zram0", {}).get("algorithms")
+            current.set_text(self.tr("Current") + " · " + (str(value) if value is not None else self.tr("Unknown"))
+                             + ("\n" + ", ".join(map(str, supported)) if supported else ""))
+        selection.connect("notify::selected", selected)
+        selected()
+        for widget in (selection, current, entry):
+            box.append(widget)
+        def submit():
+            key, field = targets[selection.get_selected()]
+            raw = entry.get_text().strip()
+            numeric = int(raw) if raw.isdecimal() and len(raw) <= 12 else None
+            if key == "zram":
+                current_zram = self.performance_latest.get("zram", {}).get("zram0", {})
+                amount = (current_zram.get("size_bytes") or 0) // 1024**2
+                value = {"mode": "custom", "size_mib": amount, "priority": current_zram.get("swap_priority") or 100}
+                if field == "mode":
+                    value = {"mode": raw}
+                else:
+                    value[field] = raw if field == "algorithm" else numeric
+                values = {"zram": value}
+            elif key in ("memory", "thermal"):
+                values = {field: numeric}
+            else:
+                values = {"devices": {key: {field: numeric if field in {"minimum", "maximum", "brightness"} else raw}}}
+            self.performance_change("custom", values)
+        self.prompt("Custom performance settings", "Change one setting and review the plan.", submit, box)
+
+    def performance_session(self):
+        def show(data, error):
+            if not data or not data["session_settings"]:
+                self.notice(error or self.tr("Use the desktop's native screen and power settings."))
+                return
+            keys = list(data["session_settings"])
+            fields = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+            select = Gtk.DropDown.new_from_strings([self.field_title(k) for k in keys])
+            value = Gtk.Entry(placeholder_text=self.tr("New value"))
+            fields.append(select)
+            fields.append(value)
+            def submit():
+                args = ["--setting", keys[select.get_selected()], "--value", value.get_text()]
+                def review(plan, err):
+                    if not plan:
+                        self.notice(err)
+                        return
+                    self.prompt("Apply performance settings?", self.format_data(plan),
+                                lambda: self.query(["performance", "session", *args, "--confirm", plan["plan_token"]],
+                                                   lambda result, err: self.notice(self.tr("Setting applied.") if result else err)))
+                self.query(["performance", "session", *args], review)
+            self.prompt("Screen and power settings", "Idle and lock delay use seconds. Power button accepts interactive or nothing.",
+                        submit, fields)
+        self.query(["performance", "session"], show)
+
+    def performance_benchmark(self):
+        def go():
+            try:
+                proc = Gio.Subprocess.new([MANAGEMENT, "--json", "performance", "benchmark", "--seconds", "3"],
+                                          Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_SILENCE)
+            except GLib.Error:
+                self.notice(self.tr("Unavailable"))
+                return
+            dialog = Adw.MessageDialog(transient_for=self.window, heading=self.tr("Short CPU benchmark"),
+                                       body=self.tr("Working…"))
+            dialog.add_response("cancel", self.tr("Cancel"))
+            dialog.set_close_response("cancel")
+            cancelled = False
+            def cancel(*_):
+                nonlocal cancelled
+                cancelled = True
+                proc.force_exit()
+            dialog.connect("response", cancel)
+            dialog.present()
+            def complete(p, result):
+                try:
+                    _, out, _ = p.communicate_utf8_finish(result)
+                    state = json.loads(out or "{}")
+                except (GLib.Error, ValueError):
+                    state = {}
+                if not cancelled:
+                    dialog.destroy()
+                    self.notice(self.format_data(state["data"]) if state.get("ok") else self.tr("Unavailable"))
+            proc.communicate_utf8_async(None, None, complete)
+        self.prompt("Short CPU benchmark", "Run a three-second CPU test? Stop it if temperature rises.",
+                    go)
 
     def snapshot_controls(self, page, data):
         tr = self.tr

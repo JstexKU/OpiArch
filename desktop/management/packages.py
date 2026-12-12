@@ -306,9 +306,11 @@ def authorize(argv, progress_sink=None, interactive=False):
             raise Error("CANCELLED" if status == 126 else "NOT_AUTHORIZED")
         if last in MESSAGES:
             raise failure(last)
-        from . import snapshots
+        from . import performance, snapshots
         if last in snapshots.DETAILS:
             snapshots.fail(last)
+        if last in performance.DETAILS:
+            performance.fail(last)
         if last in {"STALE_PLAN", "BUSY", "NOT_AUTHORIZED", "CANCELLED", "NOT_INSTALLED", "TIMEOUT", "INVALID_ARGUMENT"}:
             raise Error(last)
         raise failure("TRANSACTION", "OPERATION_FAILED")

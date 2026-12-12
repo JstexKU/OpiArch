@@ -1,0 +1,10 @@
+[Trigger]
+Type = Package
+Operation = Install
+Operation = Upgrade
+Target = opiarch-management
+
+[Action]
+Description = Enabling the OpiArch performance settings loader
+When = PostTransaction
+Exec = /usr/bin/systemctl --root=/ preset opiarch-performance.service

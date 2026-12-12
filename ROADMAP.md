@@ -142,3 +142,6 @@ Touchscreen mapping, NetworkManager session controls, firstboot dialogs, system 
 
 - OPI-013 adds pre-update Btrfs recovery points and a verified alternate-root
   Extlinux recovery path. Board boot qualification remains pending.
+
+- OPI-014 adds reviewed performance profiles, telemetry and conservative power controls.
+  Hardware acceptance and the combined Base/Touch image build remain separate.

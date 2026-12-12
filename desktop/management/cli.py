@@ -26,8 +26,10 @@ def main(argv=None):
     parser.add_argument("--install", action="store_true", default=argparse.SUPPRESS)
     parser.add_argument("--polkit", action="store_true", default=argparse.SUPPRESS)
     parser.add_argument("--interactive", action="store_true", default=argparse.SUPPRESS)
-    for name in ("host", "locale", "timezone", "keymap", "setting", "value", "output", "device", "package", "action", "snapshot", "title", "description"):
+    for name in ("host", "locale", "timezone", "keymap", "setting", "value", "output", "device", "package", "action", "snapshot", "title", "description", "preset"):
         parser.add_argument("--" + name, default=argparse.SUPPRESS)
+    parser.add_argument("--settings", default=argparse.SUPPRESS)
+    parser.add_argument("--seconds", type=int, default=argparse.SUPPRESS)
     parser.add_argument("--format", choices=("txt", "json"), default=argparse.SUPPRESS)
 
     argv = list(sys.argv[1:] if argv is None else argv)
@@ -37,6 +39,14 @@ def main(argv=None):
         args = vars(parser.parse_args(argv))
         module, operation = args.pop("module"), args.pop("operation")
         args.pop("json")
+        if "settings" in args:
+            value = args["settings"]
+            if len(value) > 8192:
+                raise Error("INVALID_ARGUMENT")
+            try:
+                args["settings"] = json.loads(value)
+            except ValueError:
+                raise Error("INVALID_ARGUMENT") from None
         if module == "desktop" and operation in {"plan", "apply"}:
             args.setdefault("groups", [])
         if module == "diagnostics" and operation in {"report", "export"}:
