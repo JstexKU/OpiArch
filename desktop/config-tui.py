@@ -13,6 +13,7 @@ import tempfile
 
 LIB = Path("/usr/lib/opiarch")
 BIN = Path("/usr/bin")
+MANAGEMENT = BIN / "opiarchctl"
 
 
 def load(name, path):
@@ -110,6 +111,129 @@ class Center:
     def tr(self, en, ru):
         return self.ui.tr(en, ru)
 
+    def management(self, *args, timeout=30):
+        result = subprocess.run([str(MANAGEMENT), "--json", *args], stdout=subprocess.PIPE,
+                                text=True, timeout=timeout)
+        reply = json.loads(result.stdout)
+        if not reply["ok"]:
+            error = reply["error"]
+            raise ValueError(error.get("detail", error["message"])["ru" if self.ui.ru else "en"])
+        return reply["data"]
+
+    def managed_view(self, module):
+        data = self.management("network", "scan") if module == "network-scan" else self.management(module, "status")
+        self.view(module, json.dumps(data, ensure_ascii=False, indent=2))
+
+    def performance_menu(self):
+        choice = self.ui.choose(self.tr("Performance and power", "Производительность и питание"), [
+            (key, self.tr(en, ru)) for key, en, ru in (
+                ("power-saver", "Power Saver", "Энергосбережение"), ("balanced", "Balanced", "Сбалансированный"),
+                ("performance", "Performance", "Производительный"), ("server", "Server", "Сервер"),
+                ("default", "Restore defaults", "Вернуть штатные настройки"), ("custom", "Custom", "Пользовательский"),
+                ("diagnostics", "Diagnostics", "Диагностика"), ("media", "Graphics and media", "Графика и медиа"),
+                ("benchmark", "Short CPU benchmark", "Короткий тест CPU"))])
+        if not choice:
+            return
+        if choice in {"diagnostics", "media", "benchmark"}:
+            if choice == "benchmark" and not self.ui.confirm(self.tr(
+                    "Run a three-second CPU test? Stop it if temperature rises.",
+                    "Запустить трёхсекундный тест CPU? Отмените его при росте температуры.")):
+                return
+            result = self.management("performance", choice, *(["--seconds", "3"] if choice == "benchmark" else []))
+        else:
+            args = ["--preset", choice]
+            if choice == "custom":
+                settings = self.ui.dialog("--inputbox", self.tr(
+                    'Settings JSON, example {"swappiness":60}', 'Настройки JSON, пример {"swappiness":60}'), "0", "0")
+                if not settings:
+                    return
+                args += ["--settings", settings]
+            plan = self.management("performance", "plan", *args)
+            self.view(self.tr("Performance plan", "План производительности"),
+                      json.dumps({k: v for k, v in plan.items() if k != "plan_token"}, ensure_ascii=False, indent=2))
+            if not self.ui.confirm(self.tr("Apply the reviewed settings?", "Применить проверенные настройки?")):
+                return
+            auth = [] if os.geteuid() == 0 else ["--polkit"]
+            result = self.management("performance", "apply", *args, "--confirm", plan["plan_token"], *auth)
+        self.view(self.tr("Performance and power", "Производительность и питание"),
+                  json.dumps(result, ensure_ascii=False, indent=2))
+
+    def recovery_points(self):
+        action = self.ui.choose(self.tr("Recovery points", "Точки восстановления"), [
+            (key, self.tr(en, ru)) for key, en, ru in (
+                ("create", "Create snapshot", "Создать снимок"), ("protect", "Toggle protection", "Изменить защиту"),
+                ("delete", "Delete snapshot", "Удалить снимок"), ("restore", "Schedule offline recovery", "Запланировать офлайн-восстановление"),
+                ("cancel", "Cancel scheduled recovery", "Отменить восстановление"))])
+        if not action:
+            return
+        auth = [] if os.geteuid() == 0 else ["--polkit"]
+        if action == "create":
+            title = self.ui.dialog("--inputbox", self.tr("Snapshot name", "Название снимка"), "0", "0")
+            if title is None:
+                return
+            description = self.ui.dialog("--inputbox", self.tr("Description", "Описание"), "0", "0")
+            if description is None:
+                return
+            result = self.management("snapshots", "create", "--title", title, "--description", description, *auth, timeout=None)
+        else:
+            status = self.management("snapshots", "status")
+            choices = {row["id"]: row for row in status["snapshots"]}
+            if not choices:
+                self.ui.message("No recovery points.", "Нет точек восстановления.")
+                return
+            picked = self.ui.choose(self.tr("Select a recovery point", "Выберите точку восстановления"),
+                                    [(key, (row["title"] or key) + " · " + row["created_at"]) for key, row in choices.items()])
+            if not picked:
+                return
+            args = ["--action", action, "--snapshot", picked]
+            if action == "protect":
+                args += ["--value", "off" if choices[picked]["protected"] else "on"]
+            plan = self.management("snapshots", "plan", *args)
+            self.view(self.tr("Recovery plan", "План восстановления"),
+                      json.dumps(plan["point"], ensure_ascii=False, indent=2))
+            if not self.ui.confirm(self.tr("Apply the reviewed action?", "Применить проверенное действие?")):
+                return
+            result = self.management("snapshots", "apply", *args, "--confirm", plan["plan_token"], *auth, timeout=None)
+        self.view(self.tr("Recovery points", "Точки восстановления"), json.dumps(result, ensure_ascii=False, indent=2))
+
+    def package_updates(self, action):
+        if action == "history":
+            data = self.management("updates", "history")
+            self.view(self.tr("Transaction history", "История транзакций"),
+                      json.dumps(data["history"], ensure_ascii=False, indent=2))
+            return
+        if action == "changelog":
+            name = self.ui.dialog("--inputbox", self.tr("Package name", "Имя пакета"), "0", "0")
+            if name:
+                data = self.management("updates", "changelog", "--package", name)
+                self.view(name, data["changelog"] + "\n" + (data["upstream_url"] or ""))
+            return
+        env = os.environ.copy()
+        invoking_user = env.get("SUDO_USER") if os.geteuid() == 0 else None
+        command = [str(MANAGEMENT), "--json", "updates", "check"]
+        if invoking_user:
+            command = ["/usr/bin/sudo", "-u", invoking_user, "-H", "--", *command]
+        result = subprocess.run(command, stdout=subprocess.PIPE, text=True, timeout=220)
+        envelope = json.loads(result.stdout)
+        if not envelope["ok"]:
+            error = envelope["error"]
+            raise ValueError(error.get("detail", error["message"])["ru" if self.ui.ru else "en"])
+        plan = envelope["data"]
+        title = self.tr("System updates", "Обновление системы")
+        lines = [plan["checked_at"], self.tr("Packages", "Пакеты") + f": {plan['count']}"]
+        if plan["download_bytes"] is not None:
+            lines.append(f"{plan['download_bytes'] / 1024**2:.1f} MiB")
+        lines.extend(f"{row['package']}  {row['installed'] or '-'} → {row['available']}" for row in plan["packages"])
+        self.view(title, "\n".join(lines))
+        if action == "apply" and plan["count"] and self.ui.confirm(self.tr(
+                "Apply this full signed system upgrade?", "Установить это полное обновление с проверкой подписей?")):
+            args = ["updates", "apply", "--confirm", plan["plan_token"]]
+            if os.geteuid() != 0:
+                args.append("--polkit")
+            applied = self.management(*args, timeout=None)
+            self.ui.message("System updated." + (" Restart to activate updated components." if applied["requires_reboot"] else ""),
+                            "Система обновлена." + (" Перезагрузитесь для активации новых компонентов." if applied["requires_reboot"] else ""))
+
     def view(self, title, output):
         # Private transient file; no persistent diagnostic or secret logs.
         with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8") as file:
@@ -143,6 +267,13 @@ class Center:
             "reboot": self.tr("Reboot? All sessions will disconnect.", "Перезагрузить? Все сеансы будут отключены."),
             "poweroff": self.tr("Power off? Physical access may be required to restart.", "Выключить? Для запуска может потребоваться физический доступ."),
         }
+        if key in {"bt_on", "bt_off"} and MANAGEMENT.is_file():
+            value = "on" if key == "bt_on" else "off"
+            plan = self.management("network", "plan-bluetooth", "--value", value)
+            if self.ui.confirm(warnings[key] + "\n" + str(plan["current"]) + " → " + value):
+                self.management("network", "apply-bluetooth", "--value", value, "--confirm", plan["plan_token"])
+                self.ui.message("Operation completed.", "Операция завершена.")
+            return
         self.execute(WRITE[key], warnings[key], guard=key == "upgrade")
 
     def system(self, key):
@@ -169,10 +300,15 @@ class Center:
         elif key == "keymap":
             layout = self.ui.search(self.tr("Console layout", "Раскладка консоли"), self.frontend.keymap_choices(),
                                     ["us", "ru", "de"], layout)
+        args = ("--host", host, "--locale", locale, "--timezone", zone, "--keymap", layout)
+        plan = self.management("regional", "plan", *args) if MANAGEMENT.is_file() else None
         if self.ui.confirm(self.tr("Apply system settings?", "Применить системные настройки?") +
                            f"\n{host}\n{locale}\n{zone}\n{layout}"):
-            with self.base.locked():
-                self.base.settings(host, locale, zone, layout)
+            if plan is not None:
+                self.management("regional", "apply", *args, "--confirm", plan["plan_token"], timeout=None)
+            else:
+                with self.base.locked():
+                    self.base.settings(host, locale, zone, layout)
             self.ui.message("Applied. A new login may be needed.", "Применено. Может потребоваться повторный вход.")
 
     def network(self):
@@ -207,6 +343,19 @@ class Center:
         for i, group in enumerate(groups, 1):
             args += [str(i), group + ": " + ", ".join(groups_data[group]), "on" if group in status.get("groups", []) else "off"]
         chosen = self.frontend.checklist_values(groups, self.ui.dialog("--separate-output", *args))
+        selection = ["--profile", profile, *[v for group in chosen for v in ("--group", group)]]
+        if MANAGEMENT.is_file():
+            plan = self.management("desktop", "plan", *selection)
+            missing = plan["missing_packages"]
+            warning = self.tr("Apply profile? Missing packages require a full signed upgrade.",
+                              "Применить профиль? Для недостающих пакетов нужно полное подписанное обновление.")
+            current = plan["current"].get("profile", "?")
+            if self.ui.confirm(warning + "\n" + current + " → " + profile + "\n" + ", ".join(missing)):
+                install = ["--install", "--interactive"] if missing else []
+                self.management("desktop", "apply", *selection, "--confirm", plan["plan_token"],
+                                *install, timeout=None)
+                self.ui.message("Profile applied. Reboot when ready.", "Профиль применён. Перезагрузитесь, когда будете готовы.")
+            return
         result = self.desktop.plan(profile, chosen)
         missing = self.desktop.missing_packages(result)
         args = ["opiarch-desktop", "apply", "--profile", profile, "--confirm"]
@@ -228,6 +377,11 @@ class Center:
                 self.base.atomic(path, parallel_config(path.read_text(), count), 0o644)
 
     def report(self):
+        if MANAGEMENT.is_file():
+            data = self.management("diagnostics", "report", "--format", "txt")
+            self.view(self.tr("Redacted diagnostic report", "Диагностический отчёт без персональных данных"),
+                      data["report"])
+            return
         parts = []
         for key in ("inventory", "system", "time", "network", "routes", "failed", "packages", "disks", "zram"):
             p = subprocess.run(command(READ[key]), stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
@@ -237,12 +391,12 @@ class Center:
 
     def menus(self):
         # Stable action IDs, fully translated labels; no arbitrary commands.
-        return [
+        legacy = [
             ("system", self.tr("System", "Система"), [
                 ("r:system", self.tr("Current settings", "Текущие параметры")), ("r:time", self.tr("Time and NTP", "Время и NTP")),
                 ("s:hostname", self.tr("Hostname", "Имя устройства")), ("s:locale", self.tr("System language", "Язык системы")),
                 ("s:zone", self.tr("Time zone", "Часовой пояс")), ("s:keymap", self.tr("Console keyboard", "Раскладка консоли")),
-                ("font", self.tr("Refresh local console font", "Обновить шрифт локальной консоли")),
+                ("font", self.tr("Local console font size", "Размер шрифта локальной консоли")),
                 ("language", self.tr("Interface language", "Язык интерфейса"))]),
             ("network", self.tr("Network", "Сеть"), [
                 ("r:network", self.tr("Interfaces", "Интерфейсы")), ("connect", self.tr("Connect Ethernet / Wi-Fi", "Подключить Ethernet / Wi-Fi")),
@@ -271,6 +425,61 @@ class Center:
                 ("r:packages", self.tr("Kernel package integrity", "Целостность пакетов ядра")), ("report", self.tr("Local diagnostic report", "Локальный диагностический отчёт"))]),
             ("power", self.tr("Power", "Питание"), [
                 ("w:reboot", self.tr("Reboot", "Перезагрузка")), ("w:poweroff", self.tr("Power off", "Выключение"))])]
+
+        if not MANAGEMENT.is_file():
+            return legacy
+        old = {key: items for key, _, items in legacy}
+        entries = (
+            ("system", "system", ["power"]),
+            ("desktop", "desktop", []),
+            ("updates", "packages", []),
+            ("performance", None, []),
+            ("storage", "storage", []),
+            ("snapshots", None, []),
+            ("network", "network", []),
+            ("bootloader", "hardware", []),
+            ("appearance", None, []),
+            ("diagnostics", "diagnostics", []),
+            ("regional", None, []),
+            ("about", None, []),
+        )
+        labels = {item["id"]: item["name"] for item in self.management("modules")["modules"]}
+        move = {
+            "system": {"s:hostname", "s:locale", "s:zone", "s:keymap", "language", "font"},
+            "storage": {"r:boot", "r:spi-layout", "spi-audit", "spi-backup", "spi-write", "r:zram"},
+        }
+        def items(actions, keys):
+            return [entry for entry in old[actions] if entry[0] in keys]
+
+        lang = "ru" if self.ui.ru else "en"
+        result = []
+        for module, key, extra in entries:
+            actions = [("m:" + module, self.tr("Status", "Текущее состояние"))]
+            actions.extend(item for name in extra for item in old[name])
+            if key:
+                actions.extend(item for item in old[key] if item[0] not in move.get(key, set()))
+            if module == "snapshots":
+                actions.append(("recovery-points", self.tr("Manage recovery points", "Управление точками восстановления")))
+            if module == "updates":
+                actions.extend((
+                    ("u:check", self.tr("Check for updates", "Проверить обновления")),
+                    ("u:apply", self.tr("Review and update", "Просмотреть и обновить")),
+                    ("u:history", self.tr("Transaction history", "История транзакций")),
+                    ("u:changelog", self.tr("Package changelog", "Список изменений пакета")),
+                ))
+            if module == "network":
+                actions.append(("m:network-scan", self.tr("Cached Wi-Fi networks", "Последний список Wi-Fi")))
+            if module == "regional":
+                actions.extend(items("system", move["system"] - {"font"}))
+            elif module == "appearance":
+                actions.extend(items("system", {"font"}))
+            elif module == "bootloader":
+                actions.extend(items("storage", move["storage"] - {"r:zram"}))
+            elif module == "performance":
+                actions.append(("performance-settings", self.tr("Performance profiles and diagnostics", "Профили и диагностика производительности")))
+                actions.extend(items("storage", {"r:zram"}))
+            result.append((module, labels[module][lang], actions))
+        return result
 
     def spi_action(self, action):
         import uuid
@@ -348,6 +557,14 @@ class Center:
     def dispatch(self, action):
         if action in ("spi-audit", "spi-backup", "spi-write"):
             self.spi_action(action)
+        elif action == "performance-settings":
+            self.performance_menu()
+        elif action == "recovery-points":
+            self.recovery_points()
+        elif action.startswith("m:"):
+            self.managed_view(action[2:])
+        elif action.startswith("u:"):
+            self.package_updates(action[2:])
         elif action.startswith("r:"):
             self.read(action[2:])
         elif action.startswith("w:"):
@@ -372,8 +589,14 @@ class Center:
         elif action == "font":
             if remote():
                 self.ui.message("Local Linux VT only.", "Только локальная Linux-консоль.")
-            elif self.ui.confirm(self.tr("Refresh console font?", "Обновить шрифт консоли?")):
-                self.frontend.prepare_console()
+            else:
+                font = self.ui.choose(self.tr("Console font", "Шрифт консоли"),
+                                      self.base.console_font_choices(), self.base.vconsole_value("FONT"))
+                if self.ui.confirm(self.tr("Apply and save console font?", "Применить и сохранить шрифт консоли?")):
+                    with self.base.locked():
+                        if not self.frontend.prepare_console(font):
+                            raise ValueError("unable to load selected console font")
+                        self.base.set_console_font(font)
         elif action == "hashes":
             p = subprocess.run(command(("sha256sum", "-c", "/usr/lib/opiarch/firmware/confirmed.sha256")),
                                cwd="/usr/lib/firmware/brcm", stdout=subprocess.PIPE, stderr=subprocess.STDOUT,

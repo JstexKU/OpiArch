@@ -1,0 +1,7 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
+if [ "${1:-}" = --graphical ]; then
+    shift
+    set -- --logo-type kitty-direct --logo /usr/share/opiarch/branding/logo.png --logo-width 18 "$@"
+fi
+exec fastfetch --config /usr/share/opiarch/branding/fastfetch.jsonc "$@"

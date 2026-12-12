@@ -24,10 +24,21 @@ BOOT = Path("/boot")
 SSH_CONFIG = Path("/etc/ssh/sshd_config")
 SUDOERS = Path("/etc/sudoers.d/90-opiarch-admin")
 MANIFEST = Path("/usr/share/opiarch/packages.json")
+PACMAN_KEYRING = Path("/etc/pacman.d/gnupg")
+VCONSOLE = Path("/etc/vconsole.conf")
+CONSOLE_FONTS_DIR = Path("/usr/share/kbd/consolefonts")
+CONSOLE_FONTS = (("latarcyrheb-sun32", "32 px"), ("ter-v32n", "32 px"),
+                 ("ter-v28n", "28 px"), ("ter-v24n", "24 px"),
+                 ("latarcyrheb-sun16", "16 px"), ("UniCyr_8x16", "16 px"),
+                 ("LatArCyrHeb-16", "16 px"), ("cyr-sun16", "16 px"))
 
 
 def run(*args, input=None, check=True):
-    return subprocess.run(args, input=input, text=True, check=check)
+    program, *arguments = args
+    if not Path(program).is_absolute():
+        program = "/usr/bin/" + program
+    output = globals().get("_COMMAND_STDOUT")
+    return subprocess.run([program, *arguments], input=input, text=True, check=check, stdout=output)
 
 
 def atomic(path, content, mode=0o600):
@@ -231,7 +242,50 @@ def admin_identity():
     return name
 
 
-def settings(host, locale, zone, keymap):
+def ensure_pacman_keyring():
+    # Build-time private keys are removed from images. Initialize even for
+    # offline setup without optional packages; do not mark a failed import.
+    ready = STATE / "pacman-keyring-ready"
+    if ready.is_file() and all((PACMAN_KEYRING / name).is_file()
+                               for name in ("pubring.gpg", "trustdb.gpg")):
+        return
+    run("pacman-key", "--init")
+    run("pacman-key", "--populate", "archlinuxarm")
+    atomic(ready, "1\n")
+
+
+def console_font_choices():
+    return [(name, size + " - " + name) for name, size in CONSOLE_FONTS
+            if any(path.is_file() for path in CONSOLE_FONTS_DIR.glob(name + ".psf*"))]
+
+
+def vconsole_value(key):
+    try:
+        for line in VCONSOLE.read_text().splitlines():
+            if line.partition("=")[0].strip() == key:
+                return line.partition("=")[2].strip().strip('"').strip("'")
+    except FileNotFoundError:
+        pass
+    return None
+
+
+def update_vconsole(values):
+    try:
+        lines = VCONSOLE.read_text().splitlines()
+    except FileNotFoundError:
+        lines = []
+    lines = [line for line in lines if line.partition("=")[0].strip() not in values]
+    lines.extend(f"{key}={value}" for key, value in values.items())
+    atomic(VCONSOLE, "\n".join(lines) + "\n", 0o644)
+
+
+def set_console_font(font):
+    if font not in dict(console_font_choices()):
+        raise ValueError("console font not installed or unsupported")
+    update_vconsole({"FONT": font})
+
+
+def validate_settings(host, locale, zone, keymap):
     host = hostname(host)
     zone = normalize_timezone(zone)
     if not re.fullmatch(r"[a-z]{2,3}_[A-Z]{2}\.UTF-8", locale):
@@ -254,14 +308,25 @@ def settings(host, locale, zone, keymap):
     if not any(p.name in (keymap + ".map", keymap + ".map.gz", keymap + ".map.zst")
                for p in Path("/usr/share/kbd/keymaps").rglob("*")):
         raise ValueError("keymap not installed")
-    lines[matches[0]] = wanted
+    return host, locale, zone, keymap, lines, matches[0]
+
+
+def settings(host, locale, zone, keymap):
+    host, locale, zone, keymap, lines, index = validate_settings(host, locale, zone, keymap)
+    ensure_pacman_keyring()
+    locale_gen = Path("/etc/locale.gen")
+    lines[index] = locale + " UTF-8"
     atomic(locale_gen, "\n".join(lines) + "\n", 0o644)
     run("locale-gen")
     atomic(Path("/etc/locale.conf"), f"LANG={locale}\n", 0o644)
     atomic(Path("/etc/hostname"), host + "\n", 0o644)
     run("hostnamectl", "set-hostname", host)
     run("timedatectl", "set-timezone", zone)
-    atomic(Path("/etc/vconsole.conf"), f"KEYMAP={keymap}\n", 0o644)
+    values = {"KEYMAP": keymap}
+    fonts = console_font_choices()
+    if not vconsole_value("FONT") and fonts:
+        values["FONT"] = fonts[0][0]
+    update_vconsole(values)
 
 
 def install_groups(groups):
@@ -278,9 +343,7 @@ def install_groups(groups):
     # Refuse updates when an expected separate boot volume is not mounted.
     if run("findmnt", "--fstab", "--mountpoint", "/boot", check=False).returncode == 0:
         run("mountpoint", "-q", "/boot")
-    if not Path("/etc/pacman.d/gnupg/pubring.gpg").exists():
-        run("pacman-key", "--init")
-        run("pacman-key", "--populate", "archlinuxarm")
+    ensure_pacman_keyring()
     print("Selected optional packages: " + ", ".join(requested))
     # Coherent upgrade; Pacman performs dependency, signature and disk checks.
     # No custom config, no signature bypass, no arbitrary command arguments.

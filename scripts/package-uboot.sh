@@ -53,20 +53,20 @@ docker run --rm --platform linux/arm64 --network none \
   --security-opt no-new-privileges \
   --mount "type=bind,src=$candidate,dst=/input,readonly" \
   --mount "type=bind,src=$repo/packaging/uboot-opiarch,dst=/recipe,readonly" \
-  --mount "type=bind,src=$repo/bootloader/opiarch-boot.py,dst=/utility.py,readonly" \
+  --mount "type=bind,src=$repo/bootloader,dst=/tools,readonly" \
   --mount "type=bind,src=$repo/uboot-package,dst=/out" \
   opiarch-uboot-ready:ci /bin/bash -euxo pipefail -c '
     useradd -m -s /bin/bash opiarch-packager
     cd /home/opiarch-packager
     cp /recipe/PKGBUILD .
-    cp /utility.py opiarch-boot.py
+    cp /tools/{opiarch-boot.py,opiarch-spi-readonly-qualification.sh,opiarch-spi-evidence.py} .
     cp -a /input candidate
     cp /etc/makepkg.conf ci-makepkg.conf
     printf "\nPKGDEST=/home/opiarch-packager\nPKGEXT=.pkg.tar.zst\n" >> ci-makepkg.conf
     chown -R opiarch-packager:opiarch-packager /home/opiarch-packager
     runuser -u opiarch-packager -- env HOME=/home/opiarch-packager \
       makepkg --config ./ci-makepkg.conf --noconfirm
-    pkg=uboot-opiarch-2026.01-1-aarch64.pkg.tar.zst
+    pkg=uboot-opiarch-2026.01-3-aarch64.pkg.tar.zst
     pacman -Qp "$pkg"
     install -m644 "$pkg" /out/"$pkg"
     # CI-only local package allowance, no repository signature relaxation.

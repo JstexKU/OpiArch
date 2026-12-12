@@ -13,6 +13,9 @@ import unicodedata
 import textwrap
 import functools
 
+DIALOG = "/usr/bin/dialog"
+DIALOGRC = "/usr/share/opiarch/dialogrc"
+
 # Shared frontend for local first boot and the persistent configurator.
 
 
@@ -106,7 +109,15 @@ def sized_args(args, size):
             args[i + 2:i + 5] = [str(height), str(width), str(visible)]
         else:
             width = min(cols - 4, 100, max(36, max((columns(line) for line in args[i + 1].splitlines()), default=0) + 8))
-            args[i + 2:i + 4] = ["0", str(width)]
+            if widget == "--yesno":
+                text_rows = sum(max(1, len(textwrap.wrap(line, width=max(10, width - 8))))
+                                for line in args[i + 1].splitlines())
+                height = max(8, text_rows + 5)
+                if height > rows - 2:
+                    raise ValueError("confirmation text exceeds terminal capacity")
+                args[i + 2:i + 4] = [str(height), str(width)]
+            else:
+                args[i + 2:i + 4] = ["0", str(width)]
         break
     return args
 
@@ -164,7 +175,7 @@ def save_language(path, language):
             os.unlink(tmp)
 
 
-def prepare_console():
+def prepare_console(font=None):
     """Only on the real Linux VT, never alter a remote terminal or PTY."""
     tty = local_vt()
     if tty is None:
@@ -177,12 +188,26 @@ def prepare_console():
     # to the standard Cyrillic-capable 16 px font. No fonts downloaded.
     directory = Path("/usr/share/kbd/consolefonts")
     # Only known Cyrillic-capable families. Do not select arbitrary Latin fonts.
-    patterns = ("ter-v32n.psf*", "ter-v28n.psf*", "ter-v24n.psf*",
-                "UniCyr_8x16.psf*", "LatArCyrHeb-16.psf*", "cyr-sun16.psf*")
-    for pattern in patterns:
-        for path in sorted(directory.glob(pattern)):
+    names = ("latarcyrheb-sun32", "ter-v32n", "ter-v28n", "ter-v24n",
+             "latarcyrheb-sun16", "UniCyr_8x16", "LatArCyrHeb-16", "cyr-sun16")
+    if font is not None:
+        if font not in names:
+            return False
+        names = (font,)
+    else:
+        try:
+            configured = next((line.partition("=")[2].strip().strip('"').strip("'")
+                               for line in Path("/etc/vconsole.conf").read_text().splitlines()
+                               if line.partition("=")[0].strip() == "FONT"), "")
+        except OSError:
+            configured = ""
+        if configured in names:
+            names = (configured,) + tuple(name for name in names if name != configured)
+    for name in names:
+        for path in sorted(directory.glob(name + ".psf*")):
             if subprocess.run(["/usr/bin/setfont", "-C", tty, str(path)], check=False).returncode == 0:
-                return
+                return True
+    return False
 
 
 def checklist_values(values, answer):
@@ -202,14 +227,14 @@ class Wizard:
 
     def dialog(self, *args, yesno=False):
         args = sized_args(args, terminal_size())
-        env = {**os.environ, "LC_ALL": "C.UTF-8", "DIALOGRC": "/usr/share/opiarch/dialogrc",
+        env = {**os.environ, "LC_ALL": "C.UTF-8", "DIALOGRC": DIALOGRC,
                "NCURSES_NO_UTF8_ACS": "1"}
         env.pop("DIALOGOPTS", None)
         env.pop("TERMINFO", None)
         env.pop("TERMINFO_DIRS", None)
         env["TERM"] = compatible_term(os.environ.get("TERM", ""), bool(local_vt()))
         result = subprocess.run(
-            ["/usr/bin/dialog", "--stdout", "--clear", "--no-collapse", "--ascii-lines",
+            [DIALOG, "--stdout", "--clear", "--no-collapse", "--ascii-lines",
              "--no-shadow", "--backtitle", self.title, "--ok-label", self.tr("Next", "Далее"),
              "--cancel-label", self.tr("Back", "Назад"), *args],
             stdout=subprocess.PIPE, text=True, encoding="utf-8", env=env)
@@ -225,8 +250,25 @@ class Wizard:
         self.dialog("--msgbox", self.tr(en, ru if ru is not None else en), "0", "0")
 
     def confirm(self, prompt):
-        return self.dialog("--yes-label", self.tr("Yes", "Да"), "--no-label",
-                           self.tr("No", "Нет"), "--yesno", prompt, "0", "0", yesno=True) is not None
+        cols, rows = terminal_size()
+        args = ("--yesno", prompt, "0", "0")
+        try:
+            sized_args(args, (cols, rows))
+        except ValueError:
+            if cols < 40 or rows < 12:
+                raise
+            with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8") as summary:
+                for line in prompt.splitlines():
+                    summary.write("\n".join(textwrap.wrap(line, width=cols - 10) or [""]) + "\n")
+                summary.flush()
+                try:
+                    self.dialog("--title", self.tr("Review settings", "Проверьте настройки"),
+                                "--textbox", summary.name, str(rows - 2), str(cols - 4))
+                except Back:
+                    return False
+            args = ("--yesno", self.tr("Apply reviewed settings?", "Применить настройки?"), "0", "0")
+        return self.dialog("--defaultno", "--yes-label", self.tr("Yes", "Да"),
+                           "--no-label", self.tr("No", "Нет"), *args, yesno=True) is not None
 
     def choose(self, prompt, choices, current=None):
         if not choices:
@@ -268,7 +310,7 @@ class Wizard:
                 continue
 
     def language(self):
-        choice = self.choose(self.tr("Interface language", "Язык интерфейса"), [("en", "English"), ("ru", "Русский")],
+        choice = self.choose(self.tr("Welcome to OpiArch — interface language", "Добро пожаловать в OpiArch — язык интерфейса"), [("en", "English"), ("ru", "Русский")],
                              "ru" if self.ru else "en")
         self.ru = choice == "ru"
 
@@ -383,7 +425,8 @@ class Wizard:
                         "sound": self.tr("Sound", "Звук"), "browser": self.tr("Web browser", "Браузер"),
                         "development": self.tr("Development", "Разработка"),
                         "multimedia": self.tr("Multimedia", "Мультимедиа"),
-                        "office": self.tr("Office", "Офис"), "touch": self.tr("Touch input", "Сенсорный ввод")}
+                        "office": self.tr("Office", "Офис"), "touch": self.tr("Touch input", "Сенсорный ввод"),
+                        "hardware": self.tr("GPU and video diagnostics", "Диагностика GPU и видео")}
         step = 0
         while step < 8:
             try:
@@ -414,7 +457,7 @@ class Wizard:
                             "0", "0", "10"]
                     groups = list(data["groups"])
                     for i, group in enumerate(groups, 1):
-                        args += [str(i), group_labels.get(group, group) + " — " + ", ".join(data["groups"][group]),
+                        args += [str(i), group_labels.get(group, group),
                                  "on" if group in state["groups"] else "off"]
                     answer = self.dialog("--separate-output", *args)
                     state["groups"] = checklist_values(groups, answer)
@@ -430,6 +473,8 @@ class Wizard:
                         self.tr("Network: ", "Сеть: ") + clean(state["network"]["kind"] + " " + state["network"].get("ssid", "")),
                         self.tr("Desktop: ", "Окружение: ") + state["profile"],
                         self.tr("Groups: ", "Группы: ") + ", ".join(state["groups"]),
+                        *[group_labels.get(group, group) + " — " + ", ".join(data["groups"][group])
+                          for group in state["groups"]],
                         self.tr("Missing packages: ", "Недостающие пакеты: ") + (", ".join(missing) or self.tr("none", "нет")),
                         self.tr("Missing packages require a full signed upgrade and network access.",
                                 "Недостающие пакеты требуют полного подписанного обновления и доступа к сети.") if missing else
@@ -443,7 +488,7 @@ class Wizard:
                     base.atomic(base.COMPLETE, json.dumps({"administrator": name, "profile": state["profile"],
                         "groups": state["groups"], "hostname": state["host"], "locale": state["locale"],
                         "timezone": state["zone"], "keymap": state["keymap"]}) + "\n")
-                    if self.confirm(self.tr("Setup complete. Reboot now?", "Настройка завершена. Перезагрузить сейчас?")):
+                    if self.confirm(self.tr("OpiArch is ready. Reboot now?", "OpiArch готова. Перезагрузить сейчас?")):
                         subprocess.run(["/usr/bin/systemctl", "reboot"], check=True)
                     return
                 step += 1

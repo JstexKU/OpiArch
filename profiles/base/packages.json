@@ -15,6 +15,9 @@
     "wpa_supplicant",
     "wireless-regdb",
     "openssh",
+    "kitty-terminfo",
+    "ncurses",
+    "kbd",
     "rsync",
     "iproute2",
     "iputils",
@@ -47,22 +50,60 @@
         "phosh",
         "phoc",
         "squeekboard",
+        "gdm",
+        "gnome-settings-daemon",
+        "gnome-control-center",
+        "phosh-mobile-settings",
+        "gnome-bluetooth-3.0",
         "gnome-console",
+        "nautilus",
+        "gvfs",
+        "gnome-keyring",
+        "xdg-desktop-portal-phosh",
+        "xdg-desktop-portal-gtk",
+        "nm-connection-editor",
+        "papers",
+        "mpv",
         "mesa",
         "pipewire",
+        "pipewire-pulse",
         "wireplumber",
-        "gnome-control-center",
-        "phosh-mobile-settings"
+        "alsa-utils",
+        "networkmanager",
+        "bluez",
+        "polkit",
+        "xdg-desktop-portal"
       ],
       "state": "experimental"
     },
     "plasma": {
       "packages": [
-        "plasma-meta",
+        "plasma-desktop",
+        "plasma-workspace",
+        "kwin",
+        "kscreen",
+        "systemsettings",
+        "plasma-nm",
+        "bluedevil",
+        "plasma-pa",
+        "powerdevil",
+        "kscreenlocker",
+        "polkit-kde-agent",
+        "xdg-desktop-portal-kde",
+        "dolphin",
+        "konsole",
+        "kio-extras",
         "sddm",
+        "kde-gtk-config",
         "mesa",
         "pipewire",
-        "wireplumber"
+        "pipewire-pulse",
+        "wireplumber",
+        "alsa-utils",
+        "networkmanager",
+        "bluez",
+        "polkit",
+        "xdg-desktop-portal"
       ],
       "state": "experimental"
     },
@@ -71,9 +112,24 @@
         "gnome-shell",
         "gnome-session",
         "gdm",
+        "gnome-settings-daemon",
+        "gnome-control-center",
+        "gnome-bluetooth-3.0",
+        "gnome-console",
+        "nautilus",
+        "gvfs",
+        "gnome-keyring",
+        "xdg-desktop-portal-gnome",
+        "xdg-desktop-portal-gtk",
         "mesa",
         "pipewire",
-        "wireplumber"
+        "pipewire-pulse",
+        "wireplumber",
+        "alsa-utils",
+        "networkmanager",
+        "bluez",
+        "polkit",
+        "xdg-desktop-portal"
       ],
       "state": "experimental"
     },
@@ -83,10 +139,35 @@
         "xfce4-panel",
         "xfwm4",
         "xfdesktop",
+        "xfce4-settings",
+        "xfce4-power-manager",
+        "xfce4-appfinder",
+        "xfce4-terminal",
+        "xfce4-notifyd",
+        "xfce4-pulseaudio-plugin",
+        "xfce4-screensaver",
         "thunar",
+        "thunar-volman",
+        "gvfs",
+        "network-manager-applet",
+        "nm-connection-editor",
+        "blueman",
+        "pavucontrol",
+        "polkit-gnome",
+        "xdg-desktop-portal-gtk",
         "lightdm",
         "lightdm-gtk-greeter",
-        "mesa"
+        "xorg-server",
+        "xorg-xrandr",
+        "mesa",
+        "pipewire",
+        "pipewire-pulse",
+        "wireplumber",
+        "alsa-utils",
+        "networkmanager",
+        "bluez",
+        "polkit",
+        "xdg-desktop-portal"
       ],
       "state": "experimental"
     }
@@ -114,13 +195,28 @@
     ],
     "multimedia": [
       "mpv",
-      "ffmpeg"
+      "ffmpeg",
+      "gst-plugins-bad"
     ],
     "office": [
       "libreoffice-fresh"
     ],
     "touch": [
       "squeekboard"
+    ],
+    "benchmark": [
+      "sysbench",
+      "fio",
+      "lm_sensors",
+      "htop",
+      "nvme-cli"
+    ],
+    "hardware": [
+      "vulkan-panfrost",
+      "vulkan-tools",
+      "mesa-utils",
+      "v4l-utils",
+      "gstreamer"
     ]
   }
 }

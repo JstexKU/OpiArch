@@ -1,8 +1,12 @@
 <div align="center">
 
-# 🍊 OpiArch
+<img src="branding/logo.svg" alt="OpiArch" width="112" />
+
+# OpiArch
 
 **An independent Arch Linux ARM-based system for Orange Pi**
+
+[Branding and diagnostic boot](branding/README.md) · [Control Center and management CLI](docs/management.md) · [Hardware support and known issues](docs/hardware-integration.md)
 
 [![License](https://img.shields.io/badge/license-GPL--3.0--only-blue)](LICENSE)
 [![Target](https://img.shields.io/badge/target-Orange%20Pi%203B%20v2.1-orange)](boards/orangepi-3b/README.md)
@@ -45,6 +49,42 @@ The first target is **Orange Pi 3B v2.1**, based on Rockchip RK3566 (64-bit ARM)
 Other desktop environments are selectable in the experimental profile backend. Plasma, GNOME and Xfce passed native ARM64 package installation and offline display-manager activation checks (CI 48101260788); physical session acceptance remains open. Server selects CLI, Tablet selects Phosh, and Desktop selects Xfce. Plasma and GNOME remain explicit optional profile choices, not separate disk images. Touch includes GNOME Shell/session as required Phosh dependencies; GNOME session descriptors may already be available, but Phosh remains the default. Plasma is not preinstalled. Base remains CLI-only.
 
 **Physical acceptance candidate:** FIX-02 Base and Touch passed native image checks (CI 48188568976); the FIX-03 dialog wizard passed frontend regression checks (CI 48189338179). The combined candidate reuses those images without rebuilding the kernel. Physical retest and migration remain pending. See [FIX-02](docs/fix02.md) and [FIX-03](docs/fix03.md).
+
+## OpiArch Control Center
+
+One system, three administration interfaces: an adaptive GTK4/Libadwaita desktop and touch application, the terminal-based `opiarch-config` (including SSH), and a scriptable CLI. Base remains usable without graphical dependencies.
+
+**OPI-011B — modular management.** The shared registry provides the sections below in Control Center, Config TUI and `opiarchctl`.
+
+| Section | Purpose |
+| --- | --- |
+| System | Board, OS, kernel, memory, storage and service status |
+| Desktop & applications | CLI, Phosh, Xfce, GNOME, Plasma; presets and package groups |
+| Updates | Package versions, repositories and update status |
+| Performance & power | CPU, temperatures, memory, ZRAM and power capabilities |
+| Storage | microSD, NVMe, eMMC, partitions and migration readiness |
+| Snapshots & recovery | Btrfs snapshots, backups and recovery readiness |
+| Network | Ethernet, Wi-Fi, Bluetooth, DNS and SSH |
+| Bootloader | Installed versus running U-Boot, SPI protection and Recovery |
+| Appearance | OpiArch wallpapers, Fastfetch and console fonts |
+| Diagnostics | Service status and privacy-aware local reports |
+| Regional settings | Language, timezone, keyboard and hostname |
+| About OpiArch | Build identity, branding, license and documentation |
+
+```mermaid
+flowchart TD
+    G["GUI — GTK4 / Libadwaita"] --> B["Shared management backend"]
+    T["TUI — opiarch-config"] --> B
+    C["CLI / JSON — opiarchctl"] --> B
+    B --> R["Read-only operations"]
+    B --> A["Explicit authorization — Polkit / sudo"]
+    R --> M["System modules"]
+    A --> M
+```
+
+The Control Center uses the established desktop profile and inventory backends. Managed operations include profile changes, regional settings, Bluetooth power and session appearance. The [management guide](docs/management.md) describes the authorization boundaries and availability of updates, rollback, performance tuning and physical storage operations.
+
+See the [roadmap](ROADMAP.md) and [desktop layer documentation](desktop/README.md).
 
 ## Features and development status
 
@@ -204,6 +244,27 @@ Owner reported two matching full 16 MiB SPI reads and an independently transferr
 
 SPI independent review pending: [layout evidence and unsigned authorization](docs/spi-layout-review.md).
 
-Owner-reported SPI FIT/GPT layout recorded; fixed engineering update erase ceiling 0x1b2000, preserve all later bytes and last-sector tail. [Evidence](docs/spi-layout-review.md). No independent Codex report yet; old environment and write approval remain open.
+Owner-reported SPI FIT/GPT layout recorded; fixed engineering update erase ceiling 0x1b2000, preserve all later bytes and last-sector tail. [Evidence](docs/spi-layout-review.md). The [offline comparison](docs/spi-binary-comparison.md) establishes the volatile environment of the matched modern Armbian build. Historical factory environment and physical write approval remain open.
 
 Independent SPI audit [PR #3](https://github.com/JstexKU/OpiArch/pull/3), hardening [Draft PR #4](https://github.com/JstexKU/OpiArch/pull/4). Signer enrollment and physical writes remain NO-GO; exact candidate sidecars pinned, independent physical write gate disabled. Further physical evidence and independent acceptance pending.
+
+**Draft PR #11 engineering qualification.** The [engineering build guide](docs/engineering-sd.md) covers Base and Touch with the matched kernel and Rockchip OTP module. The [A–G results](docs/spi-physical-qualification.md) record the completed engineering checks and offline SPI comparison. Physical SPI write and restore qualification remains open.
+
+The engineering kit keeps Base console-only and provides the full Phosh Touch
+profile. The [engineering guide](docs/engineering-sd.md#opi-011c-final-engineering-kit)
+lists the XFCE, GNOME and Plasma profile components and the targeted acceptance.
+
+[Management and Touch acceptance](docs/management.md#updates-and-optional-applications)
+covers package updates, optional applications and the next Touch login checks.
+
+[Create recovery points and stage offline restore](docs/management.md#btrfs-recovery-points-and-offline-recovery)
+with OpiArch Management. User data remains on its separate subvolume.
+
+[Performance and power management](docs/management.md#performance-power-and-thermal-controls)
+covers reviewed profiles, lightweight monitoring and deferred ZRAM changes.
+
+### OPI-015 Control Center
+
+The [management acceptance guide](docs/management.md#opi-015-engineering-acceptance)
+covers inherited Pacman signature policy, recovery-point actions, compact
+confirmations and the next spare-SD physical checks.

@@ -1,0 +1,55 @@
+# SPDX-License-Identifier: GPL-3.0-only
+pkgname=opiarch-branding
+pkgver=0.1.0
+pkgrel=7
+pkgdesc='OpiArch integrated visual identity'
+arch=('any')
+url='https://github.com/JstexKU/OpiArch'
+license=('GPL-3.0-only')
+depends=('fastfetch' 'python')
+optdepends=('plymouth: graphical boot on configured images')
+backup=('etc/dconf/profile/gdm' 'etc/sddm.conf.d/20-opiarch.conf'
+        'usr/share/sddm/themes/breeze/theme.conf.user')
+package() {
+    cd "$startdir/branding"
+    install -Dm644 logo.svg "$pkgdir/usr/share/opiarch/branding/logo.svg"
+    install -Dm755 os-identity "$pkgdir/usr/lib/opiarch/os-identity"
+    for hook in {95-opiarch-identity,05-opiarch-identity-remove}.hook; do
+        install -Dm644 "$hook" "$pkgdir/usr/share/libalpm/hooks/$hook"
+    done
+    install -Dm644 logo.svg "$pkgdir/usr/share/icons/hicolor/scalable/apps/opiarch-brand.svg"
+    install -Dm644 plymouth/logo.png "$pkgdir/usr/share/opiarch/branding/logo.png"
+    install -Dm644 fish/opiarch-branding.fish "$pkgdir/usr/share/fish/vendor_conf.d/opiarch-branding.fish"
+    install -Dm644 gdm/logo.png "$pkgdir/usr/share/opiarch/branding/greeter-logo.png"
+    install -Dm644 gdm/profile "$pkgdir/etc/dconf/profile/gdm"
+    install -Dm644 gdm/90-opiarch "$pkgdir/etc/dconf/db/gdm.d/90-opiarch"
+    install -Dm644 sddm/20-opiarch.conf "$pkgdir/etc/sddm.conf.d/20-opiarch.conf"
+    install -Dm644 sddm/theme.conf.user "$pkgdir/usr/share/sddm/themes/breeze/theme.conf.user"
+    install -Dm644 plasma/opiarch-wallpaper.js "$pkgdir/usr/share/plasma/shells/org.kde.plasma.desktop/contents/updates/opiarch-wallpaper.js"
+    install -Dm644 xfce/opiarch-wallpaper.desktop "$pkgdir/etc/xdg/autostart/opiarch-wallpaper.desktop"
+    install -Dm644 xfce/first-login "$pkgdir/etc/skel/.opiarch-xfce-wallpaper-default"
+    install -Dm755 xfce/xfce-wallpaper-default "$pkgdir/usr/lib/opiarch/xfce-wallpaper-default"
+    install -Dm644 plymouth/opiarch-mkinitcpio.conf "$pkgdir/usr/share/opiarch/branding/opiarch-mkinitcpio.conf"
+    install -Dm755 plymouth/enable-splash "$pkgdir/usr/lib/opiarch/enable-splash"
+    install -Dm755 plymouth/build-initramfs "$pkgdir/usr/lib/opiarch/build-splash-initramfs"
+    for unit in getty@.service serial-getty@.service gdm.service sddm.service lightdm.service; do
+        install -Dm644 plymouth/quit-before-login.conf "$pkgdir/usr/lib/systemd/system/$unit.d/40-opiarch-plymouth.conf"
+    done
+    install -Dm644 plymouth/90-opiarch.conf "$pkgdir/usr/share/opiarch/branding/plymouthd.conf"
+    install -Dm644 fastfetch-logo.txt "$pkgdir/usr/share/opiarch/branding/fastfetch-logo.txt"
+    install -Dm644 fastfetch.jsonc "$pkgdir/usr/share/opiarch/branding/fastfetch.jsonc"
+    install -Dm644 README.md "$pkgdir/usr/share/doc/opiarch-branding/README.md"
+    install -Dm755 opiarch-fastfetch "$pkgdir/usr/bin/opiarch-fastfetch"
+    install -Dm644 profile.sh "$pkgdir/etc/profile.d/opiarch-branding.sh"
+    install -Dm644 gnome-background.xml "$pkgdir/usr/share/gnome-background-properties/opiarch.xml"
+    install -Dm644 opiarch-background.gschema.override "$pkgdir/usr/share/glib-2.0/schemas/90_opiarch_background.gschema.override"
+    install -Dm644 lightdm/90-opiarch.conf "$pkgdir/etc/lightdm/lightdm-gtk-greeter.conf.d/90-opiarch.conf"
+    install -Dm644 README.ru.md "$pkgdir/usr/share/doc/opiarch-branding/README.ru.md"
+    install -Dm644 plymouth/opiarch.plymouth "$pkgdir/usr/share/plymouth/themes/opiarch/opiarch.plymouth"
+    install -Dm644 plymouth/opiarch.script "$pkgdir/usr/share/plymouth/themes/opiarch/opiarch.script"
+    install -Dm644 plymouth/logo.png "$pkgdir/usr/share/plymouth/themes/opiarch/logo.png"
+    install -Dm644 plymouth/indicator.png "$pkgdir/usr/share/plymouth/themes/opiarch/indicator.png"
+    for file in wallpapers/*.svg; do
+        install -Dm644 "$file" "$pkgdir/usr/share/backgrounds/opiarch/${file##*/}"
+    done
+}

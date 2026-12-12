@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "commit": "a92f1b6d7f367aa1984a04fa54a7f714e344fab4",
+  "variants": {
+    "base": {
+      "artifact_id": 16614741825,
+      "zip_sha256": "b7114e4011585997ec773ec45e76b16e1edaa7ec3ad4d9d029bc9caf1821ae18",
+      "image_gib": 5
+    },
+    "touch": {
+      "artifact_id": 16614607333,
+      "zip_sha256": "5f605c509929abd4619e272d1abfb0d1c608f1b3765797927a666c0b15d85663",
+      "image_gib": 8
+    }
+  },
+  "source_run": 48968622662
+}

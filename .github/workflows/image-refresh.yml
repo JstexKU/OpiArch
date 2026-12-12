@@ -1,0 +1,101 @@
+name: OpiArch engineering image refresh
+on:
+  workflow_call:
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  image:
+    if: github.repository == 'JstexKU/OpiArch' && github.ref == 'refs/heads/codex/opi-010-spi-final-qualification'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [base, touch]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Install host tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gdisk dosfstools btrfs-progs rsync zstd libcap2-bin unzip \
+            makepkg pacman-package-manager librsvg2-bin libarchive-tools
+          python3 tests/test_image_layout.py
+          python3 tests/test_image_space.py
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        if: github.event_name != 'workflow_dispatch'
+        with:
+          name: desktop-package-resolution-${{ github.sha }}
+          path: desktop-package-resolution
+      - name: Fetch repository indices for a manual image refresh
+        if: github.event_name == 'workflow_dispatch'
+        run: bash installer/check-desktop-packages.sh --sync-only desktop-package-resolution
+      - name: Prepare signed public engineering inputs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VARIANT: ${{ matrix.variant }}
+        run: |
+          set -euo pipefail
+          mkdir sd-logs
+          id=$(jq -er --arg variant "$VARIANT" '.variants[$variant].artifact_id' installer/engineering-refresh-inputs.json)
+          [[ "$id" =~ ^[0-9]+$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$RUNNER_TEMP/opiarch-source.zip"
+          bash installer/unpack-engineering-input.sh "$VARIANT" "$RUNNER_TEMP/opiarch-source.zip" sd-input
+          rm "$RUNNER_TEMP/opiarch-source.zip"
+          bash scripts/package-engineering-refresh.sh engineering-packages
+          test -z "$(find engineering-packages -name 'opiarch-firmware*' -print -quit)"
+      - name: Assemble fresh SD image with the accepted boot artifacts
+        env:
+          VARIANT: ${{ matrix.variant }}
+        run: |
+          set -o pipefail
+          sudo env GITHUB_ACTIONS=true OPIARCH_IMAGE_VISIBILITY=public bash installer/build-sd-image.sh "$VARIANT" engineering 2>&1 | tee sd-logs/build.log
+          grep -qx public sd-output/firmware-mode.txt
+          image="opiarch-$VARIANT-aarch64.img.zst"
+          grep -F "  $image" sd-output/SHA256SUMS | tee "$VARIANT.sha256" | tee -a "$GITHUB_STEP_SUMMARY"
+          stat -c '%n %s bytes' "sd-output/$image" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Preserve the verified candidate
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: opiarch-${{ matrix.variant }}-engineering-${{ github.sha }}
+          path: sd-output/
+          retention-days: 30
+          compression-level: 0
+          if-no-files-found: error
+      - name: Preserve the image checksum
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: engineering-checksum-${{ matrix.variant }}
+          path: ${{ matrix.variant }}.sha256
+          retention-days: 30
+          if-no-files-found: error
+      - name: Preserve the image log
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: engineering-${{ matrix.variant }}-logs
+          path: sd-logs/
+          retention-days: 30
+          if-no-files-found: warn
+  kit:
+    needs: image
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: engineering-checksum-*
+          merge-multiple: true
+      - run: |
+          test "$(wc -l < base.sha256)" = 1
+          test "$(wc -l < touch.sha256)" = 1
+          cat base.sha256 touch.sha256 > SHA256SUMS
+          cat SHA256SUMS >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: opiarch-engineering-kit-${{ github.sha }}
+          path: SHA256SUMS
+          retention-days: 30
+          if-no-files-found: error

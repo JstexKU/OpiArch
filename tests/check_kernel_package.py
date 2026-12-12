@@ -1,11 +1,15 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """Inspect package tar metadata without installing or extracting to the host."""
+import argparse
 import pathlib
 import subprocess
-import sys
 import tarfile
 
 release = "7.3.8-opiarch-pciefix"
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("package")
+parser.add_argument("--otp", action="store_true", help="require the OTP build and its packaged module")
+args = parser.parse_args()
 prefix = f"usr/lib/modules/{release}/"
 required = {
     ".PKGINFO", ".BUILDINFO", ".MTREE",
@@ -16,13 +20,15 @@ required = {
     prefix + "pkgbase", prefix + "modules.dep", prefix + "modules.dep.bin",
     prefix + "modules.alias", prefix + "modules.builtin",
 }
+if args.otp:
+    required.add(prefix + "kernel/drivers/nvmem/nvmem-rockchip-otp.ko")
 seen = set()
 modules = 0
 def check(condition, message):
     if not condition:
         raise ValueError(message)
 
-with subprocess.Popen(["zstd", "-dc", sys.argv[1]], stdout=subprocess.PIPE) as proc:
+with subprocess.Popen(["zstd", "-dc", args.package], stdout=subprocess.PIPE) as proc:
     try:
         with tarfile.open(fileobj=proc.stdout, mode="r|") as archive:
             for entry in archive:
@@ -43,7 +49,8 @@ with subprocess.Popen(["zstd", "-dc", sys.argv[1]], stdout=subprocess.PIPE) as p
                     modules += 1
                 if name == ".PKGINFO":
                     info = archive.extractfile(entry).read().decode().splitlines()
-                    for value in ("pkgname = linux-opiarch", "pkgver = 7.3.8-1", "arch = aarch64"):
+                    version = "7.3.8-2" if args.otp else "7.3.8-1"
+                    for value in ("pkgname = linux-opiarch", f"pkgver = {version}", "arch = aarch64"):
                         check(value in info, f"missing metadata: {value}")
                 if name == "boot/Image-opiarch-pciefix":
                     header = archive.extractfile(entry).read(64)

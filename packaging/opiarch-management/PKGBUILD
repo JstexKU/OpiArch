@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: GPL-3.0-only
+pkgname=opiarch-management
+pkgver=0.1.0
+pkgrel=8
+pkgdesc='OpiArch modular management backend and terminal tools'
+arch=('any')
+url='https://github.com/JstexKU/OpiArch'
+license=('GPL-3.0-only')
+depends=('python' 'bash' 'pacman' 'util-linux' 'iproute2' 'systemd' 'dialog' 'pacman-contrib' 'fakeroot' 'btrfs-progs' 'mkinitcpio')
+optdepends=('python-gobject: desktop session adapters'
+            'libnm: NetworkManager scan and session adapters'
+            'networkmanager: inspect network device state'
+            'bluez-utils: manage Bluetooth controllers'
+            'polkit: desktop authorization on graphical systems')
+backup=('usr/share/opiarch/packages.json' 'usr/share/opiarch/desktop-profiles.json' 'usr/share/opiarch/dialogrc')
+package() {
+    cd "$startdir"
+    install -d "$pkgdir/usr"
+    bash desktop/install-management.sh "$pkgdir"
+    install -Dm644 config/opiarch-firstboot.py "$pkgdir/usr/lib/opiarch/firstboot-core.py"
+    install -Dm755 config/opiarch-config.py "$pkgdir/usr/bin/opiarch-config"
+    install -Dm644 desktop/setup-tui.py "$pkgdir/usr/lib/opiarch/setup-tui.py"
+    install -Dm644 desktop/dialogrc "$pkgdir/usr/share/opiarch/dialogrc"
+    install -Dm644 profiles/base/packages.json "$pkgdir/usr/share/opiarch/packages.json"
+    install -Dm644 docs/management.md "$pkgdir/usr/share/doc/opiarch-management/management.md"
+    install -Dm644 docs/management.ru.md "$pkgdir/usr/share/doc/opiarch-management/management.ru.md"
+}

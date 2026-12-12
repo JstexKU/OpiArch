@@ -29,7 +29,7 @@ def layout(size_gib, uboot_size):
             "root_start": (BOOT_START + BOOT_SIZE) // SECTOR}
 
 
-def configs(root_uuid, boot_uuid):
+def configs(root_uuid, boot_uuid, splash=False):
     root_uuid = str(uuid.UUID(root_uuid))
     import re
     if not re.fullmatch(r"[A-Fa-f0-9]{4}-[A-Fa-f0-9]{4}", boot_uuid):
@@ -39,13 +39,22 @@ def configs(root_uuid, boot_uuid):
         fstab += f"UUID={root_uuid} {target} btrfs rw,noatime,compress=zstd:3,subvol={volume} 0 0\n"
     fstab += f"UUID={boot_uuid} /boot vfat rw,umask=0077 0 2\n"
     extlinux = "DEFAULT pciefix\nTIMEOUT 30\nMENU TITLE OpiArch boot menu\n\n"
-    for label, name, image, initrd, dtb in (
-        ("pciefix", "OpiArch patched kernel", "/Image-opiarch-pciefix",
-         "/initramfs-opiarch-pciefix.img", PATCH_DTB),
-        ("arch", "Arch stock kernel (fallback)", "/Image", "/initramfs-linux.img", STOCK_DTB)):
+    patched = "/Image-opiarch-pciefix"
+    diagnostics = "/initramfs-opiarch-pciefix.img"
+    disable = " plymouth.enable=0" if splash else ""
+    entries = [
+        ("pciefix", "OpiArch patched kernel", patched, diagnostics, PATCH_DTB, ""),
+        ("arch", "Arch stock kernel (fallback)", "/Image", "/initramfs-linux.img", STOCK_DTB, disable),
+    ]
+    if splash:
+        entries[:1] = [
+            ("pciefix", "OpiArch", patched, "/initramfs-opiarch-splash.img", PATCH_DTB, " quiet splash"),
+            ("pciefix-text", "OpiArch diagnostics (text)", patched, diagnostics, PATCH_DTB, disable),
+        ]
+    for label, name, image, initrd, dtb, options in entries:
         extlinux += (f"LABEL {label}\n  MENU LABEL {name}\n  LINUX {image}\n"
                      f"  INITRD {initrd}\n  FDT {dtb}\n"
-                     f"  APPEND root=UUID={root_uuid} rootflags=subvol=@ rw rootwait console=tty1\n\n")
+                     f"  APPEND root=UUID={root_uuid} rootflags=subvol=@ rw rootwait console=tty1{options}\n\n")
     return fstab, extlinux
 
 
@@ -59,11 +68,12 @@ def main():
     c.add_argument("root_uuid")
     c.add_argument("boot_uuid")
     c.add_argument("output", type=Path)
+    c.add_argument("--splash", action="store_true")
     args = parser.parse_args()
     if args.command == "layout":
         print(json.dumps(layout(args.gib, args.uboot_bytes)))
     else:
-        fstab, extlinux = configs(args.root_uuid, args.boot_uuid)
+        fstab, extlinux = configs(args.root_uuid, args.boot_uuid, args.splash)
         args.output.mkdir(exist_ok=True, parents=True)
         (args.output / "fstab").write_text(fstab)
         (args.output / "extlinux.conf").write_text(extlinux)

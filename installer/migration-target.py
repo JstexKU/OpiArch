@@ -78,10 +78,18 @@ def finalize(top, boot, medium, source_root_uuid, source_boot_uuid):
         if not (root / "usr/lib/modules" / version / "modules.dep").is_file():
             raise ValueError("missing matching module tree: " + version)
     layout = load_layout()
+    current_extlinux = (boot / "extlinux/extlinux.conf").read_text()
     old_fstab, old_extlinux = layout.configs(source_root_uuid, source_boot_uuid)
-    new_fstab, new_extlinux = layout.configs(root_uuid, boot_uuid)
+    splash = current_extlinux != old_extlinux and current_extlinux == layout.configs(
+        source_root_uuid, source_boot_uuid, splash=True)[1]
+    if splash:
+        archive = boot / "initramfs-opiarch-splash.img"
+        if not archive.is_file() or archive.is_symlink() or archive.stat().st_size == 0:
+            raise ValueError("missing Plymouth initramfs")
+        old_fstab, old_extlinux = layout.configs(source_root_uuid, source_boot_uuid, splash=True)
+    new_fstab, new_extlinux = layout.configs(root_uuid, boot_uuid, splash=splash)
     # Reject custom boot configuration rather than silently dropping user settings.
-    if (root / "etc/fstab").read_text() != old_fstab or (boot / "extlinux/extlinux.conf").read_text() != old_extlinux:
+    if (root / "etc/fstab").read_text() != old_fstab or current_extlinux != old_extlinux:
         raise ValueError("custom source fstab or extlinux; manual review required")
     (root / "etc/fstab").write_text(new_fstab)
     (boot / "extlinux/extlinux.conf").write_text(new_extlinux)

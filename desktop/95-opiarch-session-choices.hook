@@ -1,0 +1,14 @@
+[Trigger]
+Type = Package
+Operation = Install
+Operation = Upgrade
+Target = gdm
+Target = phosh
+Target = gnome-shell
+Target = opiarch-management
+Target = opiarch-control-center
+
+[Action]
+Description = Refreshing OpiArch login session choices
+When = PostTransaction
+Exec = /usr/bin/opiarch-desktop refresh-login-sessions

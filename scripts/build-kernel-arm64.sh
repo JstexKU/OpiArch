@@ -20,6 +20,13 @@ cleanup() {
 trap cleanup EXIT
 mkdir "$work/recipe" "$work/out"
 cp -a kernel/. "$work/recipe/"
+if [[ ${1:-} == --engineering ]]; then
+    mkdir "$work/uboot"
+    cp packaging/uboot-opiarch/PKGBUILD "$work/uboot/"
+    cp bootloader/{opiarch-boot.py,opiarch-spi-readonly-qualification.sh,opiarch-spi-evidence.py} "$work/uboot/"
+    cp -a uboot-input "$work/uboot/candidate"
+    cp uboot-input-provenance.txt "$work/out/"
+fi
 fetch() {
     curl --fail --show-error --silent --location --retry 3 \
       --proto '=https' --proto-redir '=https' -o "$2" "$1"
@@ -108,7 +115,7 @@ docker run --rm --platform linux/arm64 --network none --cap-drop ALL \
     cd /work/recipe
     test "$(id -u)" != 0
     export LC_ALL=C PKGDEST=/work/out
-    export SOURCE_DATE_EPOCH=1796531520
+    export SOURCE_DATE_EPOCH="$1"
     pacman -Q > /work/out/build-packages.txt
     gcc --version > /work/out/compiler.txt
     # Explicit config and environment: do not assume the distribution default
@@ -118,7 +125,7 @@ docker run --rm --platform linux/arm64 --network none --cap-drop ALL \
     export PKGDEST=/work/out PKGEXT=.pkg.tar.zst
     expected=$(makepkg --config /work/makepkg.conf --packagelist)
     printf "Expected kernel package: %s\n" "$expected"
-    test "$expected" = /work/out/linux-opiarch-7.3.8-1-aarch64.pkg.tar.zst
+    test "$expected" = /work/out/linux-opiarch-7.3.8-2-aarch64.pkg.tar.zst
     # Exercise actual makepkg output (not just its filename prediction).
     mkdir /work/probe
     cd /work/probe
@@ -151,7 +158,34 @@ EOF
     make -s -C src/linux-7.3.8 ARCH=arm64 LOCALVERSION= kernelrelease > /work/out/kernelrelease.txt
     pacman -Qip "$expected" > /work/out/package-info.txt
     cp /work/makepkg.conf /work/out/makepkg.conf
-  '
+    if [[ -d /work/uboot ]]; then
+        cd /work/uboot
+        test "$(makepkg --config /work/makepkg.conf --packagelist)" = /work/out/uboot-opiarch-2026.01-3-aarch64.pkg.tar.zst
+        makepkg --config /work/makepkg.conf --noconfirm
+        test -s /work/out/uboot-opiarch-2026.01-3-aarch64.pkg.tar.zst
+    fi
+    # Keep the prepared source, generated headers and native Kbuild tools.
+    # Large build products are unnecessary for this non-BTF configuration.
+    cd /work/recipe/src/linux-7.3.8
+    grep -Fx CONFIG_DEBUG_INFO_NONE=y .config
+    test -s Module.symvers
+    cp Module.symvers /work/out/
+    tar -I "zstd -T2 -3" -cf /work/out/prepared-kbuild.tar.zst \
+      --exclude="*.o" --exclude="*.a" --exclude="*.ko" --exclude="*.mod" \
+      --exclude="*.mod.c" --exclude="*.dtb" --exclude="*.dtbo" \
+      --exclude="./vmlinux" --exclude="./.tmp_vmlinux*" --exclude="./arch/arm64/boot/Image*" .
+    cd /work
+    rm -rf /work/recipe/src/linux-7.3.8
+    mkdir /work/prepared /work/external
+    tar -xf /work/out/prepared-kbuild.tar.zst -C /work/prepared
+    cmp /work/out/config-built /work/prepared/.config
+    cmp /work/out/Module.symvers /work/prepared/Module.symvers
+    printf "obj-m := opiarch-build-probe.o\n" > /work/external/Makefile
+    printf "#include <linux/module.h>\nMODULE_LICENSE(\"GPL\");\n" > /work/external/opiarch-build-probe.c
+    make -C /work/prepared ARCH=arm64 LOCALVERSION= M=/work/external modules
+    modinfo -F vermagic /work/external/opiarch-build-probe.ko | tee /work/out/kbuild-smoke.txt
+    grep -F "$(cat /work/out/kernelrelease.txt) " /work/out/kbuild-smoke.txt
+  ' bash "$(git show -s --format=%ct HEAD)"
 shopt -s nullglob
 packages=("$work"/out/linux-opiarch-*.pkg.tar.zst)
 test "${#packages[@]}" -eq 1

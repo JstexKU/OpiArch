@@ -54,6 +54,44 @@ class FirstBootTests(unittest.TestCase):
             self.assertEqual(p.read_text(), "two")
             self.assertEqual(p.stat().st_mode & 0o777, 0o600)
 
+    def test_keyring_initialized_offline_and_retryable(self):
+        with tempfile.TemporaryDirectory() as d:
+            state = pathlib.Path(d)
+            keyring = state / "gnupg"
+            keyring.mkdir()
+            with patch.multiple(fb, STATE=state, PACMAN_KEYRING=keyring), patch.object(fb, "run") as run:
+                run.side_effect = [None, RuntimeError("populate failed")]
+                with self.assertRaises(RuntimeError):
+                    fb.ensure_pacman_keyring()
+                self.assertFalse((state / "pacman-keyring-ready").exists())
+                run.side_effect = None
+                run.reset_mock()
+                fb.ensure_pacman_keyring()
+                self.assertEqual([x.args for x in run.call_args_list],
+                                 [("pacman-key", "--init"), ("pacman-key", "--populate", "archlinuxarm")])
+                self.assertTrue((state / "pacman-keyring-ready").is_file())
+                for name in ("pubring.gpg", "trustdb.gpg"):
+                    (keyring / name).touch()
+                run.reset_mock()
+                fb.ensure_pacman_keyring()
+                run.assert_not_called()
+
+    def test_console_font_preserves_keyboard_and_other_settings(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = pathlib.Path(d)
+            cfg = path / "vconsole.conf"
+            cfg.write_text("KEYMAP=us\nFONT_MAP=custom\n")
+            (path / "latarcyrheb-sun32.psfu.gz").touch()
+            with patch.multiple(fb, VCONSOLE=cfg, CONSOLE_FONTS_DIR=path):
+                self.assertEqual(fb.console_font_choices()[0][0], "latarcyrheb-sun32")
+                fb.set_console_font("latarcyrheb-sun32")
+                fb.update_vconsole({"KEYMAP": "ru"})
+                self.assertEqual(fb.vconsole_value("FONT"), "latarcyrheb-sun32")
+                self.assertEqual(fb.vconsole_value("KEYMAP"), "ru")
+                self.assertIn("FONT_MAP=custom", cfg.read_text())
+                with self.assertRaises(ValueError):
+                    fb.set_console_font("../../arbitrary")
+
     def test_no_default_bootstrap_and_no_rearm(self):
         with tempfile.TemporaryDirectory() as d:
             state = pathlib.Path(d)

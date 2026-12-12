@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: GPL-3.0-only
+pkgname=opiarch-control-center
+pkgver=0.1.0
+pkgrel=6
+pkgdesc='GTK and Libadwaita frontend for OpiArch management'
+arch=('any')
+url='https://github.com/JstexKU/OpiArch'
+license=('GPL-3.0-only')
+depends=('opiarch-management>=0.1.0-8' 'opiarch-branding>=0.1.0-5' 'python-gobject' 'gtk4' 'libadwaita>=1.4' 'polkit' 'libnm')
+package() {
+    cd "$startdir"
+    install -d "$pkgdir/usr"
+    bash desktop/install-control-center.sh "$pkgdir" --frontend-only
+    install -Dm644 branding/logo.svg "$pkgdir/usr/share/icons/hicolor/scalable/apps/org.opiarch.ControlCenter.svg"
+}

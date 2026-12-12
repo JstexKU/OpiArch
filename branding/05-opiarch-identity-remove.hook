@@ -1,0 +1,9 @@
+[Trigger]
+Operation = Remove
+Type = Package
+Target = opiarch-branding
+
+[Action]
+Description = Restoring the vendor system identity
+When = PreTransaction
+Exec = /usr/lib/opiarch/os-identity restore

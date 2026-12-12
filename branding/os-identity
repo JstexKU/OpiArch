@@ -1,0 +1,72 @@
+#!/usr/bin/python -I
+# SPDX-License-Identifier: GPL-3.0-only
+"""Manage the administrator os-release override without modifying the vendor file."""
+import hashlib
+import os
+from pathlib import Path
+import stat
+import subprocess
+import sys
+import tempfile
+
+MARKER = b"# OpiArch managed identity sha256="
+FIELDS = {
+    "NAME": '"OpiArch"',
+    "PRETTY_NAME": '"OpiArch Alpha (Arch Linux ARM)"',
+    "VARIANT": '"Alpha"',
+    "VARIANT_ID": "alpha",
+    "LOGO": "opiarch-brand",
+    "HOME_URL": '"https://github.com/JstexKU/OpiArch"',
+    "DOCUMENTATION_URL": '"https://github.com/JstexKU/OpiArch/tree/main/docs"',
+    "BUG_REPORT_URL": '"https://github.com/JstexKU/OpiArch/issues"',
+}
+
+
+def sha(data):
+    return hashlib.sha256(data).hexdigest().encode()
+
+
+def owned(path):
+    if path.is_symlink() or not path.is_file():
+        return False
+    marker, _, body = path.read_bytes().partition(b"\n")
+    return marker == MARKER + sha(body)
+
+
+def identity(vendor):
+    lines = vendor.decode().splitlines()
+    result = [line for line in lines if line.partition("=")[0] not in FIELDS]
+    result.extend(f"{key}={value}" for key, value in FIELDS.items())
+    body = ("\n".join(result) + "\n").encode()
+    return MARKER + sha(body) + b"\n" + body
+
+
+def apply(root, restore=False):
+    vendor = root / "usr/lib/os-release"
+    local = root / "etc/os-release"
+    if not stat.S_ISREG(vendor.lstat().st_mode):
+        raise ValueError("unexpected vendor os-release")
+    canonical = local.is_symlink() and os.readlink(local) in {"/usr/lib/os-release", "../usr/lib/os-release"}
+    managed = owned(local)
+    vendor_data = vendor.read_bytes()
+    plain_vendor = not local.is_symlink() and local.is_file() and local.read_bytes() == vendor_data
+    if restore and not managed:
+        return
+    if not (canonical or plain_vendor or managed or not os.path.lexists(local)):
+        return  # Keep a local administrator override.
+    with tempfile.TemporaryDirectory(prefix=".opiarch-release-", dir=local.parent) as tmp:
+        staged = Path(tmp) / "os-release"
+        if restore:
+            staged.symlink_to("../usr/lib/os-release")
+        else:
+            staged.write_bytes(identity(vendor_data))
+            staged.chmod(0o644)
+        os.replace(staged, local)
+
+
+if __name__ == "__main__":
+    if os.geteuid() != 0 or sys.argv[1:] not in (["apply"], ["restore"]):
+        sys.exit("Usage: opiarch-os-identity apply|restore (root)")
+    apply(Path("/"), restore=sys.argv[1] == "restore")
+    if Path("/usr/bin/dconf").is_file():
+        subprocess.run(["/usr/bin/dconf", "update"], check=True)

@@ -1,0 +1,28 @@
+{
+  "logo": {
+    "type": "file",
+    "source": "/usr/share/opiarch/branding/fastfetch-logo.txt",
+    "color": {
+      "1": "blue",
+      "2": "yellow"
+    }
+  },
+  "modules": [
+    "title",
+    "separator",
+    "os",
+    "host",
+    "kernel",
+    {"type": "kernel", "key": "Architecture", "format": "{arch}"},
+    "uptime",
+    "packages",
+    "shell",
+    "de",
+    "wm",
+    "cpu",
+    "memory",
+    "disk",
+    "break",
+    "colors"
+  ]
+}

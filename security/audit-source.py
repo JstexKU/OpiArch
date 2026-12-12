@@ -28,7 +28,9 @@ for name in filter(None,tracked):
         if runner.strip() not in ("ubuntu-latest","ubuntu-24.04-arm"):
             issues.append("unapproved runner: "+name)
     for action in re.findall(r"(?m)^\s*(?:-\s*)?uses:\s*([^\s#]+)",s):
-        if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_./-]+@[0-9a-f]{40}",action):
+        local_workflow = (re.fullmatch(r"\./\.github/workflows/[A-Za-z0-9_-]+\.ya?ml", action)
+                          and action[2:] in tracked)
+        if not local_workflow and not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_./-]+@[0-9a-f]{40}",action):
             issues.append("unpinned action: "+name)
     if re.search(r"(?m)^\s*(?:contents|actions|packages|id-token|pull-requests|security-events):\s*write\b",s):
         issues.append("write permission: "+name)

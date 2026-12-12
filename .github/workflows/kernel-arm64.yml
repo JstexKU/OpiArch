@@ -8,23 +8,51 @@ on:
       - 'tests/check_kernel_package.py'
       - '.github/workflows/kernel-arm64.yml'
   workflow_dispatch:
+    inputs:
+      engineering:
+        description: Build the draft engineering kernel and boot tools
+        type: boolean
+        default: false
+      reuse_kernel_run:
+        description: Revalidate a completed engineering package job with identical build inputs
+        type: string
+        default: ''
 permissions:
   contents: read
+  actions: read
 jobs:
   package:
-    if: github.ref == 'refs/heads/main'
+    if: (github.ref == 'refs/heads/main' || (github.repository == 'JstexKU/OpiArch' && github.ref_type == 'branch' && github.event_name == 'workflow_dispatch' && inputs.engineering)) && !inputs.reuse_kernel_run
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 180
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+      - name: Fetch exact U-Boot bytes for the engineering tools package
+        if: inputs.engineering
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir uboot-input
+          artifact=16177464299
+          digest=da23a481cb4a577ec7b019e8f8a10a5c742ab22c65981e98b51507d8288cd6b5
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$artifact/zip" > /tmp/opiarch-uboot.zip
+          echo "$digest  /tmp/opiarch-uboot.zip" | sha256sum -c -
+          unzip -q /tmp/opiarch-uboot.zip -d uboot-input
+          (cd uboot-input; sha256sum -c SHA256SUMS)
+          printf 'artifact_id=%s\nzip_sha256=%s\n' "$artifact" "$digest" > uboot-input-provenance.txt
       - name: Verify inputs and build ARM64 package
         shell: bash
+        env:
+          ENGINEERING: ${{ inputs.engineering }}
         run: |
           set -o pipefail
           mkdir -p build-logs
-          bash scripts/build-kernel-arm64.sh 2>&1 | tee build-logs/build.log
+          args=()
+          if [[ "$ENGINEERING" == true ]]; then args+=(--engineering); fi
+          bash scripts/build-kernel-arm64.sh "${args[@]}" 2>&1 | tee build-logs/build.log
       - name: Preserve unvalidated candidate
         if: success()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -44,30 +72,85 @@ jobs:
           retention-days: 7
   validate:
     needs: package
+    if: >-
+      always() && (needs.package.result == 'success' ||
+      (needs.package.result == 'skipped' && github.repository == 'JstexKU/OpiArch' &&
+      github.ref_type == 'branch' && github.ref != 'refs/heads/main' &&
+      github.event_name == 'workflow_dispatch' && inputs.engineering && inputs.reuse_kernel_run != ''))
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
+          fetch-depth: 0
           persist-credentials: false
       - name: Download unvalidated candidate
+        if: '!inputs.reuse_kernel_run'
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           name: unvalidated-kernel-${{ github.sha }}
           path: kernel-artifacts/
+      - name: Verify identical build inputs and recover the existing package
+        if: inputs.reuse_kernel_run
+        id: reuse
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REUSE_RUN: ${{ inputs.reuse_kernel_run }}
+        run: |
+          set -euo pipefail
+          [[ "$REUSE_RUN" =~ ^[0-9]+$ ]]
+          build_sha=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$REUSE_RUN" |
+            jq -er --arg branch "$GITHUB_REF_NAME" '
+              select(.status == "completed" and .event == "workflow_dispatch" and
+                .head_branch == $branch and .path == ".github/workflows/kernel-arm64.yml") | .head_sha
+            ')
+          [[ "$build_sha" =~ ^[a-f0-9]{40}$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$REUSE_RUN/jobs" |
+            jq -e 'any(.jobs[]; .name == "package" and .conclusion == "success")'
+          git merge-base --is-ancestor "$build_sha" "$GITHUB_SHA"
+          git diff --exit-code "$build_sha" "$GITHUB_SHA" -- kernel scripts/build-kernel-arm64.sh \
+            packaging/uboot-opiarch bootloader/opiarch-boot.py bootloader/opiarch-spi-evidence.py \
+            bootloader/opiarch-spi-readonly-qualification.sh
+          mkdir kernel-artifacts
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$REUSE_RUN/artifacts" |
+            jq -e --arg name "unvalidated-kernel-$build_sha" '
+              [.artifacts[] | select(.name == $name and (.expired | not))] |
+              if length == 1 then .[0] | {id, digest} else error("Expected one package artifact") end
+            ' > "$RUNNER_TEMP/kernel-artifact.json"
+          read -r artifact digest < <(jq -r '[.id, (.digest | sub("^sha256:"; ""))] | @tsv' "$RUNNER_TEMP/kernel-artifact.json")
+          [[ "$artifact" =~ ^[0-9]+$ && "$digest" =~ ^[a-f0-9]{64}$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$artifact/zip" > "$RUNNER_TEMP/kernel.zip"
+          echo "$digest  $RUNNER_TEMP/kernel.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/kernel.zip" -d kernel-artifacts
+          jq -n --arg run "$REUSE_RUN" --arg id "$artifact" --arg sha "$build_sha" --arg digest "$digest" \
+            '{run_id: $run, artifact_id: $id, head_sha: $sha, zip_sha256: $digest}' > kernel-artifacts/reused-build.json
+          echo "sha=$build_sha" >> "$GITHUB_OUTPUT"
       - name: Verify provenance and package contents
         shell: bash
+        env:
+          ENGINEERING: ${{ inputs.engineering }}
+          BUILD_SHA: ${{ steps.reuse.outputs.sha || github.sha }}
         run: |
           set -euo pipefail
           cd kernel-artifacts
           sha256sum -c SHA256SUMS
-          test "$(cat git-commit.txt)" = "$GITHUB_SHA"
+          test "$(cat git-commit.txt)" = "$BUILD_SHA"
           test "$(cat kernelrelease.txt)" = 7.3.8-opiarch-pciefix
+          grep -Fx CONFIG_NVMEM_ROCKCHIP_OTP=m config-built
+          test -s Module.symvers
+          test -s prepared-kbuild.tar.zst
+          grep -F "$(cat kernelrelease.txt) " kbuild-smoke.txt
           shopt -s nullglob
           packages=(linux-opiarch-*.pkg.tar.zst)
           test "${#packages[@]}" -eq 1
-          python3 ../tests/check_kernel_package.py "${packages[0]}" | tee package-validation.txt
-          sha256sum package-validation.txt >> SHA256SUMS
+          python3 ../tests/check_kernel_package.py --otp "${packages[0]}" | tee package-validation.txt
+          if [[ "$ENGINEERING" == true ]]; then
+            test -s uboot-opiarch-2026.01-3-aarch64.pkg.tar.zst
+            test -s uboot-input-provenance.txt
+          fi
+          printf '%s\n' "$GITHUB_SHA" > validation-commit.txt
+          sha256sum package-validation.txt validation-commit.txt >> SHA256SUMS
+          if [[ -f reused-build.json ]]; then sha256sum reused-build.json >> SHA256SUMS; fi
           sha256sum -c SHA256SUMS
       - name: Upload validated package and provenance
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -75,5 +158,5 @@ jobs:
           name: linux-opiarch-arm64-${{ github.sha }}
           path: kernel-artifacts/
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 90
           compression-level: 0
