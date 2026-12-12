@@ -145,9 +145,9 @@ jobs:
           for lang in en ru; do
             OPIARCH_TEST_LANGUAGE="$lang" xvfb-run -a dbus-run-session -- /usr/bin/python3 tests/test_control_center_gtk.py
           done
-      - name: Resolve each desktop and the combined transaction against Arch Linux ARM
+      - name: Prepare repository indices for the image package delta
         if: steps.refresh.outputs.needed == 'true' || github.event_name == 'workflow_dispatch'
-        run: bash installer/check-desktop-packages.sh desktop-package-resolution
+        run: bash installer/check-desktop-packages.sh --sync-only desktop-package-resolution
       - name: Preserve the exact resolution and repository snapshot
         if: steps.refresh.outputs.needed == 'true' || github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

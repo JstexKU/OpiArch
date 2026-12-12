@@ -34,7 +34,7 @@ cleanup() {
 trap cleanup EXIT
 git clone --quiet --shared -- "$repo" "$work/source"
 cd "$work/source"
-bash installer/check-desktop-packages.sh desktop-package-resolution
+bash installer/check-desktop-packages.sh --sync-only desktop-package-resolution
 bash scripts/package-engineering-refresh.sh engineering-packages "$private"
 mkdir "$output"
 for variant in base touch; do

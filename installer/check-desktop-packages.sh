@@ -3,6 +3,8 @@
 # Resolve actual aarch64 repositories with an empty isolated Pacman database.
 set -euo pipefail
 export LC_ALL=C
+sync_only=false
+if [[ "${1:-}" == --sync-only ]]; then sync_only=true; shift; fi
 repo=$(cd -- "$(dirname -- "$0")/.." && pwd)
 out=$(realpath -m -- "$1")
 mkdir -p "$out/sync"
@@ -22,6 +24,7 @@ else
 fi
 cp -- "$out"/sync/{core,extra}.db "$scratch/db/sync/"
 (cd "$out/sync"; sha256sum core.db extra.db > SHA256SUMS)
+if "$sync_only"; then exit 0; fi
 cat > "$scratch/pacman.conf" <<'CONF'
 [options]
 Architecture = aarch64

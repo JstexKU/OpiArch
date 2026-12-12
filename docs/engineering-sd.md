@@ -84,3 +84,36 @@ the full AP6256 set remains blocked pending confirmation of redistribution right
    test profiles. Use `opiarch-radio-evidence` on SD and
    `bash scripts/opiarch-radio-evidence.sh` on NVMe to compare the live FDT
    and SDIO runtime PM. Preserve the reference profile and omit network identifiers.
+
+## OPI-014 integration kit
+
+The [4d1afe0 Base and Touch inputs](https://github.com/JstexKU/OpiArch/actions/runs/48910631429)
+are pinned by artifact ZIP SHA256. Base stays console-only at 5 GiB and Touch
+includes Phosh and Control Center at 8 GiB. Accepted kernel, DTBs, initramfs
+and U-Boot are reused. `management-integration.json` records package ownership,
+API operations and the boot bundle checked by Snapshot Manager. The timer
+is delivered disabled. Performance settings are left at their defaults.
+
+For a permitted private AP6256 build, use a clean checkout on an isolated
+native AArch64 host with loop-mount access and the same two input archives:
+
+```bash
+bash scripts/build-engineering-refresh-local.sh \
+  /path/to/opiarch-base-16588413026.zip \
+  /path/to/opiarch-touch-16588679462.zip \
+  /private/opiarch-014-integration \
+  /private/owner-ap6256
+```
+
+The firmware hashes are checked and the package is installed before first boot.
+The hosted engineering artifacts omit the closed firmware set.
+
+1. On Touch, check single GDM authentication, normal locking, keyboard and
+   small-screen layout, cold-boot time, rotation and touchscreen mapping.
+2. Check hardware-group installation, progress and errors, Russian localization,
+   Update Manager and RK3566 telemetry.
+3. Create a manual snapshot and verify boot-file hashes. Stage and physically
+   boot the alternate root only in a separately agreed recovery procedure.
+   Check the home subvolume and return via the original boot entry.
+
+Wi-Fi association, PanVK, HEVC/VP9 hardware decoding and suspend/resume remain open.

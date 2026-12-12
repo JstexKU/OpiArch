@@ -37,6 +37,6 @@ CONF
         test "$(pacman -Q "$name")" = "$name $version"
     done < /run/opiarch-console-selected.txt
 fi
-pacman -Q kitty-terminfo ncurses kbd fastfetch
+pacman -Q kitty-terminfo ncurses kbd fastfetch pacman-contrib fakeroot
 infocmp xterm-kitty >/dev/null
 test ! -e /etc/pacman.d/gnupg

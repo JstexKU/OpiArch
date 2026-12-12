@@ -157,6 +157,8 @@ else
     ! pacman -Q opiarch-firmware
 fi
 TARGET
+chroot "$root" /usr/bin/python -I -B /run/opiarch-source/installer/check-engineering-management.py "$variant" \
+    > "$output/management-integration.json"
 CHROOT
 (cd "$root"; sha256sum -c "$output/reused-boot.sha256")
 # The builder supplies the fresh partition UUIDs after installation.

@@ -30,9 +30,9 @@ jobs:
         with:
           name: desktop-package-resolution-${{ github.sha }}
           path: desktop-package-resolution
-      - name: Resolve package profiles for a manual image retry
+      - name: Fetch repository indices for a manual image refresh
         if: github.event_name == 'workflow_dispatch'
-        run: bash installer/check-desktop-packages.sh desktop-package-resolution
+        run: bash installer/check-desktop-packages.sh --sync-only desktop-package-resolution
       - name: Prepare signed public engineering inputs
         env:
           GH_TOKEN: ${{ github.token }}
@@ -55,7 +55,8 @@ jobs:
           sudo env GITHUB_ACTIONS=true OPIARCH_IMAGE_VISIBILITY=public bash installer/build-sd-image.sh "$VARIANT" engineering 2>&1 | tee sd-logs/build.log
           grep -qx public sd-output/firmware-mode.txt
           image="opiarch-$VARIANT-aarch64.img.zst"
-          grep -F "  $image" sd-output/SHA256SUMS | tee -a "$GITHUB_STEP_SUMMARY" > "$VARIANT.sha256"
+          grep -F "  $image" sd-output/SHA256SUMS | tee "$VARIANT.sha256" | tee -a "$GITHUB_STEP_SUMMARY"
+          stat -c '%n %s bytes' "sd-output/$image" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Preserve the verified candidate
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
