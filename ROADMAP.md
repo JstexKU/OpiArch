@@ -139,3 +139,6 @@ Touchscreen mapping, NetworkManager session controls, firstboot dialogs, system 
 
 - OPI-012 adds signed system updates, fixes optional application authorization
   and prepares the Touch login handoff for hardware acceptance.
+
+- OPI-013 adds pre-update Btrfs recovery points and a verified alternate-root
+  Extlinux recovery path. Board boot qualification remains pending.

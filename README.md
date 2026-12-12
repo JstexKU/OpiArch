@@ -256,3 +256,6 @@ lists the XFCE, GNOME and Plasma profile components and the targeted acceptance.
 
 [Management and Touch acceptance](docs/management.md#updates-and-optional-applications)
 covers package updates, optional applications and the next Touch login checks.
+
+[Create recovery points and stage offline restore](docs/management.md#btrfs-recovery-points-and-offline-recovery)
+with OpiArch Management. User data remains on its separate subvolume.

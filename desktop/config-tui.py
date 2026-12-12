@@ -124,6 +124,44 @@ class Center:
         data = self.management("network", "scan") if module == "network-scan" else self.management(module, "status")
         self.view(module, json.dumps(data, ensure_ascii=False, indent=2))
 
+    def recovery_points(self):
+        action = self.ui.choose(self.tr("Recovery points", "Точки восстановления"), [
+            (key, self.tr(en, ru)) for key, en, ru in (
+                ("create", "Create snapshot", "Создать снимок"), ("protect", "Toggle protection", "Изменить защиту"),
+                ("delete", "Delete snapshot", "Удалить снимок"), ("restore", "Schedule offline recovery", "Запланировать офлайн-восстановление"),
+                ("cancel", "Cancel scheduled recovery", "Отменить восстановление"))])
+        if not action:
+            return
+        auth = [] if os.geteuid() == 0 else ["--polkit"]
+        if action == "create":
+            title = self.ui.dialog("--inputbox", self.tr("Snapshot name", "Название снимка"), "0", "0")
+            if title is None:
+                return
+            description = self.ui.dialog("--inputbox", self.tr("Description", "Описание"), "0", "0")
+            if description is None:
+                return
+            result = self.management("snapshots", "create", "--title", title, "--description", description, *auth, timeout=None)
+        else:
+            status = self.management("snapshots", "status")
+            choices = {row["id"]: row for row in status["snapshots"]}
+            if not choices:
+                self.ui.message("No recovery points.", "Нет точек восстановления.")
+                return
+            picked = self.ui.choose(self.tr("Select a recovery point", "Выберите точку восстановления"),
+                                    [(key, (row["title"] or key) + " · " + row["created_at"]) for key, row in choices.items()])
+            if not picked:
+                return
+            args = ["--action", action, "--snapshot", picked]
+            if action == "protect":
+                args += ["--value", "off" if choices[picked]["protected"] else "on"]
+            plan = self.management("snapshots", "plan", *args)
+            self.view(self.tr("Recovery plan", "План восстановления"),
+                      json.dumps(plan["point"], ensure_ascii=False, indent=2))
+            if not self.ui.confirm(self.tr("Apply the reviewed action?", "Применить проверенное действие?")):
+                return
+            result = self.management("snapshots", "apply", *args, "--confirm", plan["plan_token"], *auth, timeout=None)
+        self.view(self.tr("Recovery points", "Точки восстановления"), json.dumps(result, ensure_ascii=False, indent=2))
+
     def package_updates(self, action):
         if action == "history":
             data = self.management("updates", "history")
@@ -386,6 +424,8 @@ class Center:
             actions.extend(item for name in extra for item in old[name])
             if key:
                 actions.extend(item for item in old[key] if item[0] not in move.get(key, set()))
+            if module == "snapshots":
+                actions.append(("recovery-points", self.tr("Manage recovery points", "Управление точками восстановления")))
             if module == "updates":
                 actions.extend((
                     ("u:check", self.tr("Check for updates", "Проверить обновления")),
@@ -482,6 +522,8 @@ class Center:
     def dispatch(self, action):
         if action in ("spi-audit", "spi-backup", "spi-write"):
             self.spi_action(action)
+        elif action == "recovery-points":
+            self.recovery_points()
         elif action.startswith("m:"):
             self.managed_view(action[2:])
         elif action.startswith("u:"):

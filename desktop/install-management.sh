@@ -17,3 +17,8 @@ install -Dm644 "$layer/95-opiarch-session-choices.hook" "$root/usr/share/libalpm
 for file in "$layer"/management/*.py; do
     install -Dm644 "$file" "$root/usr/lib/opiarch/management/${file##*/}"
 done
+install -Dm755 "$layer/manage-snapshots" "$root/usr/lib/opiarch/manage-snapshots"
+install -Dm755 "$layer/opiarch-snapshot-recovery" "$root/usr/bin/opiarch-snapshot-recovery"
+for unit in opiarch-snapshot.service opiarch-snapshot.timer; do
+    install -Dm644 "$layer/$unit" "$root/usr/lib/systemd/system/$unit"
+done

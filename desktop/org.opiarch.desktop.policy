@@ -25,4 +25,12 @@
     <defaults><allow_any>no</allow_any><allow_inactive>no</allow_inactive><allow_active>auth_admin</allow_active></defaults>
     <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/opiarch/apply-updates</annotate>
   </action>
+  <action id="org.opiarch.snapshots.manage">
+    <description>Manage OpiArch recovery points</description>
+    <description xml:lang="ru">Управление точками восстановления OpiArch</description>
+    <message>Administrator authentication is required to change recovery points</message>
+    <message xml:lang="ru">Для изменения точек восстановления нужна авторизация администратора</message>
+    <defaults><allow_any>no</allow_any><allow_inactive>no</allow_inactive><allow_active>auth_admin</allow_active></defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/opiarch/manage-snapshots</annotate>
+  </action>
 </policyconfig>

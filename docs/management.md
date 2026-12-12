@@ -149,3 +149,38 @@ Use the [owner-only AP6256 build](engineering-sd.md#owner-only-ap6256-build)
 for future authorized private images. The firmware package is preinstalled
 before firstboot. Public redistribution remains blocked. The Keenetic
 association failure with `status_code=16` and all-zero BSSID remains open.
+
+## Btrfs recovery points and offline recovery
+
+Run `sudo opiarchctl snapshots create --title "Before maintenance"` or use
+the Snapshots page in Control Center and `opiarch-config`. Use
+`opiarchctl snapshots plan --action restore --snapshot ID --json`, review the
+point, then `sudo opiarchctl snapshots apply --action restore --snapshot ID
+--confirm TOKEN`. The same plan/apply sequence supports `delete`, `protect`
+(with `--value on` or `off`) and `cancel` before offline staging starts.
+
+The default policy requires a recovery point before a managed full update,
+optional package installation, or a desktop change after firstboot.
+The point pairs a read-only system subvolume and Pacman inventory with a
+SHA256-bound copy of the exact selected Extlinux kernel, initramfs and DTB.
+Matching installed kernel modules are required. The user home, logs, package
+cache and snapshot store remain in separate subvolumes. The UI reports boot
+copy bytes and filesystem usage, without claiming an exclusive snapshot size.
+
+Administrators can create `/etc/opiarch/snapshots.json` with
+`before_update`, `before_packages`, `before_desktop`, `periodic`,
+`keep_automatic` and `minimum_free_mib`. Enable
+`opiarch-snapshot.timer` for daily snapshots. Automatic retention keeps
+protected, manual and scheduled recovery points. The free-space floor
+blocks further creation before the filesystem fills.
+
+Boot independent Recovery with the Management package and mount only the
+target Btrfs top level (`subvolid=5`) and its matching FAT32 by verified UUID.
+Run `opiarch-snapshot-recovery plan --top /mnt/opi-top --boot /mnt/opi-boot
+--snapshot ID`, then repeat with `stage` and `--confirm TOKEN`. Select the
+new OpiArch recovery entry manually in Extlinux. It points at a writable
+clone and its matching boot assets. The original boot default and root
+remain available. Collisions and interrupted staging require inspection.
+Physical boot of the generated entry still needs board acceptance.
+
+Keep an independent backup on a different device.

@@ -1,0 +1,28 @@
+#!/usr/bin/python -I
+# SPDX-License-Identifier: GPL-3.0-only
+import json
+import sys
+
+sys.path.insert(0, "/usr/lib/opiarch")
+from management import snapshots
+from management.core import Error
+
+try:
+    args = sys.argv[1:]
+    if args == ["periodic"]:
+        if snapshots.policy()["periodic"]:
+            with snapshots.checkpoint("periodic"):
+                pass
+        result = {}
+    elif len(args) == 3 and args[0] == "create":
+        result = snapshots.manual(*args[1:])
+    elif len(args) == 5 and args[0] == "apply":
+        _, action, snapshot, token, value = args
+        result = snapshots.change(action, snapshot, token, None if value == "-" else value)
+    else:
+        raise Error("INVALID_ARGUMENT")
+    print("OPIARCH_RESULT " + json.dumps(result, ensure_ascii=False))
+except Error as exc:
+    sys.exit("OPIARCH_ERROR " + (exc.reason or exc.code))
+except (OSError, ValueError, KeyError):
+    sys.exit("OPIARCH_ERROR SNAPSHOT_UNAVAILABLE")

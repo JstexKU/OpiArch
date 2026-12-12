@@ -5,6 +5,8 @@ on:
       - codex/opi-011b-management
       - codex/opi-011c-hardware
       - codex/opi-012
+      - codex/opi-013
+      - codex/opi-014
       - codex/opi-010-spi-final-qualification
       - main
     paths:
@@ -62,8 +64,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           if gh api --method GET "repos/$GITHUB_REPOSITORY/actions/workflows/management.yml/runs" \
-            -f branch=codex/opi-012 -f head_sha="$GITHUB_SHA" -f event=push -f status=success |
-              jq -e --arg sha "$GITHUB_SHA" '.workflow_runs | any(.head_sha == $sha and .head_branch == "codex/opi-012" and .conclusion == "success")'; then
+            -f head_sha="$GITHUB_SHA" -f event=push -f status=success |
+              jq -e --arg sha "$GITHUB_SHA" '.workflow_runs | any(.head_sha == $sha and (.head_branch == "codex/opi-012" or .head_branch == "codex/opi-013" or .head_branch == "codex/opi-014") and .conclusion == "success")'; then
             echo validated=true >> "$GITHUB_OUTPUT"
           fi
   management:
@@ -92,6 +94,7 @@ jobs:
           set -euo pipefail
           python3 tests/test_management.py
           python3 tests/test_management_updates.py
+          python3 tests/test_management_snapshots.py
           python3 tests/test_control_center_translation.py
           python3 tests/test_image_refresh.py
           python3 tests/test_desktop_profiles.py
@@ -123,6 +126,11 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends pacman-package-manager libarchive-tools
           sudo /usr/bin/python3 tests/test_management_migration.py --sign -v
+      - name: Verify the OPI-013 offline recovery on disposable filesystems
+        if: github.ref_name == 'codex/opi-013'
+        run: |
+          sudo apt-get install -y --no-install-recommends btrfs-progs dosfstools
+          sudo env OPIARCH_TEST_BTRFS=1 python3 tests/test_management_snapshots.py -v
       - name: GTK4 and Libadwaita smoke in English and Russian
         run: |
           set -euo pipefail

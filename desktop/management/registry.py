@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from pathlib import Path
 import os
 
-from . import appearance, connectivity, desktop, devices, diagnostics, display, media, packages, regional, system
+from . import appearance, connectivity, desktop, devices, diagnostics, display, media, packages, regional, snapshots, system
 from .core import Error, SCHEMA_VERSION, VERSION, localized
 
 
@@ -72,7 +72,8 @@ MODULES = {mod.id: mod for mod in (
     Module("performance", "Performance and power", "Производительность и питание", system.performance,
            extra=(("media", "read-only"),)),
     Module("storage", "Storage", "Накопители", devices.storage),
-    Module("snapshots", "Snapshots and recovery", "Снимки и восстановление", devices.snapshots),
+    Module("snapshots", "Snapshots and recovery", "Снимки и восстановление", snapshots.status,
+           extra=(("plan", "read-only"), ("create", "admin"), ("apply", "admin"))),
     Module("network", "Network and connectivity", "Сеть и подключения", devices.network,
            extra=(("scan", "read-only"), ("plan-bluetooth", "read-only"), ("apply-bluetooth", "root"))),
     Module("bootloader", "Bootloader and firmware", "Загрузчик и микропрограммы", devices.bootloader,
@@ -116,6 +117,8 @@ def dispatch(module, action, options):
             return packages.changelog(**options)
         if action == "apply":
             return packages.apply(**options)
+    if module == "snapshots":
+        return snapshots.request(action, **options)
     if module == "performance" and action == "media" and not options:
         return media.status()
     if module == "appearance" and action == "display" and not options:

@@ -18,7 +18,7 @@ if Path("/usr/lib/opiarch/management").is_dir():
     sys.path.insert(0, "/usr/lib/opiarch")
 
 try:
-    from management import packages as transactions
+    from management import packages as transactions, snapshots
     from management.core import Error
 except ImportError:
     # Alpha overlay tests and legacy firstboot run without the management package.
@@ -210,6 +210,25 @@ def missing_packages(result):
 
 
 def apply_locked(result, *, allow_install=False, noninteractive=False):
+    if not transactions or os.geteuid() != 0 or not ADMIN.is_file():
+        return apply_profile(result, allow_install=allow_install, noninteractive=noninteractive)
+    # Firstboot already owns the same lock. A profile already provisioned in the
+    # image does not need a pre-change snapshot before firstboot completes.
+    previous = read(SELECTED).get("profile") if SELECTED.is_file() else None
+    reason = "before_desktop" if COMPLETE.is_file() and previous != result["profile"] else None
+    if allow_install and missing_packages(result):
+        if reason is None or not snapshots.policy()["before_desktop"]:
+            reason = "before_packages"
+    if reason is None:
+        return apply_profile(result, allow_install=allow_install, noninteractive=noninteractive)
+    with snapshots.checkpoint(reason, already_locked=True) as audit:
+        audit["status"] = "started"
+        applied = apply_profile(result, allow_install=allow_install, noninteractive=noninteractive)
+        audit.update(status="completed", changed=applied.get("changed", []))
+        return applied
+
+
+def apply_profile(result, *, allow_install=False, noninteractive=False):
     """Caller owns the shared first-boot lock; not exposed as a CLI operation."""
     if os.geteuid() != 0:
         raise ValueError("root authorization required")

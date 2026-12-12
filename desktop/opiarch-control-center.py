@@ -331,6 +331,39 @@ RU = {
     "Mtd": "MTD",
     "Btrfs": "Btrfs",
     "Bluetooth": "Bluetooth",
+    "System snapshots keep user data separate. Keep an independent backup.": "Системные снимки отделены от пользовательских данных. Храните отдельную резервную копию.",
+    "Snapshot name": "Название снимка",
+    "Create recovery point": "Создать точку восстановления",
+    "Create a read-only system snapshot and save its boot files?": "Создать снимок только для чтения и сохранить его файлы загрузки?",
+    "Change snapshot protection": "Изменить защиту снимка",
+    "Protected snapshots are kept during automatic cleanup.": "Защищённые снимки сохраняются при автоматической очистке.",
+    "Delete selected snapshot": "Удалить выбранный снимок",
+    "This will remove the selected recovery point.": "Выбранная точка восстановления будет удалена.",
+    "Schedule offline recovery": "Запланировать офлайн-восстановление",
+    "Preparing a plan does not change the running system.": "Работающая система при подготовке плана не меняется.",
+    "Cancel scheduled recovery": "Отменить запланированное восстановление",
+    "Cancel the request before starting offline recovery.": "Отменить заявку до запуска офлайн-восстановления.",
+    "Snapshots": "Снимки",
+    "Pending": "Запланировано",
+    "Policy": "Политика",
+    "Filesystem": "Файловая система",
+    "Device statistics": "Счётчики устройств",
+    "Read only": "Только чтение",
+    "System build": "Сборка системы",
+    "Boot bytes": "Объём копии /boot, байт",
+    "Transaction": "Транзакция",
+    "Title": "Название",
+    "Type": "Тип",
+    "Created at": "Создано",
+    "Protected": "Защищён",
+    "Offline only": "Только офлайн",
+    "Minimum free mib": "Минимум свободного места, МиБ",
+    "Keep automatic": "Хранить автоматических снимков",
+    "Before update": "Перед обновлением",
+    "Before packages": "Перед установкой приложений",
+    "Before desktop": "Перед сменой окружения",
+    "Periodic": "Периодически",
+    "Root volume": "Корневой подтом",
 }
 GROUPS = {"sound":"Sound", "console":"Console tools", "development":"Development",
           "browser":"Web browser", "multimedia":"Multimedia", "office":"Office", "touch":"Touch input",
@@ -641,6 +674,8 @@ class App(Adw.Application):
             page.append(button)
         if name == "updates":
             self.update_controls(page, data)
+        elif name == "snapshots":
+            self.snapshot_controls(page, data)
         elif name == "about":
             lang = self.language()
             for title, key in (("Repository", "repository"), ("Documentation", "documentation"), ("Roadmap", "roadmap")):
@@ -1163,6 +1198,66 @@ class App(Adw.Application):
         elif data.get("session_restart"):
             notices.append(self.tr("The selected environment will be active at the next boot."))
         return "\n".join(notices)
+
+    def snapshot_controls(self, page, data):
+        tr = self.tr
+        if not data.get("available"):
+            reason = data.get("message") or {}
+            page.append(self.label(reason.get(self.language()) or tr("Unavailable")))
+            return
+        note = self.label(tr("System snapshots keep user data separate. Keep an independent backup."))
+        page.append(note)
+        buttons = []
+        def completed(result, error):
+            self.set_busy(False)
+            for button in buttons:
+                button.set_sensitive(True)
+            if result is None:
+                self.notice(error)
+            else:
+                self.refresh_module("snapshots")
+        def run(args):
+            if self.busy:
+                return
+            self.set_busy(True)
+            for button in buttons:
+                button.set_sensitive(False)
+            self.query(["snapshots", *args], completed)
+        def new_snapshot():
+            fields = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+            name = Gtk.Entry(placeholder_text=tr("Snapshot name"), max_length=80)
+            desc = Gtk.Entry(placeholder_text=tr("Description"), max_length=240)
+            fields.append(name)
+            fields.append(desc)
+            self.prompt("Create recovery point", "Create a read-only system snapshot and save its boot files?",
+                        lambda: run(["create", "--title", name.get_text(),
+                                     "--description", desc.get_text(), "--polkit"]), fields)
+        buttons.append(self.module_button(page, "Create recovery point", new_snapshot))
+        points = data["snapshots"]
+        if not points:
+            return
+        chooser = Gtk.DropDown.new_from_strings([
+            f'{point["title"] or point["id"]} · {point["created_at"]}' for point in points])
+        page.append(chooser)
+        def change(action, header, body):
+            point = points[chooser.get_selected()]
+            common = ["--action", action, "--snapshot", point["id"]]
+            if action == "protect":
+                common += ["--value", "off" if point["protected"] else "on"]
+            def reviewed(plan, error):
+                if plan is None:
+                    self.notice(error)
+                    return
+                self.prompt(header, tr(body) + "\n" + self.format_data(plan["point"]),
+                            lambda: run(["apply", *common, "--confirm", plan["plan_token"], "--polkit"]))
+            self.query(["snapshots", "plan", *common], reviewed)
+        for action, header, body in (
+            ("protect", "Change snapshot protection", "Protected snapshots are kept during automatic cleanup."),
+            ("delete", "Delete selected snapshot", "This will remove the selected recovery point."),
+            ("restore", "Schedule offline recovery", "Preparing a plan does not change the running system."),
+            ("cancel", "Cancel scheduled recovery", "Cancel the request before starting offline recovery."),
+        ):
+            buttons.append(self.module_button(page, header, lambda a=action, h=header, b=body: change(a, h, b)))
 
     def update_controls(self, page, data):
         tr = self.tr
