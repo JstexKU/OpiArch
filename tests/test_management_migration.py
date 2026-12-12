@@ -50,7 +50,7 @@ def package(archive, name, version, directory=None, depends=(), backup=()):
 
 def recipe_entries(name, variable):
     recipe = REPO / f"packaging/{name}/PKGBUILD"
-    result = command("bash", "-c", 'source "$1"; case "$2" in depends) printf "%s\\n" "${depends[@]}";; backup) printf "%s\\n" "${backup[@]}";; esac',
+    result = command("bash", "-c", 'source "$1"; case "$2" in depends) printf "%s\\n" "${depends[@]}";; backup) printf "%s\\n" "${backup[@]}";; version) printf "%s-%s\\n" "$pkgver" "$pkgrel";; esac',
                      "bash", recipe, variable, capture_output=True, text=True)
     return [line for line in result.stdout.splitlines() if line]
 
@@ -90,10 +90,17 @@ LocalFileSigLevel = Never
         cls.deps += [cls.archive("opiarch-branding", "0.1.0-3")]
         branding_dep = next(dep for dep in req["opiarch-control-center"] if dep.startswith("opiarch-branding>="))
         cls.brand = cls.archive("opiarch-branding", branding_dep.partition(">=")[2])
-        cls.first = [cls.archive(name, "0.1.0-2", cls.payload / name, req[name], owned_config[name]) for name in names]
+        cls.versions = {name: recipe_entries(name, "version")[0] for name in names}
+        cls.first = [cls.archive(name, cls.versions[name], cls.payload / name, req[name], owned_config[name])
+                     for name in names]
         changed = cls.payload / "opiarch-management/usr/share/opiarch/dialogrc"
         changed.write_bytes(changed.read_bytes() + b"# New packaged defaults\n")
-        cls.second = [cls.archive(name, "0.1.0-3", cls.payload / name, req[name], owned_config[name]) for name in names]
+        cls.upgrade_versions = {}
+        for name, version in cls.versions.items():
+            pkgver, _, release = version.rpartition("-")
+            cls.upgrade_versions[name] = f"{pkgver}-{int(release) + 1}"
+        cls.second = [cls.archive(name, cls.upgrade_versions[name], cls.payload / name, req[name], owned_config[name])
+                      for name in names]
         cls.alpha = {}
         for path, info in OVERLAY.items():
             raw = command("git", "-c", f"safe.directory={REPO}", "-C", REPO, "show", f"{OPTIONS.alpha_ref}:{info['source']}",
@@ -142,10 +149,10 @@ LocalFileSigLevel = Never
             return install(self.root, pacman or self.pacman, self.backups,
                            files or [*self.first, self.brand], OVERLAY, set(modified))
 
-    def check_packages(self, version):
+    def check_packages(self, versions):
         self.assertEqual(dict(line.split() for line in
                              self.pacman("-Q", *sorted(MODULE["REQUIRED"])).splitlines()),
-                         dict.fromkeys(MODULE["REQUIRED"], version))
+                         versions)
         for path in OVERLAY:
             owners = ownership(self.root, self.pacman, {path})
             self.assertEqual(len(owners[path]), 1)
@@ -155,14 +162,14 @@ LocalFileSigLevel = Never
 
     def test_clean_install_reinstall_upgrade(self):
         self.assertIsNone(self.apply())
-        self.check_packages("0.1.0-2")
+        self.check_packages(self.versions)
         self.assertIsNone(self.apply(self.first))
-        self.check_packages("0.1.0-2")
+        self.check_packages(self.versions)
         custom = self.root / "usr/share/opiarch/dialogrc"
         custom.write_bytes(custom.read_bytes() + b"# Local theme\n")
         previous = custom.read_bytes()
         self.assertIsNone(self.apply(self.second))
-        self.check_packages("0.1.0-3")
+        self.check_packages(self.upgrade_versions)
         self.assertEqual(custom.read_bytes(), previous)
         self.assertEqual(custom.with_suffix(".pacnew").read_bytes(),
                          (self.payload / "opiarch-management/usr/share/opiarch/dialogrc").read_bytes())
@@ -179,10 +186,10 @@ LocalFileSigLevel = Never
             self.assertEqual((snapshot / path).read_bytes(), data)
         self.assertEqual(user.read_bytes(), b"user state")
         self.assertEqual((self.root / "var/lib/opiarch/setup-complete").read_bytes(), b"existing setup")
-        self.check_packages("0.1.0-2")
+        self.check_packages(self.versions)
         self.assertIsNone(self.apply(self.first))
         self.assertIsNone(self.apply(self.second))
-        self.check_packages("0.1.0-3")
+        self.check_packages(self.upgrade_versions)
 
     def test_modified_files_are_left_active_unless_approved_and_preserved_in_backup(self):
         self.overlay()
@@ -196,7 +203,7 @@ LocalFileSigLevel = Never
         snapshot = self.apply(modified=[relative])
         self.assertEqual((snapshot / relative).read_bytes(), custom)
         self.assertEqual(stat.S_IMODE((snapshot / relative).stat().st_mode), 0o640)
-        self.check_packages("0.1.0-2")
+        self.check_packages(self.versions)
 
     def test_failed_real_pacman_transaction_restores_alpha(self):
         self.overlay()
@@ -256,7 +263,7 @@ LocalFileSigLevel = Never
         snapshot = self.apply()
         with self.assertRaisesRegex(MigrationError, "Migration committed"):
             restore(self.root, self.pacman, snapshot, OVERLAY)
-        self.check_packages("0.1.0-2")
+        self.check_packages(self.versions)
 
     def test_resume_requires_recovery_of_interrupted_snapshot(self):
         self.overlay()
