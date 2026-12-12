@@ -19,10 +19,20 @@ def describe_disk(node):
 
 def storage():
     data = json_tool("lsblk", "-J", "-b", "-o",
-                     "NAME,PATH,TYPE,SIZE,FSTYPE,MOUNTPOINTS,FSAVAIL,TRAN,PKNAME,RO", optional=True)
+                     "NAME,PATH,TYPE,MODEL,SIZE,FSTYPE,MOUNTPOINTS,FSAVAIL,FSUSED,TRAN,PKNAME,RO", optional=True)
+    root = mount("/")
+    mounted_subvolumes = None
+    if root and root["fstype"] == "btrfs":
+        mounts = json_tool("findmnt", "-J", "-l", "-t", "btrfs", "-o", "TARGET,UUID,FSROOT", optional=True)
+        if mounts:
+            entries = mounts.get("filesystems", [])
+            uuid = next((row["uuid"] for row in entries if row["target"] == "/"), None)
+            mounted_subvolumes = [{"target": row["target"], "subvolume": row["fsroot"]}
+                                  for row in entries if uuid and row["uuid"] == uuid]
     return {
         "devices": [describe_disk(disk) for disk in data["blockdevices"]] if data else None,
-        "root_mount": mount("/"), "boot_mount": mount("/boot"),
+        "root_mount": root, "boot_mount": mount("/boot"),
+        "mounted_subvolumes": mounted_subvolumes,
         "btrfs_subvolumes": tool("btrfs", "subvolume", "list", "/", optional=True),
         "migration": json_tool("opiarch-install", "plan", optional=True),
         "capabilities": {"migrate": unavailable(

@@ -127,8 +127,8 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends pacman-package-manager libarchive-tools
           sudo /usr/bin/python3 tests/test_management_migration.py --sign -v
-      - name: Verify the OPI-013 offline recovery on disposable filesystems
-        if: github.ref_name == 'codex/opi-013'
+      - name: Verify offline recovery on disposable filesystems
+        if: github.ref_name == 'codex/opi-013' || steps.refresh.outputs.needed == 'true'
         run: |
           sudo apt-get install -y --no-install-recommends btrfs-progs dosfstools
           sudo env OPIARCH_TEST_BTRFS=1 python3 tests/test_management_snapshots.py -v

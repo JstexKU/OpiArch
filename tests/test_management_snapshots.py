@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-from contextlib import ExitStack, contextmanager
+from contextlib import ExitStack, contextmanager, nullcontext
 import hashlib
 import importlib.util
 import os
@@ -12,7 +12,7 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "desktop"))
-from management import packages, recovery, snapshots as s
+from management import packages, recovery, registry, snapshots as s
 from management.core import Error
 
 SPEC = importlib.util.spec_from_file_location("layout", ROOT / "installer/image-layout.py")
@@ -57,6 +57,18 @@ class Contracts(unittest.TestCase):
         with self.assertRaises(Error):
             s.plan("delete", ID, report=report | {"snapshots": [point | {"protected": True}]})
 
+    def test_registry_routes_action_to_plan_and_polkit_helper(self):
+        report = {"available": True, "snapshots": [{"id": ID, "protected": False}], "pending": None}
+        with patch.object(s, "status", return_value=report), patch.object(packages, "authorize") as helper:
+            for action, value in (("protect", "on"), ("delete", None), ("restore", None), ("cancel", None)):
+                report["pending"] = {"id": ID} if action == "cancel" else None
+                args = {"action": action, "snapshot": ID, "value": value}
+                plan = registry.dispatch("snapshots", "plan", args)
+                token = plan["plan_token"]
+                registry.dispatch("snapshots", "apply", args | {"token": token, "polkit": True})
+                helper.assert_called_with(["/usr/bin/pkexec", "/usr/lib/opiarch/manage-snapshots",
+                                           "apply", action, ID, token, value or "-"])
+
     def test_retention_preserves_manual_protected_and_pending(self):
         rows = [{"id": str(i) * 24, "type": t, "protected": p} for i, t, p in (
             (1, "manual", False), (2, "periodic", True), (3, "periodic", False),
@@ -71,11 +83,13 @@ class Contracts(unittest.TestCase):
 
     def test_failed_mandatory_snapshot_blocks_pacman(self):
         @contextmanager
-        def failed(_):
+        def failed(_, *, already_locked):
+            self.assertTrue(already_locked)
             s.fail("SNAPSHOT_SPACE")
             yield
         with patch.object(packages.os, "geteuid", return_value=0), patch.object(packages, "preflight"), \
              patch.object(packages, "checked_plan", return_value={"plan_token": "2" * 64, "count": 1, "download_bytes": 4}), \
+             patch.object(packages, "verify_keyring"), patch.object(s, "lock", side_effect=nullcontext), \
              patch.object(s, "checkpoint", failed), patch.object(packages, "transaction") as update:
             with self.assertRaises(Error) as error:
                 packages.apply_privileged("2" * 64)

@@ -8,8 +8,8 @@ from pathlib import Path
 REQUIRED = {"kitty-terminfo", "ncurses", "kbd", "fastfetch", "pacman-contrib", "fakeroot"}
 TOUCH = set((Path(__file__).resolve().parents[1] / "profiles/touch/packages.txt").read_text().split()) | {"plymouth"}
 BOOT = {"linux-opiarch": "7.3.8-2", "uboot-opiarch": "2026.01-3"}
-LOCAL = {"opiarch-management": "0.1.0-7", "opiarch-branding": "0.1.0-6"}
-FRONTEND = {"opiarch-control-center": "0.1.0-5"}
+LOCAL = {"opiarch-management": "0.1.0-8", "opiarch-branding": "0.1.0-7"}
+FRONTEND = {"opiarch-control-center": "0.1.0-6"}
 PRIVATE_FIRMWARE = {"opiarch-firmware": "0.1.d1d1061dc4275766-1"}
 
 

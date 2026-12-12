@@ -216,7 +216,9 @@ def apply_locked(result, *, allow_install=False, noninteractive=False):
     # image does not need a pre-change snapshot before firstboot completes.
     previous = read(SELECTED).get("profile") if SELECTED.is_file() else None
     reason = "before_desktop" if COMPLETE.is_file() and previous != result["profile"] else None
-    if allow_install and missing_packages(result):
+    missing = missing_packages(result)
+    if allow_install and missing:
+        transactions.prepare_transaction(missing)
         if reason is None or not snapshots.policy()["before_desktop"]:
             reason = "before_packages"
     if reason is None:
@@ -225,7 +227,7 @@ def apply_locked(result, *, allow_install=False, noninteractive=False):
         audit["status"] = "started"
         applied = apply_profile(result, allow_install=allow_install, noninteractive=noninteractive)
         audit.update(status="completed", changed=applied.get("changed", []))
-        return applied
+        return applied | {"snapshot_id": audit.get("snapshot_id")}
 
 
 def apply_profile(result, *, allow_install=False, noninteractive=False):
@@ -368,7 +370,9 @@ def main():
                            noninteractive=args.noninteractive, plan_token=args.plan_token)
         print("OPIARCH_RESULT " + json.dumps(result) if args.command == "apply" and args.plan_token else json.dumps(result, indent=2))
     except Error as exc:
-        parser.exit(1, f"OPIARCH_ERROR {exc.reason or exc.code}\n")
+        parser.exit(1, transactions.error_marker(exc) + "\n")
+    except subprocess.TimeoutExpired:
+        parser.exit(1, "OPIARCH_ERROR TIMEOUT\n")
     except (BlockingIOError, PermissionError):
         parser.exit(1, "OPIARCH_ERROR BUSY\n")
     except (OSError, ValueError, KeyError, subprocess.CalledProcessError) as exc:

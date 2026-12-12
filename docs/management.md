@@ -235,3 +235,40 @@ OPI-012 login, OPI-013 offline recovery and the published Wi-Fi association,
 PanVK, HEVC/VP9 and sleep limitations on hardware. Check CPU policies, fan and
 battery sensor identity, and supported power states on the actual board before
 raising their acceptance status.
+
+## OPI-015 engineering acceptance
+
+Arch Linux ARM repositories commonly inherit `SigLevel` from `[options]`.
+OpiArch now checks what Pacman resolves for each repository. Package signatures
+and trusted keys are required. The standard `DatabaseOptional` is supported.
+Configuration, signature policy, signing keys, signatures and mirror failures
+have distinct messages. An unsafe policy error identifies the repository.
+
+On a spare SD, use **Updates → Check for updates**. Check the last successful
+and failed attempts independently. Open the reviewed package list before
+starting a full update. In **Desktop and applications**, select the `hardware`
+group and review the missing packages before confirming. The backend checks
+repositories, dependencies, storage and locks before saving a required point.
+A failed precheck should leave the recovery-point list unchanged. A started
+transaction records its result in the associated point.
+
+Create a test point in **Snapshots and recovery**. Protect and unprotect it,
+schedule and cancel offline recovery, then delete it. Confirm the list refreshes
+after each operation. Repeat with a protected point to check that deletion is
+blocked. Perform offline recovery on a disposable SD containing a test file in
+`/home` and verify the file and the matching boot entry survive.
+
+On the MPI7002 at 1024×600, test the GDM keyboard including space and number
+layout, one successful login, then normal Phosh locking and unlock. Check long
+Russian confirmations with the keyboard open. In **Appearance**, check the
+current mode and touchscreen mapping. Native display settings handle mode
+changes. Check the clock before and after NTP, and with the network disconnected.
+The regional page reports time status. RTC writes still require separate
+qualification.
+
+With authorized private AP6256 inputs, collect **opiarch-radio-evidence** on the
+existing NVMe system and the spare SD only when the owner performs the next
+physical test. Use a fresh WPA2-AES-only profile on both and compare live FDT
+and SDIO runtime PM. Keep the Keenetic association timeout and PanVK open until
+a successful physical check. Hosted candidates check the driver ABI and exclude
+the private firmware.

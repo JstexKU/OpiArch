@@ -24,6 +24,12 @@ MESSAGES = {
               "Освободите место в корневой ФС и кэше пакетов и повторите."),
     "NETWORK": ("Check the network and configured mirrors, then retry.",
                 "Проверьте сеть и настроенные зеркала, затем повторите."),
+    "PACMAN_CONFIG": ("Check /etc/pacman.conf and included repository configuration files.",
+                      "Проверьте /etc/pacman.conf и подключённые файлы настроек репозиториев."),
+    "SIGNATURE_POLICY": ("Required package signatures and trusted keys must be enabled for {repo}.",
+                         "Для {repo} должны быть обязательны подписи пакетов и доверенные ключи."),
+    "KEYRING": ("Check the system clock and trusted Pacman keyring.",
+                "Проверьте системное время и доверенную связку ключей Pacman."),
     "SIGNATURE": ("Check the clock, trusted keyring and repository signatures before retrying.",
                   "Проверьте часы, доверенную связку ключей и подписи репозиториев."),
     "BOOT": ("Mount the configured /boot filesystem before updating.",
@@ -42,8 +48,18 @@ MESSAGES = {
 STAGES = {"refresh", "download", "keyring", "signatures", "install", "hooks", "configure"}
 
 
-def failure(reason, code="PRECONDITION_FAILED"):
-    return Error(code, reason, localized(*MESSAGES[reason]))
+def failure(reason, code="PRECONDITION_FAILED", repository=None):
+    if reason == "SIGNATURE_POLICY":
+        detail = {lang: message.format(repo=repository or "Pacman [options]")
+                  for lang, message in localized(*MESSAGES[reason]).items()}
+    else:
+        detail = localized(*MESSAGES[reason])
+    return Error(code, reason, detail, repository=repository)
+
+
+def error_marker(error):
+    return "OPIARCH_ERROR " + (error.reason or error.code) + (
+        " " + error.repository if error.repository else "")
 
 
 def classified(message):
@@ -52,8 +68,10 @@ def classified(message):
         return Error("BUSY")
     for reason, markers in (
         ("SPACE", ("not enough free disk", "no space left", "disk space")),
-        ("SIGNATURE", ("signature", "unknown trust", "keyring", "pgp")),
-        ("NETWORK", ("failed retrieving", "could not resolve", "failed to synchronize", "connection timed out")),
+        ("KEYRING", ("unknown trust", "keyring", "public key", "required key missing")),
+        ("SIGNATURE", ("signature", "pgp")),
+        ("NETWORK", ("failed retrieving", "could not resolve", "failed to synchronize", "connection timed out",
+                     "failed to sync dbs", "network is unreachable", "could not connect")),
         ("DEPENDENCIES", ("conflicting files", "conflict", "dependencies", "breaks dependency", "target not found")),
     ):
         if any(marker in lowered for marker in markers):
@@ -90,16 +108,22 @@ def db_path():
 
 
 def policy():
-    # Resolve inherited configuration through pacman-conf, including per-repo overrides.
-    repos = capture(CONF, "--repo-list").split()
-    if not repos:
-        raise failure("SIGNATURE")
-    for scope in ([], *[["--repo", repo] for repo in repos]):
-        levels = capture(CONF, *scope, "SigLevel").split()
-        if not ({"Required", "PackageRequired"} & set(levels)) or any(
-                level in levels for level in ("Never", "PackageNever", "Optional", "PackageOptional",
-                                                "TrustAll", "PackageTrustAll")):
-            raise failure("SIGNATURE")
+    # pacman-conf expands includes and normalizes explicit overrides to
+    # their effective levels. An empty repo-level result inherits [options].
+    try:
+        repos = capture(CONF, "--repo-list").split()
+        default = capture(CONF, "SigLevel").split()
+        effective = {repo: capture(CONF, "--repo", repo, "SigLevel").split() or default
+                     for repo in repos}
+    except Error as exc:
+        raise failure("PACMAN_CONFIG") from exc
+    if not effective or not default:
+        raise failure("PACMAN_CONFIG")
+    for repo, levels in effective.items():
+        required = {"PackageRequired", "PackageTrustedOnly"}
+        forbidden = {"PackageNever", "PackageOptional", "PackageTrustAll", "DatabaseTrustAll"}
+        if not required.issubset(levels) or forbidden.intersection(levels):
+            raise failure("SIGNATURE_POLICY", repository=repo)
 
 
 def preflight(required=None):
@@ -161,7 +185,7 @@ def checked_plan(targets=()):
                                 capture_output=True, text=True, timeout=120,
                                 env=ENV | {"CHECKUPDATES_DB": work})
         if lookup.returncode not in (0, 2):
-            raise failure("NETWORK", "OPERATION_FAILED")
+            raise classified(lookup.stderr or lookup.stdout or "failed to synchronize")
         if not (scratch / "sync").is_dir():
             raise failure("NETWORK", "OPERATION_FAILED")
         if (database / "db.lck").exists():
@@ -179,14 +203,26 @@ def cached_plan(targets):
         return None
 
 
+def verify_keyring():
+    keydir = Path(capture(CONF, "GPGDir").strip())
+    if not any((keydir / name).is_file() for name in ("pubring.gpg", "pubring.kbx")):
+        raise failure("KEYRING")
+
+
+def prepare_transaction(targets=(), *, token=None):
+    preflight()
+    reviewed = checked_plan(targets)
+    if token is not None and (reviewed["plan_token"] != token or not reviewed["count"]):
+        raise Error("STALE_PLAN")
+    verify_keyring()
+    preflight(reviewed["download_bytes"])
+    return reviewed
+
+
 def transaction(targets=(), *, interactive=False):
     policy()
     preflight(cached_plan(targets) if targets else None)
-    if not Path("/etc/pacman.d/gnupg/pubring.gpg").is_file() and not Path(
-            "/etc/pacman.d/gnupg/pubring.kbx").is_file():
-        progress("keyring")
-        for args in (("--init",), ("--populate", "archlinuxarm")):
-            capture("/usr/bin/pacman-key", *args)
+    verify_keyring()
     before = inventory()
     args = [PACMAN, "-Syu", "--needed", *([] if interactive else ["--noconfirm"]), "--", *targets]
     if interactive:
@@ -219,9 +255,9 @@ def cache_path():
     return state / "opiarch" / "update-check.json"
 
 
-def latest():
+def read_check(path):
     try:
-        data = json.loads(cache_path().read_text())
+        data = json.loads(path.read_text())
         if isinstance(data, dict):
             return data
     except (OSError, ValueError):
@@ -229,10 +265,15 @@ def latest():
     return {}
 
 
-def check():
-    data = checked_plan()
-    data["checked_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
-    path = cache_path()
+def latest():
+    return read_check(cache_path())
+
+
+def last_failed_check():
+    return read_check(cache_path().with_name("update-check-error.json"))
+
+
+def save_check(path, data):
     path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     with tempfile.NamedTemporaryFile(mode="w", dir=path.parent, delete=False) as out:
         temporary = Path(out.name)
@@ -242,6 +283,24 @@ def check():
             os.replace(temporary, path)
         finally:
             temporary.unlink(missing_ok=True)
+
+
+def check():
+    checked_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    try:
+        data = checked_plan()
+    except (Error, subprocess.TimeoutExpired) as exc:
+        error = exc if isinstance(exc, Error) else Error("TIMEOUT")
+        from .core import response
+        detail = response("updates", "check", error=error)["error"]
+        try:
+            save_check(cache_path().with_name("update-check-error.json"),
+                       {"checked_at": checked_at, "error": detail})
+        except OSError:
+            pass
+        raise error
+    data["checked_at"] = checked_at
+    save_check(cache_path(), data)
     return data
 
 
@@ -304,6 +363,9 @@ def authorize(argv, progress_sink=None, interactive=False):
     if status:
         if status in (126, 127):
             raise Error("CANCELLED" if status == 126 else "NOT_AUTHORIZED")
+        reason, _, repository = (last or "").partition(" ")
+        if reason == "SIGNATURE_POLICY" and re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.+-]{0,127}", repository):
+            raise failure(reason, repository=repository)
         if last in MESSAGES:
             raise failure(last)
         from . import performance, snapshots
@@ -324,7 +386,9 @@ def apply(token, polkit=False):
             raise Error("STALE_PLAN")
         result = authorize(["/usr/bin/pkexec", "/usr/lib/opiarch/apply-updates", token])
         try:
-            cache_path().unlink(missing_ok=True)
+            previous = latest()
+            if previous.get("plan_token") == token:
+                save_check(cache_path(), {"checked_at": previous.get("checked_at")})
         except OSError:
             pass
         return result
@@ -337,14 +401,11 @@ def apply_privileged(token):
     require_token(token)
     if os.geteuid() != 0:
         raise Error("NOT_AUTHORIZED")
-    preflight()
-    reviewed = checked_plan()
-    if reviewed["plan_token"] != token or not reviewed["count"]:
-        raise Error("STALE_PLAN")
-    preflight(reviewed["download_bytes"])
     from . import snapshots
-    with snapshots.checkpoint("before_update") as audit:
-        audit["status"] = "started"
-        result = transaction()
-        audit.update(status="completed", changed=result["changed"])
-        return result
+    with snapshots.lock():
+        prepare_transaction(token=token)
+        with snapshots.checkpoint("before_update", already_locked=True) as audit:
+            audit["status"] = "started"
+            result = transaction()
+            audit.update(status="completed", changed=result["changed"])
+            return result | {"snapshot_id": audit.get("snapshot_id")}

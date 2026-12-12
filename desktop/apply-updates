@@ -15,7 +15,7 @@ if __name__ == "__main__":
             raise Error("INVALID_ARGUMENT")
         print("OPIARCH_RESULT " + json.dumps(packages.apply_privileged(sys.argv[1])))
     except Error as exc:
-        sys.exit("OPIARCH_ERROR " + (exc.reason or exc.code))
+        sys.exit(packages.error_marker(exc))
     except subprocess.TimeoutExpired:
         sys.exit("OPIARCH_ERROR TIMEOUT")
     except (OSError, ValueError):

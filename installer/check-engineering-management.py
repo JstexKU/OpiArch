@@ -7,7 +7,7 @@ import subprocess
 import sys
 
 sys.path.insert(0, "/usr/lib/opiarch")
-from management import performance, recovery, snapshots
+from management import packages as transactions, performance, recovery, snapshots
 from management.registry import MODULES
 
 variant = sys.argv[1]
@@ -52,6 +52,16 @@ identity = {"root_uuid": rows["/"].removeprefix("UUID=").lower(),
 recovery.fstab_for(fstab, identity, "@", "@opiarch-restore-" + "0" * 24)
 _, version, hashes = snapshots.boot_bundle(Path("/boot"), Path("/"), identity)
 assert version == "7.3.8-opiarch-pciefix"
+transactions.policy()
+
+# Verify the running-kernel ABI for the radio stack, independently of firmware.
+radio_modules = {}
+for module in ("brcmfmac", "brcmutil", "cfg80211", "hci_uart", "btbcm"):
+    vermagic = subprocess.check_output(
+        ["/usr/bin/modinfo", "-k", version, "-F", "vermagic", module], text=True).split()
+    if not vermagic or vermagic[0] != version:
+        raise SystemExit(f"{module} missing or incompatible with kernel {version}")
+    radio_modules[module] = vermagic[0]
 
 if variant == "touch":
     native = Path("/usr/share/wayland-sessions")
@@ -66,4 +76,4 @@ else:
     assert not Path("/usr/bin/opiarch-control-center").exists()
 
 print(json.dumps({"packages": inventory, "operations": operations, "snapshot_kernel": version,
-                  "snapshot_boot_files": hashes, "variant": variant}, indent=2))
+                  "snapshot_boot_files": hashes, "radio_modules": radio_modules, "variant": variant}, indent=2))

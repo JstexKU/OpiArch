@@ -45,7 +45,11 @@ def status():
         "session": os.environ.get("XDG_CURRENT_DESKTOP"), "wallpaper": current_wallpaper() if graphic else None,
         "wallpapers": {name: str(ASSETS / (name + ".svg")) for name in WALLPAPERS
                        if (ASSETS / (name + ".svg")).is_file()},
-        "theme_preference": ui_theme, "fastfetch_installed": Path("/usr/bin/fastfetch").is_file(),
+        "theme_preference": ui_theme,
+        "text_scale": tool("gsettings", "get", "org.gnome.desktop.interface", "text-scaling-factor",
+                           optional=True) if graphic else None,
+        "cursor_size": tool("gsettings", "get", "org.gnome.desktop.interface", "cursor-size",
+                            optional=True) if graphic else None, "fastfetch_installed": Path("/usr/bin/fastfetch").is_file(),
         "local_greeting_enabled": not (config() / "quiet-login").exists() if os.geteuid() != 0 else None,
         "console_current": [line for line in (text("/etc/vconsole.conf") or "").splitlines()
                             if line.startswith("FONT=")],

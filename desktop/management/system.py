@@ -40,7 +40,8 @@ def clock_status():
     except OSError:
         last_known = None
     boolean = {"yes": True, "no": False}
-    return {"rtc_detected": any(Path("/sys/class/rtc").glob("rtc*")),
+    return {"system_time": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+            "rtc_detected": any(Path("/sys/class/rtc").glob("rtc*")),
             "rtc_time": values.get("RTCTimeUSec") or None, "rtc_local": boolean.get(values.get("LocalRTC")),
             "ntp_enabled": boolean.get(values.get("NTP")), "ntp_synchronized": boolean.get(values.get("NTPSynchronized")),
             "saved_clock": last_known}
@@ -68,6 +69,11 @@ def pacman_packages():
              "linux-opiarch", "linux-aarch64", "uboot-opiarch", "pacman")
     result = tool("pacman", "-Q", *names, optional=True, accepted=(0, 1))
     found = dict(line.split(maxsplit=1) for line in (result or "").splitlines() if " " in line)
+    if "pacman" not in found:
+        banner = tool("pacman", "--version", optional=True) or ""
+        version = re.search(r"\bPacman v([0-9][0-9.]+)", banner)
+        if version:
+            found["pacman"] = version[1]
     return {name: found.get(name) for name in names}
 
 
@@ -97,26 +103,31 @@ def updates():
     previous = packages.latest()
     repos = tool("pacman-conf", "--repo-list", optional=True)
     sig = tool("pacman-conf", "SigLevel", optional=True)
+    effective = {}
+    for repo in (repos or "").splitlines():
+        if re.fullmatch(r"[\w.+-]+", repo):
+            levels = tool("pacman-conf", "--repo", repo, "SigLevel", optional=True)
+            effective[repo] = None if levels is None else levels.split() or (sig or "").split()
     keys = Path("/etc/pacman.d/gnupg")
     return {
         "packages": pacman_packages(), "running_kernel": os.uname().release,
         "repositories": repos.splitlines() if repos is not None else None,
         "default_siglevel": sig.split() if sig else None,
-        "repo_signature_levels": {repo: tool("pacman-conf", "--repo", repo, "SigLevel", optional=True)
-                                  for repo in (repos or "").splitlines() if re.fullmatch(r"[\w.+-]+", repo)},
+        "repo_signature_levels": effective,
         "keyring_present": (keys / "pubring.gpg").is_file() or (keys / "pubring.kbx").is_file(),
         "key_trust_verified": None,
         "transaction_pending": Path("/var/lib/pacman/db.lck").exists(),
         "checked_at": previous.get("checked_at"), "pending_packages": previous.get("count"),
         "download_bytes": previous.get("download_bytes"),
-        "last_review": previous if previous.get("checked_at") else None,
+        "last_review": previous if previous.get("checked_at") and previous.get("plan_token") else None,
+        "last_failed_check": packages.last_failed_check() or None,
         "last_full_upgrade_in_log": last_upgrade(),
         "channels": {name: {"configured": any(repo == name or repo == "opiarch-" + name
                                              for repo in (repos or "").splitlines())}
                      for name in ("stable", "testing")},
-        "capabilities": {"check_updates": unavailable(
-            "Package database freshness is unknown. A safe updates service is planned for OPI-012.",
-            "Актуальность баз неизвестна. Безопасная проверка запланирована в OPI-012.")},
+        "capabilities": {"check_updates": {"available": True} if Path("/usr/bin/checkupdates").is_file() else unavailable(
+            "Install pacman-contrib to check for updates.",
+            "Для проверки обновлений установите pacman-contrib.")},
     }
 
 
@@ -136,6 +147,7 @@ def regional():
             "locale": parse_config("/etc/locale.conf", {"LANG", "LC_MESSAGES"}),
             "console": parse_config("/etc/vconsole.conf", {"KEYMAP", "FONT"}),
             "timezone": str(timezone.relative_to(zoneinfo)) if timezone.is_relative_to(zoneinfo) else None,
+            "clock": clock_status(),
             "locale_change": "new-login", "keyboard_change": "new-console-or-reboot",
             "capabilities": {"apply": {"available": Path("/usr/lib/opiarch/firstboot-core.py").is_file(),
                                        "authorization": "root"}}}

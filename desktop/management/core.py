@@ -28,11 +28,12 @@ MESSAGES = {
 
 
 class Error(Exception):
-    def __init__(self, code, reason=None, detail=None):
+    def __init__(self, code, reason=None, detail=None, *, repository=None):
         super().__init__(code)
         self.code = code
         self.reason = reason
         self.detail = detail
+        self.repository = repository
 
 
 def localized(en, ru):
@@ -55,6 +56,8 @@ def response(module, operation, *, data=None, error=None):
         result["error"] = {"code": error.code, "message": localized(*MESSAGES[error.code])}
         if error.reason:
             result["error"]["reason"] = error.reason
+        if error.repository:
+            result["error"]["repository"] = error.repository
         if error.detail:
             result["error"]["detail"] = error.detail
     return result

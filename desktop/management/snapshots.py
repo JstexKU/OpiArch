@@ -500,7 +500,7 @@ def checkpoint(reason, *, already_locked=False):
                     point = None
         except (OSError, ValueError, KeyError):
             fail("SNAPSHOT_UNAVAILABLE")
-        outcome = {}
+        outcome = {"snapshot_id": point["id"]} if point else {}
         if point and reason != "periodic":
             base = store()
             place = entry_dir(base, point["id"])
@@ -517,22 +517,22 @@ def checkpoint(reason, *, already_locked=False):
                 index(base)
 
 
-def request(action, *, polkit=False, **options):
-    if action == "plan":
+def request(operation, *, polkit=False, **options):
+    if operation == "plan":
         return plan(**options)
     if polkit:
         from .packages import authorize
-        if action == "create":
+        if operation == "create":
             args = [clean_title(options["title"], 80), clean_title(options.get("description", ""), 240)]
-        elif action == "apply":
+        elif operation == "apply":
             require_token(options["token"])
             plan(options["action"], options["snapshot"], options.get("value"))
             args = [options["action"], options["snapshot"], options["token"], options.get("value") or "-"]
         else:
             raise Error("INVALID_ARGUMENT")
-        return authorize(["/usr/bin/pkexec", "/usr/lib/opiarch/manage-snapshots", action, *args])
-    if action == "create":
+        return authorize(["/usr/bin/pkexec", "/usr/lib/opiarch/manage-snapshots", operation, *args])
+    if operation == "create":
         return manual(**options)
-    if action == "apply":
+    if operation == "apply":
         return change(**options)
     raise Error("INVALID_ARGUMENT")

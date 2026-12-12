@@ -1,7 +1,9 @@
 # SPDX-License-Identifier: GPL-3.0-only
+from contextlib import nullcontext
 import importlib.util
 import json
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -10,7 +12,7 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "desktop"))
-from management import packages
+from management import packages, snapshots
 from management.core import Error, response
 
 
@@ -47,6 +49,7 @@ class Updates(unittest.TestCase):
 
     def test_stale_review_and_explicit_authorization(self):
         with patch.object(packages.os, "geteuid", return_value=0), patch.object(packages, "preflight"), \
+             patch.object(snapshots, "lock", side_effect=nullcontext), \
              patch.object(packages, "checked_plan", return_value={"plan_token": "2" * 64, "count": 1}), \
              patch.object(packages, "transaction") as upgrade:
             with self.assertRaises(Error) as failure:
@@ -60,17 +63,62 @@ class Updates(unittest.TestCase):
             self.assertEqual(failure.exception.code, "CANCELLED")
             helper.assert_called_once_with(["/usr/bin/pkexec", "/usr/lib/opiarch/apply-updates", "1" * 64])
 
-    def test_signed_policy_refuses_unsafe_repositories(self):
-        outputs = iter(("core\nextra", "PackageRequired DatabaseOptional", "PackageRequired", "PackageOptional"))
+    def test_signed_policy_inherits_stock_arm_repositories(self):
+        default = "PackageRequired PackageTrustedOnly DatabaseOptional DatabaseTrustedOnly"
+        outputs = iter(("core\nextra\nalarm\naur", default, "", "", "", ""))
         with patch.object(packages, "capture", side_effect=lambda *a, **k: next(outputs)):
-            with self.assertRaises(Error) as error:
+            packages.policy()
+
+    @unittest.skipUnless(shutil.which("pacman-conf"), "requires pacman-conf")
+    def test_real_partial_overrides_preserve_package_signature_checks(self):
+        with tempfile.TemporaryDirectory() as work:
+            conf = Path(work) / "pacman.conf"
+            base = ("[options]\nSigLevel = Required DatabaseOptional\n"
+                    "[core]\nServer = https://example.invalid\n"
+                    "[extra]\nServer = https://example.invalid\n")
+            real = packages.capture
+            def configured(program, *args, **kwargs):
+                return real(program, "--config", str(conf), *args, **kwargs)
+            with patch.object(packages, "capture", side_effect=configured):
+                conf.write_text(base + "SigLevel = DatabaseRequired\n")
                 packages.policy()
-            self.assertEqual(error.exception.reason, "SIGNATURE")
+                for override in ("Never", "PackageOptional", "PackageTrustAll", "DatabaseTrustAll"):
+                    with self.subTest(override=override):
+                        conf.write_text(base + f"SigLevel = {override}\n")
+                        with self.assertRaises(Error) as error:
+                            packages.policy()
+                        result = response("updates", "check", error=error.exception)["error"]
+                        self.assertEqual(result["reason"], "SIGNATURE_POLICY")
+                        self.assertEqual(result["repository"], "extra")
+                        self.assertIn("extra", result["detail"]["ru"])
+
+    def test_desktop_validation_precedes_snapshot(self):
+        desktop = module("desktop_order", "opiarch-desktop.py")
+        with patch.object(desktop.os, "geteuid", return_value=0), \
+             patch.object(desktop.Path, "is_file", return_value=True), \
+             patch.object(desktop, "read", return_value={"profile": "phosh"}), \
+             patch.object(desktop, "missing_packages", return_value=["vulkan-tools"]), \
+             patch.object(packages, "prepare_transaction", side_effect=packages.failure("NETWORK")), \
+             patch.object(snapshots, "checkpoint") as checkpoint:
+            with self.assertRaises(Error) as error:
+                desktop.apply_locked({"profile": "phosh"}, allow_install=True)
+            self.assertEqual(error.exception.reason, "NETWORK")
+            checkpoint.assert_not_called()
+
+    def test_failed_check_preserves_successful_review(self):
+        with tempfile.TemporaryDirectory() as work, patch.object(
+                packages, "cache_path", return_value=Path(work) / "update-check.json"), patch.object(
+                packages, "checked_plan", side_effect=[{"count": 0}, packages.failure("NETWORK")]):
+            previous = packages.check()
+            with self.assertRaises(Error):
+                packages.check()
+            self.assertEqual(previous, packages.latest())
+            self.assertEqual(packages.last_failed_check()["error"]["reason"], "NETWORK")
 
     def test_backend_reboot_only_for_relevant_upgrades(self):
         for changed, expected in (("mesa", False), ("linux-opiarch", True), ("systemd", True)):
             with patch.object(packages, "policy"), patch.object(packages, "preflight"), \
-                 patch.object(packages.Path, "is_file", return_value=True), \
+                 patch.object(packages, "verify_keyring"), \
                  patch.object(packages, "inventory", side_effect=[{changed: "1"}, {changed: "2"}]), \
                  patch.object(packages.subprocess, "run", return_value=subprocess.CompletedProcess([], 0)) as run:
                 self.assertEqual(packages.transaction(interactive=True)["requires_reboot"], expected)

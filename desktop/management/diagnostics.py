@@ -9,6 +9,7 @@ from .core import Error, SCHEMA_VERSION
 from .system import inventory, pacman_packages, uptime
 
 SECURE_VERSION = re.compile(r"[0-9][0-9.+:~-]{0,80}(?:-opiarch-pciefix|-ARCH)?")
+PACMAN_VERSION = re.compile(r"[0-9]+(?:\.[0-9]+){1,3}\.r[0-9]{1,6}\.g[0-9a-f]{7,40}-[0-9]+(?:\.[0-9]+)?")
 SERVICES = ("NetworkManager.service", "sshd.service", "systemd-timesyncd.service")
 SERVICE_STATES = {"active", "inactive", "failed", "enabled", "disabled", "masked"}
 
@@ -18,8 +19,12 @@ def number(source, name):
     return value if type(value) is int else None
 
 
-def safe_version(value):
-    return value if isinstance(value, str) and SECURE_VERSION.fullmatch(value) else None
+def safe_version(value, package=None):
+    if not isinstance(value, str):
+        return None
+    if SECURE_VERSION.fullmatch(value) or package == "pacman" and PACMAN_VERSION.fullmatch(value):
+        return value
+    return None
 
 
 def report():
@@ -32,7 +37,7 @@ def report():
         "schema_version": SCHEMA_VERSION, "redacted": True,
         "architecture": os.uname().machine if os.uname().machine in {"aarch64", "x86_64", "armv7l"} else None,
         "kernel": safe_version(info.get("kernel")), "uptime_seconds": uptime(),
-        "packages": {name: safe_version(value) for name, value in pacman_packages().items()},
+        "packages": {name: safe_version(value, name) for name, value in pacman_packages().items()},
         "memory_bytes": {name: number(mem, name) for name in ("MemTotal", "MemAvailable", "SwapTotal", "SwapFree")},
         "root_free_bytes": number(root, "free_bytes"), "root_total_bytes": number(root, "total_bytes"),
         "services": running,
@@ -43,8 +48,18 @@ def render(data, format="json"):
     if format == "json":
         return json.dumps(data, ensure_ascii=False, indent=2) + "\n"
     if format == "txt":
-        return "OpiArch diagnostics (redacted)\n" + "\n".join(
-            f"{key} = {json.dumps(value, ensure_ascii=False)}" for key, value in data.items()) + "\n"
+        def lines(values, indentation=""):
+            for key, value in values.items():
+                heading = key.replace("_", " ")
+                if isinstance(value, dict):
+                    yield f"{indentation}{heading}"
+                    yield from lines(value, indentation + "  ")
+                else:
+                    if type(value) is int and (key.endswith("_bytes") or indentation and
+                            key in {"MemTotal", "MemAvailable", "SwapTotal", "SwapFree"}):
+                        value = f"{value / 1024**2:.1f} MiB"
+                    yield f'{indentation}{heading}: {value if value is not None else "Unknown"}'
+        return "OpiArch diagnostics (redacted)\n" + "\n".join(lines(data)) + "\n"
     raise Error("INVALID_ARGUMENT")
 
 

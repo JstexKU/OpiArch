@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
 """Unprivileged, bilingual GTK4/Libadwaita control center."""
+from datetime import datetime
 import json
 import os
 import locale
@@ -16,6 +17,32 @@ BACKEND = "/usr/bin/opiarch-desktop"
 MANAGEMENT = "/usr/bin/opiarchctl"
 # Complete EN/RU catalog; technical names and package identifiers stay intact.
 RU = {
+    "Used": "Занято", "Uptime": "Время работы", "Days": "дн.",
+    "Network adapters": "Сетевые адаптеры", "Loopback": "Петлевой интерфейс",
+    "Ip addresses": "IP-адреса", "Driver": "Драйвер",
+    "Not checked yet": "Проверка ещё не выполнялась",
+    "No updates available": "Обновлений нет", "Last failed check": "Последняя неудачная проверка",
+    "Open desktop display settings": "Открыть настройки дисплея",
+    "Current mode": "Текущий режим", "Available modes": "Доступные режимы",
+    "Scale": "Масштаб", "Orientation": "Ориентация",
+    "Normal": "Обычная", "Rotated right": "Поворот вправо",
+    "Rotated left": "Поворот влево", "Upside down": "Перевёрнутая",
+    "Mirrored": "Зеркальная", "Mirrored and rotated": "Зеркальная с поворотом",
+    "Disks and partitions": "Диски и разделы", "Mounted subvolumes": "Смонтированные подтома",
+    "Copy report": "Копировать отчёт", "Copy system information": "Копировать сведения о системе",
+    "Report copied.": "Отчёт скопирован.", "Last successful check": "Последняя успешная проверка",
+    "Review again to update.": "Перед установкой повторите проверку.",
+    "Snapshot": "Снимок", "Clock": "Часы", "System time": "Системное время",
+    "Rtc detected": "RTC обнаружен", "Rtc time": "Время RTC", "Rtc local": "RTC хранит местное время",
+    "Ntp enabled": "NTP включён", "Ntp synchronized": "Время синхронизировано с NTP",
+    "Saved clock": "Сохранённое время", "New login": "После нового входа",
+    "New console or reboot": "В новой консоли или после перезагрузки",
+    "Manual": "Ручной", "Periodic": "Периодический",
+    "Before update": "Перед обновлением", "Before packages": "Перед установкой пакетов",
+    "Before desktop": "Перед сменой окружения", "System build": "Сборка системы",
+    "Boot bytes": "Копия загрузочных файлов", "Active governors": "Активные регуляторы частоты",
+    "Configured profile": "Выбранный профиль", "Text scale": "Масштаб текста", "Cursor size": "Размер курсора",
+    "License for OpiArch components": "Лицензия компонентов OpiArch",
     "OpiArch Control Center": "Центр управления OpiArch",
     "Environment": "Окружение", "System": "Система", "Refresh": "Обновить",
     "Choose desktop": "Рабочее окружение", "CLI (console)": "CLI (консоль)",
@@ -523,11 +550,12 @@ class App(Adw.Application):
                             error = reply["error"]
                             lang = self.language()
                             detail = error.get("detail", {}).get(lang)
-                            callback(None, detail or error["message"][lang])
+                            data, message = None, detail or error["message"][lang]
                         else:
-                            callback(reply["data"], "")
-                    except (GLib.Error, ValueError, KeyError) as exc:
-                        callback(None, self.tr("Could not load configuration."))
+                            data, message = reply["data"], ""
+                    except (GLib.Error, ValueError, KeyError, TypeError):
+                        data, message = None, self.tr("Could not load configuration.")
+                    callback(data, message)
                 stderr.read_line_async(GLib.PRIORITY_DEFAULT, None, line_ready)
                 buffer = Gio.MemoryOutputStream.new_resizable()
                 flags = Gio.OutputStreamSpliceFlags.CLOSE_SOURCE | Gio.OutputStreamSpliceFlags.CLOSE_TARGET
@@ -721,8 +749,10 @@ class App(Adw.Application):
             page.remove(child)
         if data is None:
             page.append(self.label(error))
+            self.module_button(page, "Refresh", lambda: self.refresh_module(name))
             return
         tr = self.tr
+        capabilities = data.get("capabilities", {})
         if name != "performance":
             button = Gtk.Button(label=tr("Refresh"))
             button.connect("clicked", lambda *_: self.refresh_module(name))
@@ -736,9 +766,18 @@ class App(Adw.Application):
             for title, key in (("Repository", "repository"), ("Documentation", "documentation"), ("Roadmap", "roadmap")):
                 url = data.get(key + "_ru") if lang == "ru" else None
                 page.append(Gtk.LinkButton(uri=url or data[key], label=tr(title)))
+            self.module_button(page, "Copy system information", lambda: self.copy_text(self.format_data(
+                {key: value for key, value in data.items() if key not in {"logo", "logo_status"}})))
+            logo = data.get("logo")
+            if logo and Path(logo).is_file():
+                picture = Gtk.Picture.new_for_filename(logo)
+                picture.set_size_request(-1, 100)
+                picture.set_can_shrink(True)
+                page.prepend(picture)
         elif name == "appearance":
             self.appearance_controls(page, data, capabilities)
             page.append(self.label(tr("Display and touch input")))
+            self.query(["appearance", "display"], lambda result, err: self.show_monitors(page, result, err))
             self.module_button(page, "Touchscreen mapping",
                                lambda: self.query(["appearance", "display"], self.display_options))
         elif name == "diagnostics":
@@ -748,14 +787,20 @@ class App(Adw.Application):
             self.module_button(page, "Saved connections", lambda: self.network_options(saved=True))
             if capabilities.get("connection_editor", {}).get("available"):
                 self.module_button(page, "Saved Wi-Fi and Ethernet settings", self.open_network_editor)
+            self.network_cards(page, data)
+        elif name == "storage":
+            self.storage_cards(page, data.get("devices") or [])
         group = Adw.PreferencesGroup(title=tr("State"))
         page.append(group)
-        capabilities = data.get("capabilities", {})
         for key, value in data.items():
             if key in {"capabilities", "warnings", "logo", "wallpapers", "last_review", "logo_status",
-                       "repository", "roadmap", "documentation", "roadmap_ru", "documentation_ru"}:
+                       "repository", "roadmap", "documentation", "roadmap_ru", "documentation_ru"} or (
+                    name == "snapshots" and key in {"snapshots", "free_bytes"}) or (
+                    name == "storage" and key == "devices") or (
+                    name == "network" and key in {"interfaces", "addresses"}) or (
+                    name == "updates" and key in {"last_failed_check", "checked_at", "pending_packages", "download_bytes"}):
                 continue
-            title = tr(key.replace("_", " ").capitalize())
+            title = tr("License for OpiArch components") if key == "license" else self.field_title(key)
             if isinstance(value, (dict, list)):
                 row = Adw.ExpanderRow(title=title)
                 row.set_use_markup(False)
@@ -767,7 +812,7 @@ class App(Adw.Application):
                 row.add_row(child)
                 group.add(row)
             else:
-                self.row(group, title, tr("Unknown") if value is None else tr(str(value)))
+                self.row(group, title, self.format_field(key, value))
         for warning in data.get("warnings", []):
             page.append(self.label(warning.get(self.language(), "")))
         if capabilities:
@@ -784,19 +829,31 @@ class App(Adw.Application):
         page.append(button)
         return button
 
+    def dialog(self, heading=None, body=None, content=None):
+        dialog = Adw.MessageDialog(transient_for=self.window, heading=heading, heading_use_markup=False)
+        if body or content is not None:
+            box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+            if body:
+                box.append(self.label(body))
+            if content is not None:
+                box.append(content)
+            available = self.window.get_height() or 520
+            scroll = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER,
+                                        max_content_height=max(80, min(320, available - 220)),
+                                        propagate_natural_height=True)
+            scroll.set_child(box)
+            dialog.set_extra_child(scroll)
+        return dialog
+
     def notice(self, text):
-        dialog = Adw.MessageDialog(transient_for=self.window, body=text)
-        dialog.set_body_use_markup(False)
+        dialog = self.dialog(body=text)
         dialog.add_response("close", self.tr("Back"))
         dialog.set_close_response("close")
         dialog.present()
 
     def prompt(self, heading, body, callback, content=None, apply="Apply"):
         tr = self.tr
-        dialog = Adw.MessageDialog(transient_for=self.window, heading=tr(heading), body=tr(body))
-        dialog.set_body_use_markup(False)
-        if content is not None:
-            dialog.set_extra_child(content)
+        dialog = self.dialog(tr(heading), tr(body), content)
         dialog.add_response("cancel", tr("Cancel"))
         dialog.add_response("apply", tr(apply))
         dialog.set_default_response("cancel")
@@ -804,6 +861,84 @@ class App(Adw.Application):
         dialog.connect("response", lambda _, choice: callback() if choice == "apply" else None)
         dialog.present()
         return dialog
+
+    def show_monitors(self, page, data, error):
+        if not data:
+            page.append(self.label(error))
+            return
+        tr = self.tr
+        group = Adw.PreferencesGroup()
+        directions = ("Normal", "Rotated right", "Upside down", "Rotated left")
+        for monitor in data.get("monitors", []):
+            row = Adw.ExpanderRow(title=monitor["name"], subtitle=monitor["connector"], use_markup=False)
+            transform = monitor.get("transform")
+            if isinstance(transform, int) and 0 <= transform < 8:
+                orientation = tr(directions[transform]) if transform < 4 else tr(
+                    "Mirrored" if transform == 4 else "Mirrored and rotated")
+                row.add_row(Adw.ActionRow(title=tr("Orientation"), subtitle=orientation))
+            if monitor.get("scale") is not None:
+                row.add_row(Adw.ActionRow(title=tr("Scale"), subtitle=f'{monitor["scale"]:g}×'))
+            for mode in sorted(monitor["modes"], key=lambda mode: not mode["current"]):
+                resolution = f'{mode["width"]} × {mode["height"]} · {mode["refresh_hz"]:.2f} Hz'
+                row.add_row(Adw.ActionRow(title=resolution,
+                                          subtitle=tr("Current mode") if mode["current"] else ""))
+            group.add(row)
+        if data.get("monitors"):
+            page.append(group)
+        for device in data["touchscreens"]:
+            current = " ".join(device.get("current", [])) or tr("None")
+            self.row(group, device["name"], tr("Current mapping") + " · " + current)
+        if data["touchscreens"] and not data.get("monitors"):
+            page.append(group)
+        session = os.environ.get("XDG_CURRENT_DESKTOP", "").casefold().split(":")
+        if set(session) & {"gnome", "phosh"} and Path("/usr/bin/gnome-control-center").is_file():
+            self.module_button(page, "Open desktop display settings", self.open_display_settings)
+
+    def open_display_settings(self):
+        try:
+            Gio.Subprocess.new(["/usr/bin/gnome-control-center", "display"], Gio.SubprocessFlags.NONE)
+        except GLib.Error:
+            self.notice(self.tr("Unavailable"))
+
+    def network_cards(self, page, data):
+        group = Adw.PreferencesGroup(title=self.tr("Network adapters"))
+        addresses = {row["ifname"]: [addr["local"] for addr in row.get("addr_info", []) if addr.get("local")]
+                     for row in data.get("addresses") or []}
+        for nic in data.get("interfaces", []):
+            name = nic["interface"]
+            kind = "Loopback" if name == "lo" else "Wi-Fi" if nic["wireless"] else "Ethernet"
+            link = [self.tr(kind), self.tr(nic["state"] or "Unknown")]
+            if (speed := nic.get("speed_mbps")) and speed.isdigit() and int(speed) > 0:
+                link.append(f"{speed} Mbit/s")
+            if addresses.get(name):
+                link.append(", ".join(addresses[name]))
+            self.row(group, name, " · ".join(link))
+        if data.get("interfaces"):
+            page.append(group)
+
+    def storage_cards(self, page, devices):
+        tr = self.tr
+        group = Adw.PreferencesGroup(title=tr("Disks and partitions"))
+        def item(node):
+            mounts = ", ".join(path for path in node.get("mountpoints", []) if path)
+            qualifiers = (node.get("medium"), node.get("fstype"), mounts,
+                          self.bytes_label(node["size"]) if node.get("size") is not None else None)
+            row = Adw.ExpanderRow(title=node.get("model") or node["name"], use_markup=False,
+                                   subtitle=" · ".join(str(value) for value in qualifiers if value))
+            path = node.get("path") or node["name"]
+            details = [path]
+            if isinstance(node.get("fsavail"), int):
+                details.append(tr("Free storage") + " · " + self.bytes_label(node["fsavail"]))
+            if isinstance(node.get("fsused"), int):
+                details.append(tr("Used") + " · " + self.bytes_label(node["fsused"]))
+            row.add_row(self.label("\n".join(details)))
+            for child in node.get("children", []):
+                row.add_row(item(child))
+            return row
+        for device in devices:
+            group.add(item(device))
+        if devices:
+            page.append(group)
 
     def display_options(self, data, error):
         if not data:
@@ -991,22 +1126,40 @@ class App(Adw.Application):
 
     def format_data(self, value):
         if isinstance(value, dict):
-            return "\n".join(f"{self.field_title(key)}  {self.format_data(item)}"
+            return "\n".join(f"{self.field_title(key)}  {self.format_field(key, item)}"
                              for key, item in value.items())
         if isinstance(value, list):
             return "\n".join(self.format_data(item) for item in value) or self.tr("None")
         return self.tr("Unknown") if value is None else self.tr(str(value))
 
+    def format_field(self, key, value):
+        if isinstance(value, int) and not isinstance(value, bool) and (key.endswith("_bytes") or
+                key in {"MemTotal", "MemAvailable", "SwapTotal", "SwapFree"}):
+            return self.bytes_label(value)
+        if key in {"created_at", "checked_at", "started", "completed", "system_time", "scheduled_at"}:
+            return self.local_time(value)
+        if key == "type" and value in {"manual", "periodic", "before_update", "before_packages", "before_desktop"}:
+            return self.tr(value.replace("_", " ").capitalize())
+        if value in ("new-login", "new-console-or-reboot"):
+            return self.tr(value.replace("-", " ").capitalize())
+        return self.format_data(value)
+
+    def copy_text(self, text):
+        self.window.get_clipboard().set(text)
+        self.notice(self.tr("Report copied."))
+
     def field_title(self, key):
         title = key.replace("_", " ").capitalize()
         if "." in key or "/" in key or "-" in key:
             return key
-        return self.tr(title) if title in RU else key
+        return self.tr(title)
 
-    def select_file(self, save, callback):
+    def select_file(self, save, callback, filename=None):
         tr = self.tr
         chooser = Gtk.FileChooserNative(title=tr("Select a local file"), transient_for=self.window,
                                         action=Gtk.FileChooserAction.SAVE if save else Gtk.FileChooserAction.OPEN)
+        if filename:
+            chooser.set_current_name(filename)
         def selected(dialog, response):
             file = dialog.get_file() if response == Gtk.ResponseType.ACCEPT else None
             if file and file.get_path():
@@ -1018,21 +1171,24 @@ class App(Adw.Application):
     def diagnostic_controls(self, page, data):
         tr = self.tr
         preview = Gtk.Expander(label=tr("Preview redacted report"))
-        preview.set_child(self.label(json.dumps(data, ensure_ascii=False, indent=2)))
+        text = self.format_data(data)
+        preview.set_child(self.label(text))
         page.append(preview)
+        self.module_button(page, "Copy report", lambda: self.copy_text(text))
         for fmt, title in (("json", "Save report as JSON"), ("txt", "Save report as text")):
             button = Gtk.Button(label=tr(title))
             def export(_, fmt=fmt):
                 self.select_file(True, lambda path: self.query(
                     ["diagnostics", "export", "--format", fmt, "--output", path],
-                    lambda result, err: page.append(self.label(tr("Report saved.") if result else err))))
+                    lambda result, err: self.notice(tr("Report saved.") if result else err)),
+                    f"opiarch-diagnostics.{fmt}")
             button.connect("clicked", export)
             page.append(button)
 
     def appearance_controls(self, page, data, capabilities):
         tr = self.tr
         available = capabilities.get("wallpaper", {}).get("available")
-        assets = data["wallpapers"]
+        assets = data.get("wallpapers", {})
         if assets:
             names = list(assets)
             model = Gtk.StringList.new([tr(name.replace("-", " ").title()) for name in names])
@@ -1066,8 +1222,8 @@ class App(Adw.Application):
             if plan is None:
                 page.append(self.label(error))
                 return
-            dialog = Adw.MessageDialog(transient_for=self.window, heading=tr("Apply appearance setting?"),
-                                       body=self.format_data(plan["current"]) + "\n→ " + self.format_data(plan["proposed"]))
+            dialog = self.dialog(tr("Apply appearance setting?"),
+                                 self.format_data(plan["current"]) + "\n→ " + self.format_data(plan["proposed"]))
             dialog.add_response("cancel", tr("Cancel"))
             dialog.add_response("apply", tr("Apply"))
             dialog.set_close_response("cancel")
@@ -1172,7 +1328,7 @@ class App(Adw.Application):
         body = (tr("Missing packages: {packages}").format(packages=", ".join(missing)) + "\n\n" +
                 tr("This requires Internet access and a full signed system upgrade. Pacman may update or replace existing packages, including the stock kernel. Default transaction answers will be used. No signature bypass. Proceed only on an approved test system.")) if install else tr("Only installed packages will be used. Administrator authentication is required.")
         body += "\n\n" + tr("The current session and SSH are not deliberately stopped. Save your work first.")
-        dialog = Adw.MessageDialog(transient_for=self.window, heading=heading, body=body)
+        dialog = self.dialog(heading, body)
         dialog.add_response("cancel", tr("Cancel"))
         dialog.add_response("apply", tr("Install and apply" if install else "Apply"))
         dialog.set_response_appearance("apply", Adw.ResponseAppearance.SUGGESTED)
@@ -1239,10 +1395,22 @@ class App(Adw.Application):
     def bytes_label(self, size):
         if not isinstance(size, int):
             return self.tr("Unknown")
-        return f"{size / 1024**2:.1f} {self.tr('MiB')}"
+        base, unit = (1024**3, "GiB") if size >= 1024**3 else (1024**2, "MiB")
+        return f"{size / base:.1f} {self.tr(unit)}"
+
+    def local_time(self, value):
+        if not value:
+            return self.tr("Unknown")
+        try:
+            local = datetime.fromisoformat(value).astimezone()
+        except ValueError:
+            return value
+        return local.strftime("%d.%m.%Y %H:%M %Z" if self.language() == "ru" else "%Y-%m-%d %H:%M %Z")
 
     def operation_result(self, data, message):
         notices = [self.tr(message)]
+        if data.get("snapshot_id"):
+            notices.append(self.tr("Snapshot") + " · " + data["snapshot_id"])
         if data.get("requires_reboot"):
             notices.append(self.tr("Restart to activate updated system components."))
         elif data.get("session_restart"):
@@ -1255,8 +1423,10 @@ class App(Adw.Application):
         if not hasattr(self, "performance_view"):
             self.performance_view = {}
             self.performance_latest = {}
+            cards = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, homogeneous=True, column_spacing=12,
+                                row_spacing=12, min_children_per_line=1, max_children_per_line=2)
             for name in axes:
-                group = Adw.PreferencesGroup(title=tr(name))
+                group = Adw.PreferencesGroup(title=tr(name), width_request=215)
                 bars = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=1, height_request=24)
                 series = []
                 for _ in range(18):
@@ -1268,8 +1438,11 @@ class App(Adw.Application):
                 row.append(value)
                 row.append(bars)
                 group.add(row)
-                page.append(group)
+                cards.append(group)
                 self.performance_view[name] = (value, series, [])
+            page.append(cards)
+            self.governors = self.label("")
+            page.append(self.governors)
             self.module_button(page, "Performance profiles", self.performance_profiles)
             self.module_button(page, "Custom performance settings", self.performance_custom)
             self.module_button(page, "Screen and power settings", self.performance_session)
@@ -1283,6 +1456,10 @@ class App(Adw.Application):
             self.performance_expander.connect("notify::expanded", lambda *_: self.render_performance_details())
             page.append(self.performance_expander)
         self.performance_latest = data
+        governors = [f'{name}: {row["current"]["governor"]}' for name, row in data.get("controls", {}).items()
+                     if row.get("current", {}).get("governor")]
+        self.governors.set_text(tr("Configured profile") + " · " + tr(data.get("profile") or "Unknown") + "\n" +
+                                tr("Active governors") + " · " + (" · ".join(governors) or tr("Unknown")))
         memory = data.get("memory") or {}
         zones = [z for z in data.get("thermal", []) if isinstance(z.get("temperature_millic"), int)]
         hot = max(zones, key=lambda z: z["temperature_millic"]) if zones else None
@@ -1459,8 +1636,7 @@ class App(Adw.Application):
             except GLib.Error:
                 self.notice(self.tr("Unavailable"))
                 return
-            dialog = Adw.MessageDialog(transient_for=self.window, heading=self.tr("Short CPU benchmark"),
-                                       body=self.tr("Working…"))
+            dialog = self.dialog(self.tr("Short CPU benchmark"), self.tr("Working…"))
             dialog.add_response("cancel", self.tr("Cancel"))
             dialog.set_close_response("cancel")
             cancelled = False
@@ -1517,12 +1693,25 @@ class App(Adw.Application):
                         lambda: run(["create", "--title", name.get_text(),
                                      "--description", desc.get_text(), "--polkit"]), fields)
         buttons.append(self.module_button(page, "Create recovery point", new_snapshot))
+        group = Adw.PreferencesGroup(title=tr("State"))
+        self.row(group, tr("Free storage"), self.bytes_label(data.get("free_bytes")))
+        page.append(group)
         points = data["snapshots"]
         if not points:
             return
         chooser = Gtk.DropDown.new_from_strings([
-            f'{point["title"] or point["id"]} · {point["created_at"]}' for point in points])
+            f'{point["title"] or point["id"]} · {self.local_time(point["created_at"])}' for point in points])
         page.append(chooser)
+        details = self.label("")
+        info = Gtk.Expander(label=tr("Details"), child=details)
+        page.append(info)
+        def selection_changed(*_):
+            point = points[chooser.get_selected()]
+            fields = ("description", "type", "kernel", "system_build", "protected", "read_only",
+                      "boot_bytes", "transaction", "id")
+            details.set_text(self.format_data({key: point[key] for key in fields if key in point}))
+        chooser.connect("notify::selected", selection_changed)
+        selection_changed()
         def change(action, header, body):
             point = points[chooser.get_selected()]
             common = ["--action", action, "--snapshot", point["id"]]
@@ -1548,8 +1737,15 @@ class App(Adw.Application):
         state = data.get("last_review")
         group = Adw.PreferencesGroup(title=tr("System updates"))
         page.append(group)
-        self.row(group, tr("Last checked"), state.get("checked_at") if state else tr("Unknown"))
-        self.row(group, tr("Available updates"), state["count"] if state else tr("Unknown"))
+        checked = data.get("checked_at")
+        self.row(group, tr("Last successful check"), self.local_time(checked) if checked else tr("Not checked yet"))
+        if last_error := data.get("last_failed_check"):
+            diagnostic = last_error["error"]
+            message = (diagnostic.get("detail") or diagnostic["message"])[self.language()]
+            self.row(group, tr("Last failed check"), self.local_time(last_error["checked_at"]) + " · " + message)
+        availability = (state["count"] or tr("No updates available")) if state else (
+            tr("Review again to update.") if checked else tr("Unknown"))
+        self.row(group, tr("Available updates"), availability)
         self.row(group, tr("Download size"), self.bytes_label(state.get("download_bytes")) if state else tr("Unknown"))
         message = self.label("")
         buttons = []
@@ -1607,15 +1803,9 @@ class App(Adw.Application):
             if not result:
                 self.notice(error)
                 return
-            body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
-            scroll = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, max_content_height=220,
-                                        propagate_natural_height=True)
-            scroll.set_child(self.label(result["changelog"] or self.tr("No packaged changelog is available.")))
-            body.append(scroll)
-            if result["upstream_url"]:
-                body.append(Gtk.LinkButton(uri=result["upstream_url"], label=self.tr("Upstream")))
-            dialog = Adw.MessageDialog(transient_for=self.window, heading=name, heading_use_markup=False)
-            dialog.set_extra_child(body)
+            url = result["upstream_url"]
+            link = Gtk.LinkButton(uri=url, label=self.tr("Upstream")) if url else None
+            dialog = self.dialog(name, result["changelog"] or self.tr("No packaged changelog is available."), link)
             dialog.add_response("close", self.tr("Back"))
             dialog.present()
         self.query(["updates", "changelog", "--package", name], show)
@@ -1651,7 +1841,12 @@ class App(Adw.Application):
             self.row(status, tr(name), value(data.get(key)))
         self.row(status, tr("RAM"), size(data.get("memory_bytes", {}).get("MemTotal"), 3, "GiB"))
         if self.has_management:
-            self.row(status, tr("Uptime, seconds"), value(data.get("uptime_seconds")))
+            seconds = data.get("uptime_seconds")
+            if isinstance(seconds, (int, float)):
+                days, remaining = divmod(int(seconds), 86400)
+                hours, minutes = divmod(remaining // 60, 60)
+                elapsed = (f"{days} {tr('Days')} " if days else "") + f"{hours:02}:{minutes:02}"
+                self.row(status, tr("Uptime"), elapsed)
             self.row(status, tr("Git commit"), value(data.get("image_commit")))
             self.row(status, tr("Device Tree compatible"), self.format_data(data.get("dt_compatible")))
             self.row(status, tr("CPU"), self.format_data(data.get("cpu")))

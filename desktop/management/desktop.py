@@ -90,5 +90,5 @@ def apply(profile, groups, token, install=False, polkit=False, interactive=False
     if observed.get("profile") != profile or observed.get("groups", []) != groups:
         raise Error("OPERATION_FAILED")
     return {"profile": profile, "groups": groups, "activation": observed.get("activation"),
-            "requires_reboot": outcome.get("requires_reboot", False),
+            "requires_reboot": outcome.get("requires_reboot", False), "snapshot_id": outcome.get("snapshot_id"),
             "session_restart": outcome.get("session_restart", planned.get("session_restart", False)), "verified": True}

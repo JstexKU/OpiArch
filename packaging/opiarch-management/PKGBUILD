@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 pkgname=opiarch-management
 pkgver=0.1.0
-pkgrel=7
+pkgrel=8
 pkgdesc='OpiArch modular management backend and terminal tools'
 arch=('any')
 url='https://github.com/JstexKU/OpiArch'

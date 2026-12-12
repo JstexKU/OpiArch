@@ -262,3 +262,9 @@ with OpiArch Management. User data remains on its separate subvolume.
 
 [Performance and power management](docs/management.md#performance-power-and-thermal-controls)
 covers reviewed profiles, lightweight monitoring and deferred ZRAM changes.
+
+### OPI-015 Control Center
+
+The [management acceptance guide](docs/management.md#opi-015-engineering-acceptance)
+covers inherited Pacman signature policy, recovery-point actions, compact
+confirmations and the next spare-SD physical checks.

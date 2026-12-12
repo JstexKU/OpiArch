@@ -42,6 +42,9 @@ class GtkSmoke(unittest.TestCase):
                 fake["modules"] = {"modules": [module.metadata() for module in MODULES.values()]}
                 fake["performance"] = {"cpu_usage_percent": 25, "load_average": [0.1]}
                 fake["diagnostics"] = {"redacted": True}
+                fake["appearance"] = {"wallpapers": {}, "touchscreens": [], "outputs": [],
+                                      "capabilities": {"connection_editor": {"available": True}}}
+                fake["network"] = {"interfaces": [], "capabilities": {"connection_editor": {"available": True}}}
             app.set_flags(ui.Gio.ApplicationFlags.NON_UNIQUE)
             self.assertTrue(app.register(None))
             with patch.object(ui, "Path", return_value=manifest), \
@@ -59,6 +62,9 @@ class GtkSmoke(unittest.TestCase):
                 self.assertFalse(app.busy)
                 app.plan(True)
                 self.assertTrue(app.busy)
+                scroll = app.confirmation.get_extra_child()
+                self.assertIsInstance(scroll, ui.Gtk.ScrolledWindow)
+                self.assertLessEqual(scroll.get_max_content_height(), 320)
                 app.confirmation.response("cancel")
                 apply.assert_not_called()
                 self.assertFalse(app.busy)
@@ -88,6 +94,10 @@ class GtkSmoke(unittest.TestCase):
                     self.assertIsNotNone(app.pages["performance"].get_first_child())
                     self.assertEqual(len(app.performance_view), 6)
                     self.assertEqual(app.performance_view["Processor"][2][-1], 25)
+                    for module in ("appearance", "network"):
+                        app.stack.set_visible_child_name(module)
+                        first = app.pages[module].get_first_child()
+                        self.assertIsNotNone(first.get_next_sibling())
                     app.stack.set_visible_child_name("diagnostics")
                     self.assertIsNone(app.timer)
                     self.assertIsNotNone(app.pages["diagnostics"].get_first_child())

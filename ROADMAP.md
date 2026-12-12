@@ -145,3 +145,11 @@ Touchscreen mapping, NetworkManager session controls, firstboot dialogs, system 
 
 - OPI-014 adds reviewed performance profiles, telemetry and conservative power controls.
   Hardware acceptance and the combined Base/Touch image build remain separate.
+
+## OPI-015 — Control Center and engineering refresh
+
+- Package and snapshot operations use the existing signed Pacman and Polkit paths.
+- Base and Touch reuse the accepted kernel, initramfs and U-Boot. The image
+  checker verifies the radio modules against the accepted kernel ABI.
+- [Physical checks](docs/management.md#opi-015-engineering-acceptance) remain
+  open for compact login, offline recovery, RTC, Keenetic association and PanVK.

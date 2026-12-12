@@ -37,6 +37,16 @@ class HardwareTests(unittest.TestCase):
         with self.assertRaises(Error):
             display.proposed(outputs + [outputs[0] | {"connector": "DP-10"}], "DP-9")
 
+    def test_monitor_reports_active_refresh_scale_and_orientation(self):
+        monitor = ("HDMI-A-1", "MPI", "MPI7002", "")
+        state = (4, [(monitor, [("mode", 1024, 600, 60.0, 1.0, [1.0, 2.0], {"is-current": True})], {})],
+                 [(0, 0, 1.0, 1, True, [monitor], {})], {})
+        row, = display.monitor_details(state)
+        self.assertEqual((row["connector"], row["scale"], row["transform"]), ("HDMI-A-1", 1.0, 1))
+        mode, = row["modes"]
+        self.assertEqual((mode["width"], mode["height"], mode["refresh_hz"], mode["current"]),
+                         (1024, 600, 60.0, True))
+
     def test_stale_touchscreen_plan_keeps_user_value(self):
         with patch.object(display, "plan", return_value={"plan_token": "0"*64}):
             with self.assertRaises(Error) as error:

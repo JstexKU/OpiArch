@@ -181,6 +181,12 @@ class Management(unittest.TestCase):
                 diagnostics.export(link, "other")
             self.assertTrue(json.loads(file.read_text())["redacted"])
 
+    def test_arch_arm_pacman_version_is_kept_in_redacted_report(self):
+        version = "7.1.0.r9.g54d9411-4"
+        self.assertEqual(diagnostics.safe_version(version, "pacman"), version)
+        self.assertIsNone(diagnostics.safe_version(version + "-private", "pacman"))
+        self.assertIsNone(diagnostics.safe_version(version, "unrelated"))
+
     def test_regional_plan_delegates_validation_and_refuses_user_write(self):
         args = ("opiarch", "ru_RU.UTF-8", "Europe/Moscow", "us")
         backend = {"validate_settings": lambda *values: values}
