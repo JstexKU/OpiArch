@@ -1,0 +1,13 @@
+[Unit]
+Description=OpiArch encrypted external backup
+ConditionPathExists=/etc/opiarch/backup.json
+StartLimitIntervalSec=3h
+StartLimitBurst=2
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/opiarch/manage-backup scheduled
+TimeoutStartSec=12h
+Restart=on-failure
+RestartSec=20min
+UMask=0077

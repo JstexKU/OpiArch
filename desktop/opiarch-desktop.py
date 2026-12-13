@@ -223,6 +223,8 @@ def apply_locked(result, *, allow_install=False, noninteractive=False):
             reason = "before_packages"
     if reason is None:
         return apply_profile(result, allow_install=allow_install, noninteractive=noninteractive)
+    from management import backup
+    backup.before_change("desktop", already_locked=True)
     with snapshots.checkpoint(reason, already_locked=True) as audit:
         audit["status"] = "started"
         applied = apply_profile(result, allow_install=allow_install, noninteractive=noninteractive)

@@ -20,6 +20,7 @@ REQUIRED_BOOT = (
     "Image", "initramfs-linux.img", "dtbs/rockchip/rk3566-orangepi-3b-v2.1.dtb",
 )
 POLICY = {
+    "sd": {"embed_loader": True, "boot_path": "SD loader in user area; actual boot path unverified"},
     "nvme": {"embed_loader": False, "boot_path": "compatible SPI U-Boot required"},
     "emmc": {"embed_loader": True, "boot_path": "SD/eMMC loader in user area; actual boot path unverified"},
 }
@@ -186,7 +187,7 @@ def finalize(top, boot, medium, source_root_uuid, source_boot_uuid, *, configure
     (root / "etc/fstab").write_text(new_fstab)
     (boot / "extlinux/extlinux.conf").write_text(new_extlinux)
     marker = root / "usr/share/opiarch/sd-layout-v1"
-    if marker.is_file() and not marker.is_symlink():
+    if medium != "sd" and marker.is_file() and not marker.is_symlink():
         marker.unlink()
     (root / "var/lib/opiarch/sd-expanded").unlink(missing_ok=True)
     # Remove only the known enable symlink, never an arbitrary service.

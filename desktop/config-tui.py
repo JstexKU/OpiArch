@@ -249,6 +249,65 @@ class Center:
             result = self.management("snapshots", "apply", *args, "--confirm", plan["plan_token"], *auth, timeout=None)
         self.view(self.tr("Recovery points", "Точки восстановления"), json.dumps(result, ensure_ascii=False, indent=2))
 
+    def backup_manager(self):
+        title = self.tr("External backup", "Внешнее резервирование")
+        action = self.ui.choose(title, [
+            ("configure", self.tr("Configure backup", "Настроить резервирование")),
+            ("destinations", self.tr("Review destination", "Проверить хранилище")),
+            ("init", self.tr("Initialize encrypted repository", "Создать зашифрованный репозиторий")),
+            ("create", self.tr("Create backup", "Создать копию")),
+            ("list", self.tr("List backups", "Список копий")),
+            ("browse", self.tr("Browse files", "Просмотреть файлы")),
+            ("restore", self.tr("Restore to a new directory", "Восстановить в новый каталог")),
+            ("verify", self.tr("Verify repository", "Проверить репозиторий")),
+            ("protect", self.tr("Protect snapshot", "Защитить копию")),
+            ("forget", self.tr("Review expired backups", "Проверить истёкшие копии")),
+            ("schedule", self.tr("Schedule", "Расписание")),
+            ("history", self.tr("History", "История")),
+        ])
+        if not action:
+            return
+
+        def ask(en, ru):
+            return self.ui.dialog("--inputbox", self.tr(en, ru), "0", "0")
+
+        args = []
+        if action in {"browse", "restore", "protect"}:
+            ident = ask("Full backup ID", "Полный идентификатор копии")
+            if not ident:
+                return
+            args += ["--snapshot", ident]
+            if action == "restore":
+                path = ask("Archived file or directory", "Архивный файл или каталог")
+                if not path:
+                    return
+                args += ["--path", path]
+        if action == "schedule":
+            period = self.ui.choose(title, [(p, self.tr(en, ru)) for p, en, ru in (
+                ("off", "Disabled", "Отключено"), ("daily", "Daily", "Ежедневно"),
+                ("weekly", "Weekly", "Еженедельно"), ("monthly", "Monthly", "Ежемесячно"))])
+            if not period:
+                return
+            stamp = "00:00" if period == "off" else ask("Time in HH:MM", "Время в формате ЧЧ:ММ")
+            if not stamp or not re.fullmatch(r"(?:[01][0-9]|2[0-3]):[0-5][0-9]", stamp):
+                return
+            hours, minutes = map(int, stamp.split(":"))
+            args = ["--value", period, "--seconds", str(hours * 3600 + minutes * 60)]
+        if action == "configure":
+            value = ask("Configuration JSON without passwords", "Конфигурация JSON без паролей")
+            if not value:
+                return
+            args = ["--settings", value]
+        plan = {"init": "plan", "create": "plan", "forget": "retention-plan", "restore": "restore-plan"}.get(action, action)
+        auth = [] if os.geteuid() == 0 else ["--polkit"]
+        result = self.management("backup", plan, *args, *auth, timeout=None)
+        token = result.get("plan_token")
+        self.view(title, json.dumps({k: v for k, v in result.items() if k != "plan_token"}, ensure_ascii=False, indent=2))
+        if token and action != "destinations" and self.ui.confirm(self.tr(
+                "Apply the reviewed backup action?", "Применить проверенное действие резервирования?")):
+            result = self.management("backup", action, *args, "--confirm", token, *auth, timeout=None)
+            self.view(title, json.dumps(result, ensure_ascii=False, indent=2))
+
     def package_updates(self, action):
         if action == "repository":
             title = self.tr("OpiArch repository", "Репозиторий OpiArch")
@@ -518,6 +577,7 @@ class Center:
             ("performance", None, []),
             ("storage", "storage", []),
             ("snapshots", None, []),
+            ("backup", None, []),
             ("network", "network", []),
             ("bootloader", "hardware", []),
             ("appearance", None, []),
@@ -544,6 +604,8 @@ class Center:
                 actions.append(("prepare-storage-image", self.tr("Prepare storage image", "Подготовить образ накопителя")))
             if module == "snapshots":
                 actions.append(("recovery-points", self.tr("Manage recovery points", "Управление точками восстановления")))
+            if module == "backup":
+                actions.append(("backup-manager", self.tr("Manage backups", "Управление резервными копиями")))
             if module == "updates":
                 actions.extend((
                     ("u:check", self.tr("Check for updates", "Проверить обновления")),
@@ -658,6 +720,8 @@ class Center:
                 self.view(self.tr("Hardware clock", "Аппаратные часы"), json.dumps(result, indent=2))
         elif action.startswith("m:"):
             self.managed_view(action[2:])
+        elif action == "backup-manager":
+            self.backup_manager()
         elif action.startswith("u:"):
             self.package_updates(action[2:])
         elif action.startswith("r:"):

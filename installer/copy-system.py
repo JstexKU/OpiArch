@@ -40,6 +40,20 @@ def copy_system(source, destination, source_boot, dest_boot, *, configured=True)
     dst_uuid = run("findmnt", "-n", "-o", "UUID", "--mountpoint", str(destination))
     if not src_uuid or not dst_uuid or src_uuid == dst_uuid:
         raise ValueError("source/destination UUID collision")
+    verify_input(source, configured)
+    # Do not silently flatten nested snapshots/subvolumes.
+    listed = run("btrfs", "subvolume", "list", "-o", str(source)).splitlines()
+    actual = {line.split(" path ", 1)[1] for line in listed if " path " in line}
+    unknown = actual - set(VOLUMES)
+    if not set(VOLUMES) <= actual or any(
+            not (name.startswith("@snapshots/") or re.fullmatch(r"@opiarch-restore-[0-9a-f]{24}", name))
+            for name in unknown):
+        raise ValueError("unexpected/nested source subvolumes; manual migration required")
+    copy_payload(source, destination, source_boot, dest_boot)
+    return src_uuid, dst_uuid
+
+
+def verify_input(source, configured):
     if (source / "@/var/lib/opiarch/setup-complete").is_file() != configured:
         raise ValueError("input does not match the clean/configured scenario")
     # Refuse known private signing-key locations on a supposedly portable source.
@@ -51,15 +65,10 @@ def copy_system(source, destination, source_boot, dest_boot, *, configured=True)
         if (keyring.is_symlink() or secret.is_symlink() or legacy.is_symlink() or legacy.exists()
                 or secret.exists() and (not secret.is_dir() or any(secret.iterdir()))):
             raise ValueError("source contains a user OpenPGP private-key store")
-    # Do not silently flatten nested snapshots/subvolumes. Explicitly refuse
-    # until recursive Btrfs snapshot transfer is supported.
-    listed = run("btrfs", "subvolume", "list", "-o", str(source)).splitlines()
-    actual = {line.split(" path ", 1)[1] for line in listed if " path " in line}
-    unknown = actual - set(VOLUMES)
-    if not set(VOLUMES) <= actual or any(
-            not (name.startswith("@snapshots/") or re.fullmatch(r"@opiarch-restore-[0-9a-f]{24}", name))
-            for name in unknown):
-        raise ValueError("unexpected/nested source subvolumes; manual migration required")
+
+
+def copy_payload(source, destination, source_boot, dest_boot):
+    source, destination, source_boot, dest_boot = map(Path, (source, destination, source_boot, dest_boot))
     for volume in VOLUMES:
         s, d = source / volume, destination / volume
         if not s.is_dir() or s.is_symlink() or not d.is_dir() or d.is_symlink() or any(d.iterdir()):
@@ -74,9 +83,9 @@ def copy_system(source, destination, source_boot, dest_boot, *, configured=True)
                      "--exclude=/run/*", "--exclude=/tmp/*", "--exclude=/boot/*",
                      "--exclude=/home/*", "--exclude=/var/log/*", "--exclude=/var/cache/*",
                      "--exclude=/.snapshots/*"]
-        subprocess.run(["rsync", "-aHAX", "--numeric-ids", "--one-file-system",
+        subprocess.run(["rsync", "-aHAX", "--no-devices", "--no-specials", "--numeric-ids", "--one-file-system",
                         *extra, str(s) + "/", str(d) + "/"], check=True)
-        diff = run("rsync", "-aHAXnc", "--numeric-ids", "--one-file-system",
+        diff = run("rsync", "-aHAXnc", "--no-devices", "--no-specials", "--numeric-ids", "--one-file-system",
                    "--itemize-changes", *extra, str(s) + "/", str(d) + "/")
         if diff:
             raise ValueError("copy verification failed: " + volume)
@@ -87,4 +96,3 @@ def copy_system(source, destination, source_boot, dest_boot, *, configured=True)
     subprocess.run(["rsync", "-rt", *options, str(source_boot) + "/", str(dest_boot) + "/"], check=True)
     if run("rsync", "-rnc", "--itemize-changes", *options, str(source_boot) + "/", str(dest_boot) + "/"):
         raise ValueError("boot copy verification failed")
-    return src_uuid, dst_uuid

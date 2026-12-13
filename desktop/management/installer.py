@@ -11,7 +11,7 @@ import stat
 import subprocess
 import sys
 
-from . import snapshots
+from . import backup, snapshots
 from .core import Error, digest, localized, require_token
 
 STORE = Path("/var/lib/opiarch/install")
@@ -100,7 +100,7 @@ def run(source, output, medium, scenario, size, boot_mib, sha256, token):
     require_token(token)
     directory = store()
     fd = os.open(directory / ".lock", os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
-    with os.fdopen(fd, "w") as lock:
+    with os.fdopen(fd, "w") as lock, snapshots.lock():
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
@@ -108,6 +108,7 @@ def run(source, output, medium, scenario, size, boot_mib, sha256, token):
         reviewed = current(source, output, medium, scenario, size, boot_mib, sha256)
         if digest(reviewed) != token:
             raise Error("STALE_PLAN")
+        backup.before_change("storage", already_locked=True)
         journal = directory / "last-install.json"
         report = {"plan": reviewed, "started_at": snapshots.now(), "state": "confirmed"}
         snapshots.save(journal, report)

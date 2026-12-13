@@ -24,6 +24,7 @@ on:
       - '.github/workflows/image-refresh.yml'
       - 'installer/*engineering*'
       - 'installer/*migration*'
+      - 'installer/backup-recovery.py'
       - 'installer/test-managed-storage.sh'
       - 'installer/copy-system.py'
       - 'tests/test_storage_installer.py'
@@ -116,6 +117,9 @@ jobs:
           if ! git diff --quiet "$PREVIOUS" HEAD -- release/generations.py desktop/management/repository.py tests/test_management_repository.py; then
             echo repository=true >> "$GITHUB_OUTPUT"
           fi
+          if ! git diff --quiet "$PREVIOUS" HEAD -- desktop/management/backup.py installer/backup-recovery.py tests/test_management_backup.py; then
+            echo backup=true >> "$GITHUB_OUTPUT"
+          fi
           if ! git diff --quiet "$PREVIOUS" HEAD -- desktop/management/recovery.py desktop/management/snapshots.py tests/test_management_snapshots.py; then
             echo recovery=true >> "$GITHUB_OUTPUT"
           fi
@@ -167,7 +171,7 @@ jobs:
           test ! -e "$gui/usr/bin/opiarchctl"
           cmp branding/logo.svg "$gui/usr/share/icons/hicolor/scalable/apps/org.opiarch.ControlCenter.svg"
           PYTHONPATH="$management/usr/lib/opiarch" python3 -m management.cli --json modules |
-            jq -e '.ok and .schema_version == 1 and (.data.modules | length == 12)'
+            jq -e '.ok and .schema_version == 1 and (.data.modules | length == 13)'
           ! grep -Eq '^depends=.*(gtk4|libadwaita|python-gobject)' packaging/opiarch-management/PKGBUILD
       - name: Real isolated Pacman migration with signed test packages
         run: |
@@ -190,6 +194,13 @@ jobs:
         run: |
           sudo apt-get install -y --no-install-recommends btrfs-progs dosfstools
           sudo env OPIARCH_TEST_BTRFS=1 python3 tests/test_management_snapshots.py -v
+      - name: Verify encrypted backup, isolated SFTP and recovery image
+        if: steps.refresh.outputs.backup == 'true' || github.ref_name == 'main'
+        run: |
+          sudo apt-get install -y --no-install-recommends restic btrfs-progs dosfstools gdisk rsync openssh-server
+          sudo install -d -m 755 /run/sshd
+          sudo env OPIARCH_TEST_BACKUP_SFTP=1 /usr/bin/python3 tests/test_management_backup.py -v
+          sudo env GITHUB_ACTIONS=true bash installer/test-managed-storage.sh --backup
       - name: Verify the storage installer on disposable loop images
         if: steps.refresh.outputs.storage_installer == 'true'
         run: |

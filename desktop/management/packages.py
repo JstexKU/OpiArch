@@ -45,7 +45,7 @@ MESSAGES = {
     "TRANSACTION": ("Inspect the Pacman log and retry after correcting the transaction error.",
                     "Проверьте журнал Pacman и повторите после устранения ошибки транзакции."),
 }
-STAGES = {"refresh", "download", "keyring", "signatures", "install", "hooks", "configure"}
+STAGES = {"refresh", "download", "keyring", "signatures", "install", "hooks", "configure", "backup_copy", "backup_verify"}
 
 
 def failure(reason, code="PRECONDITION_FAILED", repository=None):
@@ -425,7 +425,9 @@ def authorize(argv, progress_sink=None, interactive=False):
             raise failure(reason, repository=repository)
         if last in MESSAGES:
             raise failure(last)
-        from . import boot_edid, installer, performance, repository, rtc, snapshots
+        from . import backup, boot_edid, installer, performance, repository, rtc, snapshots
+        if last in backup.REASONS:
+            backup.fail(last)
         if last in repository.REASONS:
             raise repository.failure(last)
         if last in snapshots.DETAILS:
@@ -466,9 +468,10 @@ def apply_privileged(token):
     require_token(token)
     if os.geteuid() != 0:
         raise Error("NOT_AUTHORIZED")
-    from . import snapshots
+    from . import backup, snapshots
     with snapshots.lock():
         reviewed = prepare_transaction(token=token)
+        backup.before_change("update", already_locked=True)
         with snapshots.checkpoint("before_update", already_locked=True) as audit:
             from . import repository
             if (not audit.get("snapshot_id") and repository.CONFIG.exists()

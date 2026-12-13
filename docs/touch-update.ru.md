@@ -77,12 +77,12 @@ sudo pacman-key --lsign-key "$FPR"
 подпись каждого пакета независимо от локальных параметров зеркал.
 
 ```bash
-sudo pacman-key --verify opiarch-management-0.1.0-12-any.pkg.tar.zst.sig
-sudo pacman-key --verify opiarch-control-center-0.1.0-10-any.pkg.tar.zst.sig
+sudo pacman-key --verify opiarch-management-0.1.0-13-any.pkg.tar.zst.sig
+sudo pacman-key --verify opiarch-control-center-0.1.0-11-any.pkg.tar.zst.sig
 AP=AP6256/opiarch-firmware-ap6256-0.1.d1d1061dc4275766-1-any.pkg.tar.zst
 sudo pacman-key --verify "$AP.sig"
 sudo /usr/bin/python -I scripts/migrate-management.py install \
-  ./opiarch-management-0.1.0-12-any.pkg.tar.zst ./opiarch-control-center-0.1.0-10-any.pkg.tar.zst
+  ./opiarch-management-0.1.0-13-any.pkg.tar.zst ./opiarch-control-center-0.1.0-11-any.pkg.tar.zst
 sudo /usr/bin/python -I scripts/migrate-management.py firmware-private "$AP"
 pacman -Q opiarch-management opiarch-control-center opiarch-firmware-ap6256
 (cd /usr/lib/firmware/brcm && sha256sum -c "$HOME/opiarch-touch-update/firmware/confirmed.sha256")

@@ -42,3 +42,8 @@ for unit in opiarch-update-check.service opiarch-update-daily.timer opiarch-upda
     install -Dm644 "$layer/$unit" "$root/usr/lib/systemd/user/$unit"
 done
 install -Dm644 "$layer/50-opiarch-update-check.preset" "$root/usr/lib/systemd/user-preset/50-opiarch-update-check.preset"
+install -Dm755 "$layer/manage-backup" "$root/usr/lib/opiarch/manage-backup"
+for unit in opiarch-backup.service opiarch-backup.timer; do
+    install -Dm644 "$layer/$unit" "$root/usr/lib/systemd/system/$unit"
+done
+install -Dm644 "$layer/51-opiarch-backup.preset" "$root/usr/lib/systemd/system-preset/51-opiarch-backup.preset"

@@ -8,6 +8,7 @@ import re
 import shutil
 import tempfile
 
+from . import backup as external_backup
 from . import edid, recovery, snapshots as s
 from .core import Error, command, digest, localized, require_token
 
@@ -155,7 +156,7 @@ def run(action, device=None, data=None, token=None):
         _, _, reviewed, _ = current(action, device, data)
         return reviewed | {"plan_token": digest(reviewed)}
     require_token(token)
-    with s.lock(), s.pacman_idle():
+    with s.lock(), external_backup.guard("boot"), s.pacman_idle():
         conf, updated, reviewed, record = current(action, device, data)
         if digest(reviewed) != token:
             raise Error("STALE_PLAN")

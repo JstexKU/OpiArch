@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from pathlib import Path
 import os
 
-from . import appearance, boot_edid, connectivity, desktop, installer, devices, diagnostics, display, edid, media, monitor_config, packages, performance, regional, repository, rtc, snapshots, system
+from . import appearance, backup, boot_edid, connectivity, desktop, installer, devices, diagnostics, display, edid, media, monitor_config, packages, performance, regional, repository, rtc, snapshots, system
 from .core import Error, SCHEMA_VERSION, VERSION, localized
 
 
@@ -15,6 +15,7 @@ SEARCH = {
     "performance": ("CPU GPU governor thermal temperature ZRAM swap power", "температура регулятор питание память подкачка"),
     "storage": ("disk microSD NVMe eMMC USB filesystem migration", "диск раздел файловая система перенос"),
     "snapshots": ("Btrfs backup restore rollback subvolumes", "резервирование откат восстановление подтома"),
+    "backup": ("external backup restic usb sftp disaster recovery", "внешние резервные копии usb sftp восстановление"),
     "network": ("Wi-Fi wifi Bluetooth Ethernet SSH DNS route IP MAC", "вайфай блютуз подключение маршруты адрес"),
     "bootloader": ("U-Boot SPI NOR firmware recovery", "прошивка загрузчик восстановление"),
     "appearance": ("wallpaper theme greeting Fastfetch font", "обои тема приветствие шрифт"),
@@ -77,6 +78,10 @@ MODULES = {mod.id: mod for mod in (
            extra=(("install-plan", "admin"), ("install-apply", "admin"), ("install-report", "admin"))),
     Module("snapshots", "Snapshots and recovery", "Снимки и восстановление", snapshots.status,
            extra=(("plan", "read-only"), ("create", "admin"), ("apply", "admin"), ("refresh-recovery", "admin"))),
+    Module("backup", "External backup", "Внешнее резервирование", backup.status,
+           extra=(("profiles", "read-only"), *((name, "admin") for name in
+                  ("plan", "destinations", "init", "create", "list", "browse", "verify", "restore-plan",
+                   "restore", "protect", "unprotect", "retention-plan", "forget", "prune", "schedule", "history", "configure")))),
     Module("network", "Network and connectivity", "Сеть и подключения", devices.network,
            extra=(("scan", "read-only"), ("plan-bluetooth", "read-only"), ("apply-bluetooth", "root"))),
     Module("bootloader", "Bootloader and firmware", "Загрузчик и микропрограммы", devices.bootloader,
@@ -130,6 +135,11 @@ def dispatch(module, action, options):
             return packages.changelog(**options)
         if action == "apply":
             return packages.apply(**options)
+    if module == "backup":
+        if "settings" in options:
+            options = options.copy()
+            options["configuration"] = options.pop("settings")
+        return backup.request(action, **options)
     if module == "storage" and action in {"install-plan", "install-apply", "install-report"}:
         return installer.request(action, **options)
     if module == "snapshots":

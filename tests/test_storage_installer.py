@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
+from contextlib import nullcontext
 from pathlib import Path
 import importlib.util
 import os
@@ -40,6 +41,7 @@ class StorageInstaller(unittest.TestCase):
             source.chmod(0o400)
             params = ("source.img", "out.img", "nvme", "configured", 4, 512, "1" * 64)
             with patch.object(installer, "store", return_value=folder), patch.object(installer.shutil, "which", return_value="ok"), \
+                 patch.object(installer.snapshots, "lock", side_effect=nullcontext), \
                  patch.object(installer.os, "geteuid", return_value=os.geteuid()), \
                  patch.object(installer.shutil, "disk_usage", return_value=type("Usage", (), {"free": 6*installer.GIB})()), \
                  patch.object(installer.stat, "S_ISREG", wraps=installer.stat.S_ISREG):

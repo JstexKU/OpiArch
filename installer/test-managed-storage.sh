@@ -71,20 +71,56 @@ for dtb in rk3566-orangepi-3b-v2.1 rk3566-orangepi-3b-v2.1-pciefix; do echo synt
 printf '#!/usr/bin/env bash\ntest "$1" = -l && cat -- "$2"\n' > "$work/bin/lsinitcpio"
 chmod +x "$work/bin/lsinitcpio"
 export PATH="$work/bin:$PATH"
+from_backup=false
+if [[ "${1:-}" == --backup ]]; then
+    from_backup=true
+    mkdir "$work/restic" "$work/staging" "$work/extracted"
+    mkdir "$work/staging/tree"
+    rsync -a "$root/" "$work/staging/tree/@/"
+    rsync -a "$top/@home/" "$work/staging/tree/@home/"
+    mkdir "$work/staging/tree/"{@log,@cache,@snapshots}
+    rsync -a "$boot/" "$work/staging/boot/"
+    python3 - "$ru" "$bu" "$work/staging" <<'PY_BACKUP'
+import hashlib
+import json
+from pathlib import Path
+import sys
+ru, bu, target = sys.argv[1:]
+base = Path(target)
+files = {str(f.relative_to(base / "boot")): hashlib.sha256(f.read_bytes()).hexdigest()
+         for f in (base / "boot").rglob("*") if f.is_file()}
+(base / "checkpoint.json").write_text(json.dumps({"schema": 1, "profile": "complete",
+    "root_volume": "@", "root_uuid": ru, "boot_uuid": bu, "boot_files": files}))
+PY_BACKUP
+    printf '%s\n' fixture-only-passphrase > "$work/secret"
+    restic=(restic --no-cache -r "$work/restic" --password-file "$work/secret")
+    "${restic[@]}" init
+    "${restic[@]}" backup --tag opiarch,complete "$work/staging"
+    "${restic[@]}" check --read-data
+    "${restic[@]}" restore latest --verify --target "$work/extracted"
+    restored="$work/extracted$work/staging"
+    diff -qr "$work/staging" "$restored"
+fi
 umount "$boot"
 umount "$top"
 losetup -d "$loop"
 loop=
 sha256sum "$image" > "$work/source.sha256"
 checksum=$(cut -d' ' -f1 "$work/source.sha256")
-wrong=$(printf '%064d' 0)
-if bash installer/migrate-offline-image.sh nvme "$image" "$result" 3 --confirm-new-image \
-    --reuse-initramfs configured 512 "$wrong"; then exit 1; fi
-test ! -e "$result"
-bash installer/migrate-offline-image.sh nvme "$image" "$result" 3 --confirm-new-image \
-    --reuse-initramfs configured 512 "$checksum"
-if bash installer/migrate-offline-image.sh nvme "$image" "$result" 3 --confirm-new-image \
-    --reuse-initramfs configured 512 "$checksum"; then exit 1; fi
+if "$from_backup"; then
+    restored_sha=$(sha256sum "$restored/checkpoint.json" | cut -d' ' -f1)
+    bash installer/migrate-offline-image.sh nvme "$restored" "$result" 3 --confirm-new-image \
+        --from-backup configured 512 "$restored_sha"
+else
+    wrong=$(printf '%064d' 0)
+    if bash installer/migrate-offline-image.sh nvme "$image" "$result" 3 --confirm-new-image \
+        --reuse-initramfs configured 512 "$wrong"; then exit 1; fi
+    test ! -e "$result"
+    bash installer/migrate-offline-image.sh nvme "$image" "$result" 3 --confirm-new-image \
+        --reuse-initramfs configured 512 "$checksum"
+    if bash installer/migrate-offline-image.sh nvme "$image" "$result" 3 --confirm-new-image \
+        --reuse-initramfs configured 512 "$checksum"; then exit 1; fi
+fi
 sha256sum -c "$work/source.sha256"
 sgdisk --verify "$result"
 attach "$result"
@@ -92,6 +128,7 @@ mount -o ro,subvolid=5,rescue=nologreplay "${loop}p2" "$top"
 mount -o ro "${loop}p1" "$boot"
 new=$(blkid -s UUID -o value "${loop}p2")
 test "$new" != "$ru"
+test "$(blkid -s UUID -o value "${loop}p1")" != "$bu"
 grep -q "root=UUID=$new" "$boot/extlinux/extlinux.conf"
 ! grep -qE 'recovery-|@opiarch-restore-' "$boot/extlinux/extlinux.conf"
 grep -q "UUID=$new /home" "$top/@/etc/fstab"

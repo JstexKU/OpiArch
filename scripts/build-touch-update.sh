@@ -22,7 +22,12 @@ PACMAN="$work/pacman-query" bash "$repo/scripts/package-management.sh" build "$o
 for path in scripts/migrate-management.py scripts/sign-touch-update.sh \
     packaging/management-alpha-overlays.json firmware/confirmed.sha256 \
     firmware/build-ap6256-package.sh firmware/prepare-local-package.py firmware/verify-ap6256-package.py \
-    docs/touch-update.md docs/touch-update.ru.md docs/installation.md docs/installation.ru.md; do
+    docs/touch-update.md docs/touch-update.ru.md docs/installation.md docs/installation.ru.md \
+    docs/backup.md docs/backup.ru.md \
+    installer/backup-recovery.py installer/migrate-offline-image.sh installer/copy-system.py \
+    installer/migration-target.py installer/image-layout.py bootloader/opiarch-boot.py \
+    desktop/management/__init__.py desktop/management/backup.py desktop/management/core.py \
+    desktop/management/packages.py desktop/management/snapshots.py; do
     install -Dm644 "$repo/$path" "$out/$path"
 done
 (

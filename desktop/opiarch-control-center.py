@@ -446,6 +446,47 @@ RU = {
     "Mtd": "MTD",
     "Btrfs": "Btrfs",
     "Bluetooth": "Bluetooth",
+    "Backup protection": "Защита резервными копиями",
+    "Enabled": "Включено",
+    "Configure external backup": "Настроить внешнее резервирование",
+    "Choose a profile and destination. Provision the private credential file separately.": "Выберите профиль и хранилище. Отдельно подготовьте закрытый файл пароля.",
+    "Destination path or SFTP URL": "Каталог назначения или адрес SFTP",
+    "Mount point": "Точка монтирования",
+    "Mount UUID or network source": "UUID раздела или адрес сетевого ресурса",
+    "Private restore directory": "Закрытый каталог восстановления",
+    "Custom directories, separated by commas": "Каталоги пользовательского профиля через запятую",
+    "External backup configuration": "Настройка внешнего резервирования",
+    "Initialize encrypted repository": "Создать зашифрованный репозиторий",
+    "Create external backup": "Создать внешнюю копию",
+    "List backups": "Список резервных копий",
+    "Verify backup repository": "Проверить репозиторий резервных копий",
+    "Backup history": "История резервирования",
+    "Review retention": "Проверить политику хранения",
+    "Last successful backup": "Последняя успешная копия",
+    "Last backup error": "Последняя ошибка резервирования",
+    "Next backup": "Следующая копия",
+    "Backup schedule": "Расписание резервирования",
+    "Time in HH:MM": "Время в формате ЧЧ:ММ",
+    "Monthly": "Ежемесячно",
+    "Copying to the encrypted repository…": "Копирование в зашифрованный репозиторий…",
+    "Checking the recorded backup…": "Проверка записанной резервной копии…",
+    "Review backup action": "Проверить действие с резервной копией",
+    "Inspect or restore backup": "Просмотреть или восстановить копию",
+    "Snapshot ID": "Идентификатор копии",
+    "Archived file or directory": "Архивный файл или каталог",
+    "Use a full snapshot identifier and path from the archive listing.": "Укажите полный идентификатор копии и путь из списка содержимого.",
+    "Backup tool or configuration missing": "Требуется инструмент резервирования или настройки",
+    "Browse archive": "Просмотреть архив",
+    "Restore to a new directory": "Восстановить в новый каталог",
+    "Repository may share the source device.": "Репозиторий может находиться на одном накопителе с источником.",
+    "System backup": "Системная копия",
+    "Home backup": "Копия домашних каталогов",
+    "Complete backup": "Полная копия",
+    "Custom backup": "Выбранные каталоги",
+    "Keep a backup": "Защитить копию",
+    "Remove expired backups": "Удалить истёкшие копии",
+    "Free backup repository space": "Освободить место в репозитории",
+    "Review repository": "Проверить хранилище",
     "System snapshots keep user data separate. Keep an independent backup.": "Системные снимки отделены от пользовательских данных. Храните отдельную резервную копию.",
     "Snapshot name": "Название снимка",
     "Create recovery point": "Создать точку восстановления",
@@ -614,6 +655,8 @@ class App(Adw.Application):
                     "validation": "Checking source image…", "partitioning": "Partitioning disposable image…",
                     "filesystems": "Creating filesystems…", "copying": "Copying and comparing files…",
                     "boot_configuration": "Configuring boot…", "verification": "Verifying destination…",
+                    "backup_copy": "Copying to the encrypted repository…",
+                    "backup_verify": "Checking the recorded backup…",
                 }
                 progress = getattr(self, "operation_progress", None)
                 pending = {"finished": False}
@@ -852,6 +895,8 @@ class App(Adw.Application):
             self.update_controls(page, data)
         elif name == "snapshots":
             self.snapshot_controls(page, data)
+        elif name == "backup":
+            self.backup_controls(page, data)
         elif name == "about":
             lang = self.language()
             for title, key in (("Repository", "repository"), ("Documentation", "documentation"), ("Roadmap", "roadmap")):
@@ -1972,6 +2017,143 @@ class App(Adw.Application):
         self.notice(self.tr("Hardware clock verified.") if result else error)
         if result:
             self.refresh_module("regional")
+
+    def backup_controls(self, page, data):
+        tr = self.tr
+        profile_ids = ("system", "home", "complete", "custom")
+        profile_labels = ("System backup", "Home backup", "Complete backup", "Custom backup")
+        group = Adw.PreferencesGroup(title=tr("Backup protection"))
+        page.append(group)
+        self.row(group, tr("Backup schedule"), tr("Enabled") if data["scheduled"] else tr("Disabled"))
+        for label, key in (("Last successful backup", "last_success"), ("Last backup error", "last_error"),
+                           ("Next backup", "next_run")):
+            if data.get(key):
+                self.row(group, tr(label), data[key])
+        feedback = self.label("")
+        page.append(feedback)
+
+        def run(args, finish=None):
+            if self.busy:
+                return
+            self.set_busy(True)
+            self.operation_progress = feedback.set_text
+            feedback.set_text(tr("Working…"))
+
+            def completed(result, error):
+                self.operation_progress = None
+                self.set_busy(False)
+                feedback.set_text(error)
+                if result is not None:
+                    if finish:
+                        finish(result)
+                    else:
+                        self.notice(self.format_data(result))
+
+            self.query(["backup", *args, "--polkit"], completed)
+
+        def confirm(operation, reviewed, args=()):
+            details = self.format_data({k: v for k, v in reviewed.items() if k != "plan_token"})
+            if reviewed.get("destination", {}).get("separate_device") is False:
+                details += "\n" + tr("Repository may share the source device.")
+            self.prompt("Review backup action", details, lambda: run(
+                [operation, *args, "--confirm", reviewed["plan_token"]],
+                lambda result: (self.refresh_module("backup"), self.notice(self.format_data(result)))))
+
+        def configure():
+            fields = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+            profiles = Gtk.DropDown.new_from_strings([tr(name) for name in profile_labels])
+            profiles.set_selected(2)
+            fields.append(profiles)
+
+            def field(label, default=""):
+                entry = Gtk.Entry(placeholder_text=tr(label), text=default)
+                fields.append(entry)
+                return entry
+
+            dest = field("Destination path or SFTP URL")
+            mount = field("Mount point")
+            identity = field("Mount UUID or network source")
+            target = field("Private restore directory", "/var/lib/opiarch/backup-restore")
+            custom = field("Custom directories, separated by commas")
+
+            def review():
+                settings = {"profile": profile_ids[profiles.get_selected()], "destination": dest.get_text(),
+                            "mount": mount.get_text() or None, "mount_identity": identity.get_text() or None,
+                            "password_file": "/etc/opiarch/backup-credentials/password",
+                            "restore_directory": target.get_text(),
+                            "paths": [p.strip() for p in custom.get_text().split(",") if p.strip()]}
+                args = ["--settings", json.dumps(settings)]
+                run(["configure", *args], lambda result: confirm("configure", result, args))
+
+            self.prompt("Configure external backup",
+                        "Choose a profile and destination. Provision the private credential file separately.",
+                        review, fields)
+
+        if data["available"]:
+            self.module_button(page, "Configure external backup", configure)
+        if not data["available"] or not data["configured"]:
+            page.append(self.label(tr("Backup tool or configuration missing")))
+            return
+        self.module_button(page, "Review repository", lambda: run(["destinations"]))
+        for operation, title in (("init", "Initialize encrypted repository"), ("create", "Create external backup")):
+            self.module_button(page, title, lambda op=operation: run(
+                ["plan"], lambda result: confirm(op, result)))
+        for operation, title in (("list", "List backups"), ("verify", "Verify backup repository"),
+                                 ("history", "Backup history"), ("retention-plan", "Review retention")):
+            self.module_button(page, title, lambda op=operation: run([op]))
+        self.module_button(page, "Remove expired backups", lambda: run(
+            ["retention-plan"], lambda result: confirm("forget", result)))
+        self.module_button(page, "Free backup repository space", lambda: run(
+            ["prune"], lambda result: confirm("prune", result)))
+
+        def inspect():
+            fields = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+            ident = Gtk.Entry(placeholder_text=tr("Snapshot ID"), max_length=64)
+            path = Gtk.Entry(placeholder_text=tr("Archived file or directory"))
+            fields.append(ident)
+            fields.append(path)
+
+            def select(operation):
+                args = ["--snapshot", ident.get_text()]
+                if path.get_text():
+                    args += ["--path", path.get_text()]
+                if operation == "browse":
+                    run([operation, *args])
+                else:
+                    if operation == "protect":
+                        args = args[:2]
+                    plan = "restore-plan" if operation == "restore" else operation
+                    run([plan, *args], lambda result: confirm(operation, result, args))
+
+            dialog = self.dialog(tr("Inspect or restore backup"),
+                                 tr("Use a full snapshot identifier and path from the archive listing."), fields)
+            for operation, label in (("browse", "Browse archive"), ("restore", "Restore to a new directory"),
+                                     ("protect", "Keep a backup"), ("cancel", "Cancel")):
+                dialog.add_response(operation, tr(label))
+            dialog.set_close_response("cancel")
+            dialog.connect("response", lambda _, op: select(op) if op != "cancel" else None)
+            dialog.present()
+
+        def schedule():
+            fields = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+            periods = ("off", "daily", "weekly", "monthly")
+            period = Gtk.DropDown.new_from_strings([tr(word) for word in ("Disabled", "Daily", "Weekly", "Monthly")])
+            clock = Gtk.Entry(placeholder_text=tr("Time in HH:MM"), text="03:00", max_length=5)
+            fields.append(period)
+            fields.append(clock)
+
+            def selected():
+                if not re.fullmatch(r"(?:[01][0-9]|2[0-3]):[0-5][0-9]", clock.get_text()):
+                    self.notice(tr("Time in HH:MM"))
+                    return
+                hours, minutes = map(int, clock.get_text().split(":"))
+                args = ["--value", periods[period.get_selected()], "--seconds", str(hours * 3600 + minutes * 60)]
+                run(["schedule", *args], lambda result: confirm("schedule", result, args))
+
+            self.prompt("Backup schedule", "Time in HH:MM", selected, fields)
+
+        self.module_button(page, "Inspect or restore backup", inspect)
+        self.module_button(page, "Backup schedule", schedule)
 
     def snapshot_controls(self, page, data):
         tr = self.tr

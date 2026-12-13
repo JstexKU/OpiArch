@@ -40,6 +40,8 @@ class GtkSmoke(unittest.TestCase):
                 from management.registry import MODULES
                 app.has_management = True
                 fake["modules"] = {"modules": [module.metadata() for module in MODULES.values()]}
+                fake["backup"] = {"available": True, "configured": True, "scheduled": False,
+                                  "last_success": "2026-01-01T10:00:00+00:00"}
                 fake["performance"] = {"cpu_usage_percent": 25, "load_average": [0.1]}
                 fake["diagnostics"] = {"redacted": True}
                 fake["appearance"] = {"wallpapers": {}, "touchscreens": [], "outputs": [],
@@ -55,7 +57,7 @@ class GtkSmoke(unittest.TestCase):
                     GLib.MainContext.default().iteration(False)
                 self.assertEqual(app.window.get_title(), ui.translator(lang)("OpiArch Control Center"))
                 self.assertEqual(app.choice.get_selected(), 1)
-                self.assertEqual(app.stack.get_pages().get_n_items(), 12 if app.has_management else 2)
+                self.assertEqual(app.stack.get_pages().get_n_items(), 13 if app.has_management else 2)
                 app.window.set_default_size(360, 600)
                 app.plan(False)
                 self.assertIn("fish", app.summary.get_text())
@@ -98,6 +100,10 @@ class GtkSmoke(unittest.TestCase):
                         app.stack.set_visible_child_name(module)
                         first = app.pages[module].get_first_child()
                         self.assertIsNotNone(first.get_next_sibling())
+                    for width, height in ((960, 540), (1024, 600)):
+                        app.window.set_default_size(width, height)
+                        app.stack.set_visible_child_name("backup")
+                        self.assertIsNotNone(app.pages["backup"].get_first_child())
                     app.stack.set_visible_child_name("diagnostics")
                     self.assertIsNone(app.timer)
                     self.assertIsNotNone(app.pages["diagnostics"].get_first_child())

@@ -167,3 +167,7 @@ NVMe/eMMC write, shared-partition preservation and boot acceptance remain gates.
 ## Signed package channels
 
 OPI-018 adds signed generation staging and a managed Pacman repository. The owner publishes the first generation and enrolls the signing key. [Signed package channels](docs/package-repository.md)
+
+## External backups
+
+OPI-019 adds encrypted Restic repositories and prepares new offline images from verified backups. Physical boot of a recovered device awaits acceptance. [Guide](docs/backup.md).
