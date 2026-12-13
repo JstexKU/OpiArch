@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-only
+# Public packages and migration tooling only. Signing is a separate owner action.
+set -euo pipefail
+test "$#" = 1
+repo=$(cd -- "$(dirname -- "$0")/.." && pwd)
+out=$(realpath -m -- "$1")
+test ! -e "$out"
+mkdir -- "$out"
+work=$(mktemp -d)
+trap 'rm -rf -- "$work"' EXIT
+cp /etc/makepkg.conf "$work/makepkg.conf"
+printf '\nPKGEXT=.pkg.tar.zst\n' >> "$work/makepkg.conf"
+mkdir -p "$work/pacman-db/local"
+printf '[options]\nArchitecture = auto\nSigLevel = Required TrustedOnly\n' > "$work/pacman.conf"
+cat > "$work/pacman-query" <<'SH'
+#!/usr/bin/env bash
+exec /usr/bin/pacman --config "${0%/*}/pacman.conf" --dbpath "${0%/*}/pacman-db" "$@"
+SH
+chmod 700 "$work/pacman-query"
+PACMAN="$work/pacman-query" bash "$repo/scripts/package-management.sh" build "$out" "$work/makepkg.conf"
+for path in scripts/migrate-management.py scripts/sign-touch-update.sh \
+    packaging/management-alpha-overlays.json firmware/confirmed.sha256 \
+    firmware/build-ap6256-package.sh firmware/prepare-local-package.py firmware/verify-ap6256-package.py \
+    docs/touch-update.md docs/touch-update.ru.md; do
+    install -Dm644 "$repo/$path" "$out/$path"
+done
+(
+    cd "$out"
+    python3 - "$(git -C "$repo" rev-parse HEAD)" <<'PY'
+import json
+from pathlib import Path
+import subprocess
+import sys
+
+packages = {}
+for path in sorted(Path(".").glob("*.pkg.tar.zst")):
+    raw = subprocess.check_output(["bsdtar", "-xOf", str(path), ".PKGINFO"], text=True)
+    metadata = dict(line.split(" = ", 1) for line in raw.splitlines() if " = " in line)
+    name, version = metadata["pkgname"], metadata["pkgver"]
+    if name in packages or metadata["arch"] != "any" or path.name != f"{name}-{version}-any.pkg.tar.zst":
+        raise SystemExit("Unexpected package")
+    packages[name] = {"version": version, "filename": path.name}
+if set(packages) != {"opiarch-management", "opiarch-control-center"}:
+    raise SystemExit("Unexpected public package set")
+Path("build.json").write_text(json.dumps({"schema": 1, "source_commit": sys.argv[1],
+                                         "packages": packages}, indent=2) + "\n")
+PY
+    find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
+    sha256sum -c SHA256SUMS
+    cat SHA256SUMS
+)

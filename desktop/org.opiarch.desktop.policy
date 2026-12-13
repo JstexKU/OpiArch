@@ -49,4 +49,12 @@
     <defaults><allow_any>no</allow_any><allow_inactive>no</allow_inactive><allow_active>auth_admin</allow_active></defaults>
     <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/opiarch/sync-rtc</annotate>
   </action>
+  <action id="org.opiarch.appearance.boot-edid">
+    <description>Change the OpiArch boot display override</description>
+    <description xml:lang="ru">Изменить подмену EDID при загрузке OpiArch</description>
+    <message>Administrator authentication is required to change Extlinux and the display initramfs</message>
+    <message xml:lang="ru">Для изменения Extlinux и initramfs дисплея нужна авторизация администратора</message>
+    <defaults><allow_any>no</allow_any><allow_inactive>no</allow_inactive><allow_active>auth_admin</allow_active></defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/opiarch/manage-boot-edid</annotate>
+  </action>
 </policyconfig>

@@ -6,7 +6,7 @@ import shutil
 import sys
 
 sys.path.insert(0, "/usr/lib/opiarch")
-from management import snapshots as s
+from management import boot_edid, snapshots as s
 from management.core import Error, command
 
 try:
@@ -21,6 +21,8 @@ try:
     active_splash = False
     if path.is_file():
         _, entries = s.extlinux(s.asset(s.BOOT, "extlinux/extlinux.conf").read_text())
+        if boot_edid.LABEL in entries:
+            sys.exit("Remove the OpiArch boot EDID override before updating boot packages.")
         active_splash = any(entry.get("INITRD") == "/initramfs-opiarch-splash.img" for entry in entries.values())
     if active_splash:
         current = s.asset(s.BOOT, "/initramfs-opiarch-splash.img")

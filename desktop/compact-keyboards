@@ -1,0 +1,122 @@
+#!/usr/bin/python -I
+# SPDX-License-Identifier: GPL-3.0-only
+"""Generate process-scoped layout overlays from the installed shell resources."""
+from pathlib import Path
+import struct
+import sys
+import xml.etree.ElementTree as ET
+
+
+def resource_bytes(executable, section, name):
+    from gi.repository import Gio, GLib
+    with executable.open("rb") as stream:
+        elf = stream.read(64)
+        if elf[:6] != b"\x7fELF\x02\x01" or len(elf) != 64:
+            raise ValueError("Unsupported shell resource format")
+        offset = struct.unpack_from("<Q", elf, 40)[0]
+        size, count, strings = struct.unpack_from("<HHH", elf, 58)
+        if size != 64 or not 0 < count <= 4096 or strings >= count:
+            raise ValueError("Invalid ELF section table")
+        stream.seek(offset)
+        table = [struct.unpack("<IIQQQQIIQQ", stream.read(size)) for _ in range(count)]
+        string_offset, string_size = table[strings][4:6]
+        if string_size > 1024**2:
+            raise ValueError("Oversized string table")
+        stream.seek(string_offset)
+        names = stream.read(string_size)
+        for row in table:
+            if names[row[0]:].split(b"\0", 1)[0].decode("ascii") == section:
+                offset, size = row[4:6]
+                if not 0 < size <= 32 * 1024**2:
+                    raise ValueError("Oversized shell resource")
+                stream.seek(offset)
+                payload = Gio.Resource.new_from_data(GLib.Bytes.new(stream.read(size)))
+                return payload.lookup_data(name, Gio.ResourceLookupFlags.NONE).get_data()
+    raise ValueError("Missing shell resource")
+
+
+def gdm_keyboard(data):
+    source = data.decode()
+    original = """        if (monitor.width > monitor.height)
+            this.height = monitor.height / 3;
+        else
+            this.height = monitor.height / 4;
+
+        this.height = Math.clamp(this.height, minHeight, monitor.height / 2);"""
+    compact = """        if (Main.sessionMode.isGreeter && monitor.height <= 600) {
+            const preferred = Math.floor(monitor.height * 0.46);
+            this.height = Math.min(Math.max(preferred, minHeight), Math.floor(monitor.height / 2));
+            return;
+        }
+
+"""
+    if source.count(original) != 1:
+        raise ValueError("Unsupported GNOME Shell keyboard layout")
+    return source.replace(original, compact + original).encode()
+
+
+def phosh_unlock(data):
+    root = ET.fromstring(data)
+    for widget, values in {
+        "box_unlock": {"margin-top": "16", "spacing": "6"},
+        "entry_pin": {"margin-top": "4", "margin-bottom": "4"},
+        "keypad": {"margin-top": "4", "margin-bottom": "4"},
+    }.items():
+        item = root.find(f".//object[@id='{widget}']")
+        if item is None:
+            raise ValueError("Unsupported Phosh unlock layout")
+        for key, value in values.items():
+            prop = item.find(f"./property[@name='{key}']")
+            if prop is None:
+                raise ValueError("Unknown Phosh unlock spacing")
+            prop.text = value
+    return ET.tostring(root, encoding="utf-8", xml_declaration=True)
+
+
+def phosh_css(data):
+    return data + b"""
+phosh-lockscreen phosh-keypad button { min-height: 36px; padding: 6px; }
+phosh-lockscreen phosh-keypad label.digit { font-size: 150%; }
+phosh-lockscreen button.pin-submit,
+phosh-lockscreen button.pin-submit:active,
+phosh-lockscreen button.pin-submit:hover,
+phosh-lockscreen button.pin-submit:focus { padding: 6px 26px; }
+"""
+
+
+def prepare(mode, destination):
+    if mode == "gdm":
+        candidates = sorted(Path("/usr/lib/gnome-shell").glob("libshell-*.so"))
+        if len(candidates) != 1:
+            raise ValueError("Expected one GNOME Shell library")
+        payload = {"keyboard.js": gdm_keyboard(resource_bytes(
+            candidates[0], ".gresource.shell_js_resources", "/org/gnome/shell/ui/keyboard.js"))}
+    elif mode == "phosh":
+        binary = Path("/usr/lib/phosh/phosh")
+        def read(name):
+            return resource_bytes(binary, ".gresource.phosh", "/mobi/phosh/" + name)
+        payload = {"ui/lockscreen.ui": phosh_unlock(read("ui/lockscreen.ui")),
+                   "stylesheet/common.css": phosh_css(read("stylesheet/common.css"))}
+    else:
+        raise ValueError("Unknown shell")
+    for name, data in payload.items():
+        path = destination / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(data)
+
+
+if __name__ == "__main__":
+    if len(sys.argv) != 3 or sys.argv[1] not in {"phosh", "gdm"}:
+        sys.exit(2)
+    mode, directory = sys.argv[1:]
+    destination = Path(directory)
+    expected = ("keyboard.js",) if mode == "gdm" else ("ui/lockscreen.ui", "stylesheet/common.css")
+    try:
+        # Never leave output from an earlier vendor version active on fallback.
+        for name in expected:
+            (destination / name).unlink(missing_ok=True)
+        prepare(mode, destination)
+    except (ImportError, OSError, ValueError, RuntimeError, struct.error, ET.ParseError) as error:
+        for name in expected:
+            (destination / name).unlink(missing_ok=True)
+        print("OpiArch compact keyboard overlay unavailable:", error, file=sys.stderr)

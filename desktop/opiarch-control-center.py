@@ -19,11 +19,17 @@ MANAGEMENT = "/usr/bin/opiarchctl"
 RU = {
     "Samples every 4 seconds · last 72 seconds": "Интервал 4 секунды · последние 72 секунды",
     "Minimum / maximum": "Минимум / максимум",
+    "B/s": "Б/с", "KiB/s": "КиБ/с", "MiB/s": "МиБ/с", "MHz": "МГц",
     "Configure display": "Настроить дисплей", "Preview display settings": "Проверить настройки дисплея",
     "Keep display settings": "Сохранить настройки дисплея",
     "The previous settings return after 20 seconds unless you keep these changes.": "Если не сохранить изменения, через 20 секунд вернутся прежние настройки.",
     "Main display": "Основной дисплей",
     "Import EDID profile": "Импортировать профиль EDID", "EDID profile saved.": "Профиль EDID сохранён.",
+    "Use EDID at startup": "Использовать EDID при загрузке",
+    "Remove startup EDID": "Отменить подмену EDID при загрузке",
+    "Apply reviewed startup EDID change?": "Применить проверенное изменение EDID при загрузке?",
+    "Restart to use the selected startup EDID.": "Перезапустите устройство, чтобы применить настройку EDID.",
+    "Current default": "Текущая запись загрузки", "Next default": "Следующая запись загрузки",
     "Inspect EDID file": "Проверить файл EDID", "Export current EDID": "Экспортировать текущий EDID",
     "Clear touchscreen mapping": "Сбросить привязку тачскрина",
     "Original default": "Исходная запись загрузки",
@@ -816,6 +822,7 @@ class App(Adw.Application):
             self.query(["appearance", "display"], lambda result, err: self.show_monitors(page, result, err))
             self.module_button(page, "Touchscreen mapping",
                                lambda: self.query(["appearance", "display"], self.display_options))
+            self.module_button(page, "Remove startup EDID", lambda: self.boot_edid_action("clear"))
             self.module_button(page, "Inspect EDID file", lambda: self.select_file(
                 False, lambda path: self.query(["appearance", "inspect-edid", "--path", path],
                                                lambda result, err: self.notice(self.format_data(result) if result else err))))
@@ -944,6 +951,10 @@ class App(Adw.Application):
                     ["appearance", "import-edid", "--device", m["connector"], "--path", path],
                     lambda result, err: self.notice(tr("EDID profile saved.") if result else err))))
                 row.add_row(upload)
+                startup = Gtk.Button(label=tr("Use EDID at startup"))
+                startup.connect("clicked", lambda _, m=monitor: self.select_file(
+                    False, lambda path: self.boot_edid_action("set", m["connector"], path)))
+                row.add_row(startup)
             group.add(row)
         if data.get("monitors"):
             page.append(group)
@@ -955,6 +966,26 @@ class App(Adw.Application):
         session = os.environ.get("XDG_CURRENT_DESKTOP", "").casefold().split(":")
         if set(session) & {"gnome", "phosh"} and Path("/usr/bin/gnome-control-center").is_file():
             self.module_button(page, "Open desktop display settings", self.open_display_settings)
+
+    def boot_edid_action(self, action, connector=None, path=None):
+        args = ["--action", action, "--polkit"]
+        if path:
+            args += ["--device", connector, "--path", path]
+        def reviewed(plan, error):
+            if not plan:
+                self.notice(error)
+                return
+            details = {key: plan[key] for key in ("current_default", "next_default", "connector", "edid") if key in plan}
+            def apply():
+                if self.busy:
+                    return
+                self.set_busy(True)
+                self.query(["appearance", "apply-boot-edid", *args, "--confirm", plan["plan_token"]], finished)
+            self.prompt("Apply reviewed startup EDID change?", self.format_data(details), apply)
+        def finished(data, error):
+            self.set_busy(False)
+            self.notice(self.tr("Restart to use the selected startup EDID.") if data else error)
+        self.query(["appearance", "plan-boot-edid", *args], reviewed)
 
     def configure_monitor(self, monitor):
         tr = self.tr
@@ -1596,7 +1627,12 @@ class App(Adw.Application):
         sensors = {k: v for k, v in data.get("controls", {}).items() if v.get("current_frequency")}
         frequencies = {k: v["current_frequency"] / (1000 if v["unit"] == "kHz" else 1000000)
                        for k, v in sensors.items()}
-        current_frequencies = " · ".join(f"{key} {value:.0f} MHz" for key, value in frequencies.items())
+        current_frequencies = " · ".join(f"{key} {value:.0f} {tr('MHz')}" for key, value in frequencies.items())
+        def formatted(value, unit):
+            if unit == "B/s" and value >= 1024:
+                divisor, unit = (1024**2, "MiB/s") if value >= 1024**2 else (1024, "KiB/s")
+                value /= divisor
+            return f"{value:.1f} {tr(unit)}"
         measures = {
             "Processor": (data.get("cpu_usage_percent"), 100, "%"),
             "Memory": ((memory.get("used") or 0) / memory["total"] * 100 if memory.get("total") else None, 100, "%"),
@@ -1607,7 +1643,7 @@ class App(Adw.Application):
         }
         for name, (amount, limit, unit) in measures.items():
             label, bars, series = self.performance_view[name]
-            message = tr("Unknown") if amount is None else f"{amount:.1f} {unit}"
+            message = tr("Unknown") if amount is None else formatted(amount, unit)
             if name == "Frequency" and current_frequencies:
                 message = current_frequencies
             elif name == "Temperature" and hot:
@@ -1617,7 +1653,8 @@ class App(Adw.Application):
             del series[:-len(bars)]
             visible = [item for item in series if item is not None]
             peak = limit or max(visible, default=1) or 1
-            label.set_tooltip_text(tr("Minimum / maximum") + f" · {min(visible):.1f} / {max(visible):.1f} {unit}"
+            label.set_tooltip_text(tr("Minimum / maximum") +
+                                   f" · {formatted(min(visible), unit)} / {formatted(max(visible), unit)}"
                                    if visible else None)
             for index, bar in enumerate(bars):
                 item = series[index - (len(bars) - len(series))] if index >= len(bars) - len(series) else None

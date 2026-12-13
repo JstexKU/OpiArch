@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from pathlib import Path
 import os
 
-from . import appearance, connectivity, desktop, devices, diagnostics, display, edid, media, monitor_config, packages, performance, regional, rtc, snapshots, system
+from . import appearance, boot_edid, connectivity, desktop, devices, diagnostics, display, edid, media, monitor_config, packages, performance, regional, rtc, snapshots, system
 from .core import Error, SCHEMA_VERSION, VERSION, localized
 
 
@@ -83,7 +83,7 @@ MODULES = {mod.id: mod for mod in (
            extra=(("plan", "read-only"), ("apply", "user"), ("display", "read-only"),
                   ("plan-touch", "read-only"), ("apply-touch", "user"), ("plan-display", "read-only"),
                   ("apply-display", "user"), ("keep-display", "user"), ("revert-display", "user"),
-                  ("inspect-edid", "read-only"), ("export-edid", "user"), ("import-edid", "user"))),
+                  ("inspect-edid", "read-only"), ("export-edid", "user"), ("import-edid", "user"), ("plan-boot-edid", "admin"), ("apply-boot-edid", "admin"))),
     Module("diagnostics", "Diagnostics", "Диагностика", diagnostics.report,
            extra=(("report", "read-only"), ("export", "user"))),
     Module("regional", "Regional settings", "Региональные настройки", system.regional,
@@ -137,6 +137,8 @@ def dispatch(module, action, options):
         return (monitor_config.plan if action == "plan-display" else monitor_config.apply)(**options)
     if module == "appearance" and action in {"keep-display", "revert-display"}:
         return monitor_config.finish(keep=action == "keep-display", **options)
+    if module == "appearance" and action in {"plan-boot-edid", "apply-boot-edid"}:
+        return boot_edid.request(action, **options)
     if module == "appearance" and action == "inspect-edid":
         return edid.inspect(**options)
     if module == "appearance" and action == "export-edid":

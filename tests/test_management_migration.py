@@ -297,6 +297,55 @@ LocalFileSigLevel = Never
                 install(self.root, self.pacman, self.backups, [alternate], expected, set(), firmware=True)
             self.assertEqual(local.read_bytes(), b"synthetic firmware fixture")
 
+    def test_opi015_touch_upgrade_and_adopt_four_unowned_firmware_files(self):
+        names = {"opiarch-management": "0.1.0-8", "opiarch-control-center": "0.1.0-6"}
+        old = []
+        for name, version in names.items():
+            previous = self.work / ("opi015-" + name)
+            executable = "opiarch-config" if name == "opiarch-management" else "opiarch-control-center"
+            binary = previous / "usr/bin" / executable
+            binary.parent.mkdir(parents=True)
+            binary.write_text("# Previous installed package payload\n")
+            binary.chmod(0o755)
+            old.append(self.archive(name, version, previous))
+        branding = self.archive("opiarch-branding", "0.1.0-7")
+        self.pacman("-U", "--noconfirm", "--", *old, branding)
+        recovery_id = "ad8271390a204e79a7f39e60"
+        journal = {"id": recovery_id, "staged": True, "boot_label": "recovery-" + recovery_id,
+                   "root_volume": "@opiarch-restore-" + recovery_id}
+        pending = self.write(".snapshots/opiarch/pending.json", json.dumps(journal).encode(), 0o600)
+        boot = self.write("boot/extlinux/extlinux.conf", b"DEFAULT pciefix\n")
+        original = self.write("etc/opiarch-test", b"original user settings")
+        sibling = Path(self.target.name).parent / ("recovered-" + self.root.name)
+        sibling.write_bytes(b"recovered root evidence")
+        self.addCleanup(sibling.unlink)
+        self.assertIsNone(self.apply(self.first))
+        self.check_packages(self.versions)
+        self.assertEqual(self.pacman("-Q", "opiarch-branding").strip(), "opiarch-branding 0.1.0-7")
+
+        with tempfile.TemporaryDirectory(dir=self.work) as work:
+            folder = Path(work)
+            expected = {}
+            for name in ("brcmfmac43456-sdio.bin", "brcmfmac43456-sdio.clm_blob",
+                         "brcmfmac43456-sdio.txt", "BCM4345C5.hcd"):
+                path = "usr/lib/firmware/brcm/" + name
+                value = ("disposable CI data for " + name).encode()
+                self.write(path, value)
+                (folder / path).parent.mkdir(parents=True, exist_ok=True)
+                (folder / path).write_bytes(value)
+                expected[path] = {"sha256": hashlib.sha256(value).hexdigest(), "mode": "0644"}
+            archive = self.archive(MODULE["FIRMWARE"], "0.16-1", folder)
+            with MODULE["locked"](self.root):
+                backup = install(self.root, self.pacman, self.backups, [archive], expected, set(), firmware=True)
+            self.assertTrue((backup / "completed").is_file())
+            self.assertEqual(ownership(self.root, self.pacman, expected), dict.fromkeys(expected, {MODULE["FIRMWARE"]}))
+            for path in expected:
+                self.assertEqual((backup / path).read_bytes(), (self.root / path).read_bytes())
+        self.assertEqual(json.loads(pending.read_bytes()), journal)
+        self.assertEqual(boot.read_bytes(), b"DEFAULT pciefix\n")
+        self.assertEqual(original.read_bytes(), b"original user settings")
+        self.assertEqual(sibling.read_bytes(), b"recovered root evidence")
+
     def test_invalid_signature_keeps_overlay_present(self):
         if self.signing is None:
             self.skipTest("Signature failure acceptance runs with signed fixtures")

@@ -13,7 +13,8 @@ class PolicyTests(unittest.TestCase):
         actions = {a.attrib["id"]: a for a in root.findall("action")}
         expected = {"desktop.apply": "apply-desktop", "desktop.install": "install-desktop",
                     "updates.apply": "apply-updates", "snapshots.manage": "manage-snapshots",
-                    "performance.apply": "apply-performance", "regional.sync-rtc": "sync-rtc"}
+                    "performance.apply": "apply-performance", "regional.sync-rtc": "sync-rtc",
+                    "appearance.boot-edid": "manage-boot-edid"}
         self.assertEqual(set(actions), {"org.opiarch." + action for action in expected})
         for suffix, executable in expected.items():
             action = actions["org.opiarch." + suffix]

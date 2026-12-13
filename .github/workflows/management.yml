@@ -42,6 +42,8 @@ on:
       - 'packaging/opiarch-branding/**'
       - 'packaging/management-alpha-overlays.json'
       - 'scripts/package-management.sh'
+      - 'scripts/build-touch-update.sh'
+      - 'scripts/sign-touch-update.sh'
       - 'scripts/migrate-management.py'
       - 'tests/test_management*.py'
       - 'tests/test_control_center*.py'
@@ -89,16 +91,32 @@ jobs:
         env:
           PREVIOUS: ${{ github.event.before }}
         run: |
-          if git cat-file -e "$PREVIOUS^{commit}"; then
-            if ! git diff --quiet "$PREVIOUS" HEAD -- installer/engineering-refresh-inputs.json &&
-              jq -e 'if has("refresh_public_ci") then .refresh_public_ci else true end' installer/engineering-refresh-inputs.json; then
-              echo needed=true >> "$GITHUB_OUTPUT"
-            fi
-            if ! git diff --quiet "$PREVIOUS" HEAD -- desktop/management/recovery.py desktop/management/snapshots.py tests/test_management_snapshots.py; then
-              echo recovery=true >> "$GITHUB_OUTPUT"
-            fi
+          # A replaced tip must not hide changes from the replacement commit.
+          if ! git merge-base --is-ancestor "$PREVIOUS" HEAD 2>/dev/null; then
+            PREVIOUS=$(git rev-parse HEAD^)
           fi
+          if ! git diff --quiet "$PREVIOUS" HEAD -- scripts/build-touch-update.sh \
+            packaging/opiarch-management/PKGBUILD packaging/opiarch-control-center/PKGBUILD; then
+            echo touch_update=true >> "$GITHUB_OUTPUT"
+          fi
+          if ! git diff --quiet "$PREVIOUS" HEAD -- installer/engineering-refresh-inputs.json &&
+            jq -e 'if has("refresh_public_ci") then .refresh_public_ci else true end' installer/engineering-refresh-inputs.json; then
+            echo needed=true >> "$GITHUB_OUTPUT"
+          fi
+          if ! git diff --quiet "$PREVIOUS" HEAD -- desktop/management/recovery.py desktop/management/snapshots.py tests/test_management_snapshots.py; then
+            echo recovery=true >> "$GITHUB_OUTPUT"
+          fi
+      - name: Verify the Touch update and compact display changes
+        if: steps.refresh.outputs.touch_update == 'true'
+        run: |
+          set -euo pipefail
+          python3 tests/test_touch_update.py
+          python3 tests/test_control_center_policy.py
+          python3 tests/test_control_center_translation.py
+          python3 tests/test_management.py
+          python3 security/audit-source.py
       - name: Protocol, permissions and console compatibility
+        if: steps.refresh.outputs.touch_update != 'true'
         run: |
           set -euo pipefail
           python3 tests/test_management.py
@@ -137,7 +155,11 @@ jobs:
           set -euo pipefail
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends pacman-package-manager libarchive-tools
-          sudo /usr/bin/python3 tests/test_management_migration.py --sign -v
+          if [[ "${{ steps.refresh.outputs.touch_update }}" == true ]]; then
+            sudo /usr/bin/python3 tests/test_management_migration.py --sign -v -k opi015_touch_upgrade
+          else
+            sudo /usr/bin/python3 tests/test_management_migration.py --sign -v
+          fi
       - name: Verify offline recovery on disposable filesystems
         if: github.ref_name == 'codex/opi-013' || steps.refresh.outputs.recovery == 'true' || steps.refresh.outputs.needed == 'true'
         run: |
@@ -156,6 +178,19 @@ jobs:
           for lang in en ru; do
             OPIARCH_TEST_LANGUAGE="$lang" xvfb-run -a dbus-run-session -- /usr/bin/python3 tests/test_control_center_gtk.py
           done
+      - name: Build compact Touch update
+        if: steps.refresh.outputs.touch_update == 'true'
+        run: |
+          sudo apt-get install -y --no-install-recommends makepkg fakeroot zstd
+          bash scripts/build-touch-update.sh "$RUNNER_TEMP/opiarch-touch-update"
+      - name: Publish Touch update for owner signing
+        if: steps.refresh.outputs.touch_update == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: opiarch-touch-update-${{ github.sha }}
+          path: ${{ runner.temp }}/opiarch-touch-update/
+          retention-days: 30
+          if-no-files-found: error
       - name: Prepare repository indices for the image package delta
         if: steps.refresh.outputs.needed == 'true' || github.event_name == 'workflow_dispatch'
         run: bash installer/check-desktop-packages.sh --sync-only desktop-package-resolution

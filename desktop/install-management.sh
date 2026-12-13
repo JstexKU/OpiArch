@@ -35,3 +35,4 @@ install -Dm755 "$layer/manage-boot-images" "$root/usr/lib/opiarch/manage-boot-im
 for hook in 97-opiarch-mkinitcpio-guard.hook 99-opiarch-mkinitcpio-splash.hook; do
     install -Dm644 "$layer/$hook" "$root/usr/share/libalpm/hooks/$hook"
 done
+install -Dm755 "$layer/manage-boot-edid" "$root/usr/lib/opiarch/manage-boot-edid"

@@ -368,9 +368,11 @@ def authorize(argv, progress_sink=None, interactive=False):
             raise failure(reason, repository=repository)
         if last in MESSAGES:
             raise failure(last)
-        from . import performance, rtc, snapshots
+        from . import boot_edid, performance, rtc, snapshots
         if last in snapshots.DETAILS:
             snapshots.fail(last)
+        if last in boot_edid.DETAILS:
+            boot_edid.fail(last)
         if last in rtc.DETAILS:
             rtc.fail(last, "OPERATION_FAILED" if last == "RTC_VERIFY" else "PRECONDITION_FAILED")
         if last in performance.DETAILS:

@@ -274,3 +274,5 @@ confirmations and the next spare-SD physical checks.
 The [management guide](docs/management.md#opi-016-recovery-and-hardware-controls)
 covers the reviewed Extlinux recovery lifecycle, RTC checks and display previews.
 Private images use an independently prepared and reusable AP6256 package.
+
+For the existing Touch microSD, use the [in-place update and owner signing guide](docs/touch-update.md).

@@ -24,3 +24,6 @@ for entry in lstopo qv4l2 qvidcap vim nvim; do
     printf '[Desktop Entry]\nHidden=true\n' > "$override"
     chmod 0644 "$override"
 done
+install -Dm755 "$layer/compact-keyboards" "$root/usr/lib/opiarch/compact-keyboards"
+install -Dm644 "$layer/opiarch-gdm-keyboard.conf" \
+    "$root/usr/lib/systemd/user/org.gnome.Shell@gdm.service.d/30-opiarch-keyboard.conf"
