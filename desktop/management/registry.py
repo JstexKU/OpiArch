@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from pathlib import Path
 import os
 
-from . import appearance, connectivity, desktop, devices, diagnostics, display, media, packages, performance, regional, snapshots, system
+from . import appearance, connectivity, desktop, devices, diagnostics, display, edid, media, monitor_config, packages, performance, regional, rtc, snapshots, system
 from .core import Error, SCHEMA_VERSION, VERSION, localized
 
 
@@ -74,18 +74,20 @@ MODULES = {mod.id: mod for mod in (
                   ("diagnostics", "read-only"), ("benchmark", "user"), ("session", "user"))),
     Module("storage", "Storage", "Накопители", devices.storage),
     Module("snapshots", "Snapshots and recovery", "Снимки и восстановление", snapshots.status,
-           extra=(("plan", "read-only"), ("create", "admin"), ("apply", "admin"))),
+           extra=(("plan", "read-only"), ("create", "admin"), ("apply", "admin"), ("refresh-recovery", "admin"))),
     Module("network", "Network and connectivity", "Сеть и подключения", devices.network,
            extra=(("scan", "read-only"), ("plan-bluetooth", "read-only"), ("apply-bluetooth", "root"))),
     Module("bootloader", "Bootloader and firmware", "Загрузчик и микропрограммы", devices.bootloader,
            ("/usr/bin/opiarch-boot",)),
     Module("appearance", "Appearance", "Персонализация", appearance.status,
            extra=(("plan", "read-only"), ("apply", "user"), ("display", "read-only"),
-                  ("plan-touch", "read-only"), ("apply-touch", "user"))),
+                  ("plan-touch", "read-only"), ("apply-touch", "user"), ("plan-display", "read-only"),
+                  ("apply-display", "user"), ("keep-display", "user"), ("revert-display", "user"),
+                  ("inspect-edid", "read-only"), ("export-edid", "user"), ("import-edid", "user"))),
     Module("diagnostics", "Diagnostics", "Диагностика", diagnostics.report,
            extra=(("report", "read-only"), ("export", "user"))),
     Module("regional", "Regional settings", "Региональные настройки", system.regional,
-           extra=(("plan", "read-only"), ("apply", "root"))),
+           extra=(("plan", "read-only"), ("apply", "root"), ("sync-rtc", "admin"))),
     Module("about", "About OpiArch", "Об OpiArch", about),
 )}
 
@@ -131,6 +133,16 @@ def dispatch(module, action, options):
             return performance.request(action, **options)
     if module == "appearance" and action == "display" and not options:
         return display.status()
+    if module == "appearance" and action in {"plan-display", "apply-display"}:
+        return (monitor_config.plan if action == "plan-display" else monitor_config.apply)(**options)
+    if module == "appearance" and action in {"keep-display", "revert-display"}:
+        return monitor_config.finish(keep=action == "keep-display", **options)
+    if module == "appearance" and action == "inspect-edid":
+        return edid.inspect(**options)
+    if module == "appearance" and action == "export-edid":
+        return edid.export(**options)
+    if module == "appearance" and action == "import-edid":
+        return edid.import_profile(**options)
     if module == "appearance" and action == "plan-touch":
         return display.plan(**options)
     if module == "appearance" and action == "apply-touch":
@@ -143,6 +155,8 @@ def dispatch(module, action, options):
         return devices.plan_bluetooth(**options)
     if module == "network" and action == "apply-bluetooth":
         return devices.apply_bluetooth(**options)
+    if module == "regional" and action == "sync-rtc":
+        return rtc.request(**options)
     if module == "regional" and action in {"plan", "apply"}:
         return (regional.plan if action == "plan" else regional.apply)(**options)
     if module == "diagnostics" and action in {"report", "export"}:

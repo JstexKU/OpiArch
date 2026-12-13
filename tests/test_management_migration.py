@@ -287,12 +287,12 @@ LocalFileSigLevel = Never
             file.write_bytes(b"synthetic firmware fixture")
             expected = {rel: {"sha256": hashlib.sha256(file.read_bytes()).hexdigest(), "mode": "0644"}}
             local = self.write(rel, file.read_bytes())
-            archive = self.archive("opiarch-firmware", "0.1-1", payload)
+            archive = self.archive("opiarch-firmware-ap6256", "0.1-1", payload)
             snapshot = install(self.root, self.pacman, self.backups, [archive], expected, set(), firmware=True)
             self.assertEqual((snapshot / rel).read_bytes(), local.read_bytes())
-            self.assertEqual(ownership(self.root, self.pacman, {rel}), {rel: {"opiarch-firmware"}})
+            self.assertEqual(ownership(self.root, self.pacman, {rel}), {rel: {"opiarch-firmware-ap6256"}})
             file.write_bytes(b"unexpected alternative")
-            alternate = self.archive("opiarch-firmware", "0.2-1", payload)
+            alternate = self.archive("opiarch-firmware-ap6256", "0.2-1", payload)
             with self.assertRaisesRegex(MigrationError, "hash mismatch"):
                 install(self.root, self.pacman, self.backups, [alternate], expected, set(), firmware=True)
             self.assertEqual(local.read_bytes(), b"synthetic firmware fixture")

@@ -154,7 +154,7 @@ fi
 if [[ "$visibility" == private ]]; then
     (cd /usr/lib/firmware/brcm; sha256sum -c /run/opiarch-source/firmware/confirmed.sha256)
 else
-    ! pacman -Q opiarch-firmware
+    ! pacman -Qq | grep -Ex "opiarch-firmware(-ap6256)?" >/dev/null
 fi
 TARGET
 chroot "$root" /usr/bin/python -I -B /run/opiarch-source/installer/check-engineering-management.py "$variant" \

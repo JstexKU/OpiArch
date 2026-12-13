@@ -6,17 +6,26 @@ umask 077
 test "${GITHUB_ACTIONS:-}" != true
 test "$(uname -m)" = aarch64
 test "$(id -u)" -ne 0
-if [[ $# != 3 && $# != 4 ]]; then
-    echo "Usage: $0 BASE_ZIP TOUCH_ZIP NEW_OUTPUT_DIR [AUTHORIZED_FIRMWARE_DIRECTORY]" >&2
+if [[ $# != 4 && $# != 5 ]]; then
+    echo "Usage: $0 base|touch|both SOURCE_ZIP NEW_OUTPUT_DIR AP6256_PACKAGE|--public [TOUCH_ZIP_FOR_BOTH]" >&2
     exit 2
 fi
-base=$(realpath -e -- "$1")
-touch=$(realpath -e -- "$2")
+variant=$1
+case "$variant" in
+    base|touch) test "$#" = 4; variants=("$variant") ;;
+    both) test "$#" = 5; variants=(base touch) ;;
+    *) exit 2 ;;
+esac
+source_zip=$(realpath -e -- "$2")
 output=$(realpath -m -- "$3")
 private=
-if [[ $# == 4 ]]; then private=$(realpath -e -- "$4"); fi
 visibility=public
-if [[ -n "$private" ]]; then visibility=private; fi
+if [[ "$4" != --public ]]; then
+    private=$(realpath -e -- "$4")
+    visibility=private
+fi
+touch_zip=
+if [[ "$variant" == both ]]; then touch_zip=$(realpath -e -- "$5"); fi
 repo=$(git -C "$(dirname -- "$0")" rev-parse --show-toplevel)
 [[ "$output/" != "$repo/"* ]]
 test ! -e "$output"
@@ -37,8 +46,9 @@ cd "$work/source"
 bash installer/check-desktop-packages.sh --sync-only desktop-package-resolution
 bash scripts/package-engineering-refresh.sh engineering-packages "$private"
 mkdir "$output"
-for variant in base touch; do
-    if [[ "$variant" == base ]]; then archive=$base; else archive=$touch; fi
+for variant in "${variants[@]}"; do
+    archive=$source_zip
+    if [[ "$variant" == touch && -n "$touch_zip" ]]; then archive=$touch_zip; fi
     bash installer/unpack-engineering-input.sh "$variant" "$archive" sd-input
     sudo env GITHUB_ACTIONS=false OPIARCH_LOCAL_IMAGE=1 OPIARCH_IMAGE_VISIBILITY="$visibility" \
         bash installer/build-sd-image.sh "$variant" engineering

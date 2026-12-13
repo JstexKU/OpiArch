@@ -56,11 +56,11 @@ rsync and GNU coreutils. Use the original input ZIPs from the linked CI.
 Their SHA256 values are pinned in `installer/engineering-refresh-inputs.json`.
 
 ```bash
-bash scripts/build-engineering-refresh-local.sh \
+bash scripts/build-engineering-refresh-local.sh both \
   /path/to/opiarch-base-16566715058.zip \
-  /path/to/opiarch-touch-16564969553.zip \
   /private/opiarch-011c-final \
-  /private/owner-ap6256
+  /private/ap6256-package/opiarch-firmware-ap6256-0.1.d1d1061dc4275766-1-any.pkg.tar.zst \
+  /path/to/opiarch-touch-16564969553.zip
 ```
 
 Supply the fourth argument only when permitted to use the four files listed
@@ -98,11 +98,11 @@ For a permitted private AP6256 build, use a clean checkout on an isolated
 native AArch64 host with loop-mount access and the same two input archives:
 
 ```bash
-bash scripts/build-engineering-refresh-local.sh \
+bash scripts/build-engineering-refresh-local.sh both \
   /path/to/opiarch-base-16588413026.zip \
-  /path/to/opiarch-touch-16588679462.zip \
   /private/opiarch-014-integration \
-  /private/owner-ap6256
+  /private/ap6256-package/opiarch-firmware-ap6256-0.1.d1d1061dc4275766-1-any.pkg.tar.zst \
+  /path/to/opiarch-touch-16588679462.zip
 ```
 
 The firmware hashes are checked and the package is installed before first boot.
@@ -117,3 +117,26 @@ The hosted engineering artifacts omit the closed firmware set.
    Check the home subvolume and return via the original boot entry.
 
 Wi-Fi association, PanVK, HEVC/VP9 hardware decoding and suspend/resume remain open.
+
+## OPI-016 private AP6256 build
+
+Import the owner-supplied files once on an Arch build workstation and keep the
+resulting package and its SHA256 inventory private.
+
+```bash
+bash firmware/build-ap6256-package.sh /private/owner-ap6256 /private/ap6256-package
+```
+
+On a disposable native aarch64 build host, a Touch build needs only the pinned
+Touch source archive and that package.
+
+```bash
+bash scripts/build-engineering-refresh-local.sh touch /private/touch-source.zip \
+  /private/new-touch /private/ap6256-package/opiarch-firmware-ap6256-0.1.d1d1061dc4275766-1-any.pkg.tar.zst
+```
+
+Use the `base` variant with its own source archive, or `both` with the Base
+archive first and the Touch archive as the final argument. The builder checks
+AP6256 before provisioning and rechecks the installed bytes. The local image
+build key is scoped to that image build. For an existing installation, use
+packages signed with its independently trusted owner key.

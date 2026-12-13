@@ -27,7 +27,7 @@ LocalFileSigLevel = Required TrustedOnly
 """
 REPO = Path(__file__).resolve().parents[1]
 MANIFEST = REPO / "packaging/management-alpha-overlays.json"
-FIRMWARE = "opiarch-firmware"
+FIRMWARE = "opiarch-firmware-ap6256"
 
 
 class MigrationError(Exception):
@@ -323,6 +323,9 @@ def install(root, pacman, directory, files, expected, archive_modified, *, firmw
         pacman("-U", "--print", "--print-format", "%n", "--", *source)
         if firmware:
             verify_firmware_payload(source[0], payload, expected)
+            alternates = {path + suffix for path in expected for suffix in (".xz", ".zst", ".gz")}
+            if any(os.path.lexists(tree_path(root, path)) for path in alternates):
+                fail("A compressed firmware alternative already exists; review its package ownership")
         parked = conflicts(root, pacman, payload, expected, archive_modified)
         snapshot = snapshot_files(root, directory, parked) if parked else None
         try:

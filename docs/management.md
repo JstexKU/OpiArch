@@ -272,3 +272,26 @@ physical test. Use a fresh WPA2-AES-only profile on both and compare live FDT
 and SDIO runtime PM. Keep the Keenetic association timeout and PanVK open until
 a successful physical check. Hosted candidates check the driver ABI and exclude
 the private firmware.
+
+## OPI-016 recovery and hardware controls
+
+When an offline recovery is prepared, **Snapshots and recovery** shows the
+active root, Extlinux default and available actions. On an existing staged
+recovery, use **Refresh recovery boot details** once. Review the change before
+selecting the recovered or original root for the next restart. These choices
+change the persistent Extlinux default. Confirm the recovered session while
+booted into it. After returning to the original root, **Finish recovery**
+archives the operation and releases the pending slot. Both roots and the
+recovery's boot assets are retained.
+
+The RK808 clock is written in UTC after NTP has synchronized. The service
+checks the clock against systemd's saved network-time floor and reads back the
+RTC after a write. Regional settings offers the same checked operation via
+administrator authorization. Without NTP, boot proceeds using the existing
+systemd clock handling.
+
+Display preview supports advertised modes, refresh rates, scaling, rotation and
+the primary output in a compatible local session. An unconfirmed preview is
+rolled back by a user timer. An EDID can be checked or exported, with boot-time
+override setup still requiring a separately validated boot implementation.
+See [hardware integration](hardware-integration.md#opi-016-radio-and-display).

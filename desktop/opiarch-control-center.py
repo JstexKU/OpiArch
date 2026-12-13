@@ -17,6 +17,42 @@ BACKEND = "/usr/bin/opiarch-desktop"
 MANAGEMENT = "/usr/bin/opiarchctl"
 # Complete EN/RU catalog; technical names and package identifiers stay intact.
 RU = {
+    "Samples every 4 seconds · last 72 seconds": "Интервал 4 секунды · последние 72 секунды",
+    "Minimum / maximum": "Минимум / максимум",
+    "Configure display": "Настроить дисплей", "Preview display settings": "Проверить настройки дисплея",
+    "Keep display settings": "Сохранить настройки дисплея",
+    "The previous settings return after 20 seconds unless you keep these changes.": "Если не сохранить изменения, через 20 секунд вернутся прежние настройки.",
+    "Main display": "Основной дисплей",
+    "Import EDID profile": "Импортировать профиль EDID", "EDID profile saved.": "Профиль EDID сохранён.",
+    "Inspect EDID file": "Проверить файл EDID", "Export current EDID": "Экспортировать текущий EDID",
+    "Clear touchscreen mapping": "Сбросить привязку тачскрина",
+    "Original default": "Исходная запись загрузки",
+    "Load state": "Состояние загрузки", "Service state": "Состояние службы", "Startup state": "Автозапуск",
+    "loaded": "загружена", "not-found": "не найдена", "static": "статическая",
+    "Synchronize hardware clock": "Синхронизировать аппаратные часы",
+    "Use synchronized network time to update the hardware clock?": "Записать в аппаратные часы время, полученное по сети?",
+    "Hardware clock verified.": "Время аппаратных часов проверено.",
+    "Rtc utc": "Время RTC (UTC)", "Rtc drift seconds": "Расхождение RTC, с",
+    "Last network clock": "Последнее время, полученное по сети",
+    "Ap6256 firmware": "Файлы прошивок AP6256",
+    "missing": "отсутствует", "damaged": "повреждён", "verified": "проверен",
+    "Protect": "Защитить", "Remove protection": "Снять защиту",
+    "This snapshot is used by recovery.": "Этот снимок используется для восстановления.",
+    "Remove protection before deleting.": "Перед удалением снимите защиту.",
+    "Active root": "Активный корень",
+    "Recovery history": "История восстановления", "Default": "Запись по умолчанию",
+    "Refresh recovery boot details": "Обновить сведения о загрузке восстановления",
+    "Boot recovery on next restart": "Загрузить восстановленную систему при перезапуске",
+    "Confirm recovered system": "Подтвердить работу восстановленной системы",
+    "Boot original system on next restart": "Загрузить исходную систему при перезапуске",
+    "Finish recovery": "Завершить восстановление",
+    "Cancel prepared recovery": "Отменить подготовленное восстановление",
+    "Apply this recovery action?": "Применить это действие восстановления?",
+    "Recovery action completed.": "Действие восстановления выполнено.",
+    "Restart to use the selected boot entry.": "Перезапустите устройство, чтобы использовать выбранную запись загрузки.",
+    "scheduled": "Запланировано", "preparing": "Подготавливается", "prepared": "Подготовлено",
+    "awaiting_boot": "Ожидает загрузки", "booted": "Загружено", "confirmed": "Подтверждено",
+    "returning": "Возврат в исходную систему", "completed": "Завершено", "cancelled": "Отменено",
     "Used": "Занято", "Uptime": "Время работы", "Days": "дн.",
     "Network adapters": "Сетевые адаптеры", "Loopback": "Петлевой интерфейс",
     "Ip addresses": "IP-адреса", "Driver": "Драйвер",
@@ -780,6 +816,9 @@ class App(Adw.Application):
             self.query(["appearance", "display"], lambda result, err: self.show_monitors(page, result, err))
             self.module_button(page, "Touchscreen mapping",
                                lambda: self.query(["appearance", "display"], self.display_options))
+            self.module_button(page, "Inspect EDID file", lambda: self.select_file(
+                False, lambda path: self.query(["appearance", "inspect-edid", "--path", path],
+                                               lambda result, err: self.notice(self.format_data(result) if result else err))))
         elif name == "diagnostics":
             self.diagnostic_controls(page, data)
         elif name == "network":
@@ -788,6 +827,14 @@ class App(Adw.Application):
             if capabilities.get("connection_editor", {}).get("available"):
                 self.module_button(page, "Saved Wi-Fi and Ethernet settings", self.open_network_editor)
             self.network_cards(page, data)
+        elif name == "regional":
+            def sync_rtc():
+                self.prompt("Synchronize hardware clock", "Use synchronized network time to update the hardware clock?",
+                            lambda: self.query(["regional", "sync-rtc", "--polkit"], self.rtc_finished))
+            button = self.module_button(page, "Synchronize hardware clock", sync_rtc)
+            clock = data.get("clock", {})
+            button.set_sensitive(bool(clock.get("ntp_synchronized") and clock.get("rtc_utc") and
+                                      clock.get("rtc_local") is False))
         elif name == "storage":
             self.storage_cards(page, data.get("devices") or [])
         group = Adw.PreferencesGroup(title=tr("State"))
@@ -795,7 +842,7 @@ class App(Adw.Application):
         for key, value in data.items():
             if key in {"capabilities", "warnings", "logo", "wallpapers", "last_review", "logo_status",
                        "repository", "roadmap", "documentation", "roadmap_ru", "documentation_ru"} or (
-                    name == "snapshots" and key in {"snapshots", "free_bytes"}) or (
+                    name == "snapshots" and key in {"snapshots", "free_bytes", "pending", "boot_review", "recovery_history"}) or (
                     name == "storage" and key == "devices") or (
                     name == "network" and key in {"interfaces", "addresses"}) or (
                     name == "updates" and key in {"last_failed_check", "checked_at", "pending_packages", "download_bytes"}):
@@ -882,6 +929,21 @@ class App(Adw.Application):
                 resolution = f'{mode["width"]} × {mode["height"]} · {mode["refresh_hz"]:.2f} Hz'
                 row.add_row(Adw.ActionRow(title=resolution,
                                           subtitle=tr("Current mode") if mode["current"] else ""))
+            if monitor["active"] and monitor["modes"]:
+                change = Gtk.Button(label=tr("Configure display"))
+                change.connect("clicked", lambda _, m=monitor: self.configure_monitor(m))
+                row.add_row(change)
+            download = Gtk.Button(label=tr("Export current EDID"))
+            download.connect("clicked", lambda _, m=monitor: self.select_file(True, lambda path: self.query(
+                ["appearance", "export-edid", "--device", m["connector"], "--output", path],
+                lambda result, err: self.notice(tr("Report saved.") if result else err)), m["connector"] + ".bin"))
+            row.add_row(download)
+            if monitor["active"]:
+                upload = Gtk.Button(label=tr("Import EDID profile"))
+                upload.connect("clicked", lambda _, m=monitor: self.select_file(False, lambda path: self.query(
+                    ["appearance", "import-edid", "--device", m["connector"], "--path", path],
+                    lambda result, err: self.notice(tr("EDID profile saved.") if result else err))))
+                row.add_row(upload)
             group.add(row)
         if data.get("monitors"):
             page.append(group)
@@ -893,6 +955,69 @@ class App(Adw.Application):
         session = os.environ.get("XDG_CURRENT_DESKTOP", "").casefold().split(":")
         if set(session) & {"gnome", "phosh"} and Path("/usr/bin/gnome-control-center").is_file():
             self.module_button(page, "Open desktop display settings", self.open_display_settings)
+
+    def configure_monitor(self, monitor):
+        tr = self.tr
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        modes = monitor["modes"]
+        mode = Gtk.DropDown.new_from_strings([
+            f'{item["width"]} × {item["height"]} · {item["refresh_hz"]:.2f} Hz' for item in modes])
+        mode.set_selected(next((index for index, item in enumerate(modes) if item["current"]), 0))
+        scale = Gtk.DropDown()
+        def scales(*_):
+            item = modes[mode.get_selected()]
+            values = item["scales"]
+            scale.set_model(Gtk.StringList.new([f"{value:g}×" for value in values]))
+            selected = monitor["scale"] if monitor["scale"] in values else item["preferred_scale"]
+            scale.set_selected(values.index(selected) if selected in values else 0)
+        mode.connect("notify::selected", scales)
+        scales()
+        directions = ["Normal", "Rotated right", "Upside down", "Rotated left"]
+        turn = Gtk.DropDown.new_from_strings([tr(name) for name in directions])
+        current_rotation = monitor.get("transform") or 0
+        turn.set_selected(current_rotation if current_rotation < len(directions) else 0)
+        primary = Gtk.CheckButton(label=tr("Main display"), active=monitor["primary"])
+        primary.set_sensitive(not monitor["primary"])
+        for label, field in (("Current mode", mode), ("Scale", scale), ("Orientation", turn)):
+            box.append(self.label(tr(label)))
+            box.append(field)
+        box.append(primary)
+        def preview():
+            item = modes[mode.get_selected()]
+            choices = item["scales"]
+            if not choices:
+                self.notice(tr("Unavailable"))
+                return
+            values = {"mode": item["mode_id"], "scale": choices[scale.get_selected()], "rotation": turn.get_selected()}
+            if primary.get_active():
+                values["primary"] = True
+            options = ["--settings", json.dumps({monitor["connector"]: values})]
+            def reviewed(plan, error):
+                if not plan:
+                    self.notice(error)
+                    return
+                self.query(["appearance", "apply-display", *options, "--confirm", plan["plan_token"]],
+                           self.display_preview)
+            self.query(["appearance", "plan-display", *options], reviewed)
+        self.prompt("Preview display settings", "", preview, box)
+
+    def display_preview(self, result, error):
+        if not result:
+            self.notice(error)
+            return
+        token = result["preview_token"]
+        def finish(operation):
+            self.query(["appearance", operation, "--confirm", token],
+                       lambda data, err: self.refresh_module("appearance") if data else self.notice(err))
+        dialog = self.prompt("Keep display settings",
+                             "The previous settings return after 20 seconds unless you keep these changes.",
+                             lambda: finish("keep-display"))
+        dialog.connect("response", lambda _, response: finish("revert-display") if response == "cancel" else None)
+        def expire():
+            if dialog.get_visible():
+                dialog.response("cancel")
+            return GLib.SOURCE_REMOVE
+        GLib.timeout_add_seconds(result["expires_in"], expire)
 
     def open_display_settings(self):
         try:
@@ -970,8 +1095,11 @@ class App(Adw.Application):
         box.append(current)
         box.append(displays)
         mapping()
-        self.prompt("Select touchscreen and display", "", lambda: self.review_display(
+        dialog = self.prompt("Select touchscreen and display", "", lambda: self.review_display(
             devices[inputs.get_selected()]["id"], outputs[displays.get_selected()]["connector"]), box)
+        dialog.add_response("reset", self.tr("Clear touchscreen mapping"))
+        dialog.connect("response", lambda _, response: self.review_display(
+            devices[inputs.get_selected()]["id"], "automatic") if response == "reset" else None)
 
     def review_display(self, device, connector):
         options = ["--device", device, "--output", connector]
@@ -1149,7 +1277,8 @@ class App(Adw.Application):
         self.notice(self.tr("Report copied."))
 
     def field_title(self, key):
-        title = key.replace("_", " ").capitalize()
+        title = {"LoadState": "Load state", "ActiveState": "Service state", "UnitFileState": "Startup state"}.get(
+            key, key.replace("_", " ").capitalize())
         if "." in key or "/" in key or "-" in key:
             return key
         return self.tr(title)
@@ -1441,6 +1570,7 @@ class App(Adw.Application):
                 cards.append(group)
                 self.performance_view[name] = (value, series, [])
             page.append(cards)
+            page.append(self.label(tr("Samples every 4 seconds · last 72 seconds")))
             self.governors = self.label("")
             page.append(self.governors)
             self.module_button(page, "Performance profiles", self.performance_profiles)
@@ -1485,7 +1615,10 @@ class App(Adw.Application):
             label.set_text(message)
             series.append(amount)
             del series[:-len(bars)]
-            peak = limit or max((item for item in series if item is not None), default=1) or 1
+            visible = [item for item in series if item is not None]
+            peak = limit or max(visible, default=1) or 1
+            label.set_tooltip_text(tr("Minimum / maximum") + f" · {min(visible):.1f} / {max(visible):.1f} {unit}"
+                                   if visible else None)
             for index, bar in enumerate(bars):
                 item = series[index - (len(bars) - len(series))] if index >= len(bars) - len(series) else None
                 bar.set_fraction(min(1, max(0, item / peak)) if item is not None else 0)
@@ -1659,6 +1792,11 @@ class App(Adw.Application):
         self.prompt("Short CPU benchmark", "Run a three-second CPU test? Stop it if temperature rises.",
                     go)
 
+    def rtc_finished(self, result, error):
+        self.notice(self.tr("Hardware clock verified.") if result else error)
+        if result:
+            self.refresh_module("regional")
+
     def snapshot_controls(self, page, data):
         tr = self.tr
         if not data.get("available"):
@@ -1668,18 +1806,23 @@ class App(Adw.Application):
         note = self.label(tr("System snapshots keep user data separate. Keep an independent backup."))
         page.append(note)
         buttons = []
+        chooser = None
         def completed(result, error):
             self.set_busy(False)
-            for button in buttons:
-                button.set_sensitive(True)
+            self.refresh_module("snapshots")
             if result is None:
                 self.notice(error)
             else:
-                self.refresh_module("snapshots")
+                message = tr("Recovery action completed.")
+                if result.get("requires_reboot"):
+                    message += "\n" + tr("Restart to use the selected boot entry.")
+                self.notice(message)
         def run(args):
             if self.busy:
                 return
             self.set_busy(True)
+            if chooser is not None:
+                chooser.set_sensitive(False)
             for button in buttons:
                 button.set_sensitive(False)
             self.query(["snapshots", *args], completed)
@@ -1696,22 +1839,63 @@ class App(Adw.Application):
         group = Adw.PreferencesGroup(title=tr("State"))
         self.row(group, tr("Free storage"), self.bytes_label(data.get("free_bytes")))
         page.append(group)
+        pending = data.get("pending") or {}
+        review = data.get("boot_review")
+        recovery = Adw.PreferencesGroup(title=tr("Recovery"))
+        self.row(recovery, tr("Active root"), data.get("root_volume") or tr("Unknown"))
+        self.row(recovery, tr("State"), tr((review or pending).get("state", "None")))
+        if review:
+            self.row(recovery, tr("Default"), review["default"])
+        page.append(recovery)
+        if pending.get("staged"):
+            buttons.append(self.module_button(page, "Refresh recovery boot details",
+                                              lambda: run(["refresh-recovery", "--polkit"])))
+        def review_action(action, title):
+            common = ["--action", action, "--snapshot", pending["id"]]
+            def planned(plan, error):
+                if not plan:
+                    self.notice(error)
+                    return
+                fields = {key: plan[key] for key in ("active_root", "default", "original_default")}
+                self.prompt(title, tr("Apply this recovery action?") + "\n" + self.format_data(fields),
+                            lambda: run(["apply", *common, "--confirm", plan["plan_token"], "--polkit"]))
+            self.query(["snapshots", "plan", *common], planned)
+        for action, title in (
+            ("boot-recovery", "Boot recovery on next restart"), ("confirm-boot", "Confirm recovered system"),
+            ("boot-original", "Boot original system on next restart"), ("finish-recovery", "Finish recovery"), ("cancel-prepared", "Cancel prepared recovery"),
+        ):
+            if action in (review or {}).get("actions", []):
+                buttons.append(self.module_button(page, title, lambda a=action, t=title: review_action(a, t)))
+        if data.get("recovery_history"):
+            expander = Gtk.Expander(label=tr("Recovery history"))
+            expander.set_child(self.label(self.format_data(data["recovery_history"])))
+            page.append(expander)
         points = data["snapshots"]
         if not points:
             return
         chooser = Gtk.DropDown.new_from_strings([
+            ("🔒 " if point["protected"] else "") +
             f'{point["title"] or point["id"]} · {self.local_time(point["created_at"])}' for point in points])
+        self.snapshot_selection = getattr(self, "snapshot_selection", None)
+        chooser.set_selected(next((index for index, row in enumerate(points)
+                                   if row["id"] == self.snapshot_selection), 0))
         page.append(chooser)
         details = self.label("")
         info = Gtk.Expander(label=tr("Details"), child=details)
         page.append(info)
         def selection_changed(*_):
             point = points[chooser.get_selected()]
+            self.snapshot_selection = point["id"]
+            protect.set_label(tr("Remove protection" if point["protected"] else "Protect"))
+            in_use = pending.get("id") == point["id"]
+            delete.set_sensitive(not point["protected"] and not in_use)
+            delete.set_tooltip_text(tr("This snapshot is used by recovery.") if in_use else
+                                    tr("Remove protection before deleting.") if point["protected"] else None)
+            schedule.set_sensitive(not pending)
+            cancel.set_sensitive(in_use and not pending.get("staged") and pending.get("state") != "preparing")
             fields = ("description", "type", "kernel", "system_build", "protected", "read_only",
                       "boot_bytes", "transaction", "id")
             details.set_text(self.format_data({key: point[key] for key in fields if key in point}))
-        chooser.connect("notify::selected", selection_changed)
-        selection_changed()
         def change(action, header, body):
             point = points[chooser.get_selected()]
             common = ["--action", action, "--snapshot", point["id"]]
@@ -1721,16 +1905,22 @@ class App(Adw.Application):
                 if plan is None:
                     self.notice(error)
                     return
-                self.prompt(header, tr(body) + "\n" + self.format_data(plan["point"]),
-                            lambda: run(["apply", *common, "--confirm", plan["plan_token"], "--polkit"]))
+                dialog = self.prompt(header, tr(body) + "\n" + self.format_data(plan["point"]),
+                                     lambda: run(["apply", *common, "--confirm", plan["plan_token"], "--polkit"]))
+                if action == "delete":
+                    dialog.set_response_appearance("apply", Adw.ResponseAppearance.DESTRUCTIVE)
             self.query(["snapshots", "plan", *common], reviewed)
-        for action, header, body in (
-            ("protect", "Change snapshot protection", "Protected snapshots are kept during automatic cleanup."),
-            ("delete", "Delete selected snapshot", "This will remove the selected recovery point."),
-            ("restore", "Schedule offline recovery", "Preparing a plan does not change the running system."),
-            ("cancel", "Cancel scheduled recovery", "Cancel the request before starting offline recovery."),
-        ):
-            buttons.append(self.module_button(page, header, lambda a=action, h=header, b=body: change(a, h, b)))
+        protect = self.module_button(page, "Protect", lambda: change(
+            "protect", protect.get_label(), "Protected snapshots are kept during automatic cleanup."))
+        delete = self.module_button(page, "Delete selected snapshot", lambda: change(
+            "delete", "Delete selected snapshot", "This will remove the selected recovery point."))
+        schedule = self.module_button(page, "Schedule offline recovery", lambda: change(
+            "restore", "Schedule offline recovery", "Preparing a plan does not change the running system."))
+        cancel = self.module_button(page, "Cancel scheduled recovery", lambda: change(
+            "cancel", "Cancel scheduled recovery", "Cancel the request before starting offline recovery."))
+        buttons.extend((protect, delete, schedule, cancel))
+        chooser.connect("notify::selected", selection_changed)
+        selection_changed()
 
     def update_controls(self, page, data):
         tr = self.tr

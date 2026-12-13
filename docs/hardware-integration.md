@@ -90,3 +90,14 @@ reported BSSID do not identify their underlying cause.
 | Temperature and cooling | Reads thermal trips and cooling state, plus fan RPM where hwmon exports it. Fan control and the Phosh battery indication need board data. |
 | Memory and storage | Reads PSI, ZRAM and supported scheduler lists. ZRAM settings are deferred to reboot. The specific SD/NVMe/eMMC/USB controls still need board verification. |
 | Sleep and brightness | Sleep capability is reported without enabling suspend. Brightness requires a backlight interface. |
+
+## OPI-016 radio and display
+
+OPI-015 on Orange Pi 3B v2.1 demonstrated AP6256 initialization with the verified
+owner firmware, 2.4/5 GHz scan, data transfer on Smart and Bluetooth LE discovery.
+The strongest remaining Wi-Fi check is one fresh WPA2-AES-only profile on each
+of the spare SD and known-good NVMe. Compare `opiarch-radio-evidence` before
+associating and after the result, including live FDT and SDIO runtime PM.
+Compare per-profile key management, PMF and randomized MAC settings without
+changing global security or Ethernet. A successful scan, BLE discovery or
+PanVK enumeration does not qualify association, pairing or Vulkan applications.

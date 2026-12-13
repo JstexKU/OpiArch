@@ -31,6 +31,7 @@ def uptime():
 
 
 def clock_status():
+    from . import rtc
     queried = tool("timedatectl", "show", "-p", "NTP", "-p", "NTPSynchronized",
                    "-p", "LocalRTC", "-p", "RTCTimeUSec", optional=True)
     values = dict(line.split("=", 1) for line in (queried or "").splitlines() if "=" in line)
@@ -44,7 +45,7 @@ def clock_status():
             "rtc_detected": any(Path("/sys/class/rtc").glob("rtc*")),
             "rtc_time": values.get("RTCTimeUSec") or None, "rtc_local": boolean.get(values.get("LocalRTC")),
             "ntp_enabled": boolean.get(values.get("NTP")), "ntp_synchronized": boolean.get(values.get("NTPSynchronized")),
-            "saved_clock": last_known}
+            "saved_clock": last_known} | rtc.status()
 
 
 def system():

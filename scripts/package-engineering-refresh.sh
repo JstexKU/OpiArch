@@ -6,7 +6,8 @@ out=$(realpath -m -- "$1")
 private=${2:-}
 if [[ -n "$private" ]]; then
     test "${GITHUB_ACTIONS:-}" != true
-    (cd "$private"; sha256sum -c "$OLDPWD/firmware/confirmed.sha256")
+    private=$(realpath -e -- "$private")
+    python3 firmware/verify-ap6256-package.py "$private"
 fi
 test ! -e "$out"
 mkdir -m 700 "$out"
@@ -24,8 +25,7 @@ rsvg-convert -w 180 -h 162 "$work/branding/logo.svg" -o "$work/branding/plymouth
 rsvg-convert "$work/branding/plymouth/indicator.svg" -o "$work/branding/plymouth/indicator.png"
 (cd "$work"; PKGDEST="$out" makepkg --config "$work/makepkg.conf" --nodeps --noconfirm)
 if [[ -n "$private" ]]; then
-    python3 firmware/prepare-local-package.py "$private" "$work/private"
-    (cd "$work/private"; PKGDEST="$out" makepkg --config "$work/makepkg.conf" --nodeps --noconfirm)
+    install -m600 -- "$private" "$out/${private##*/}"
 fi
 gpg --batch --pinentry-mode loopback --passphrase '' --quick-generate-key \
     'OpiArch disposable engineering image inputs <engineering@example.invalid>' ed25519 sign 1d

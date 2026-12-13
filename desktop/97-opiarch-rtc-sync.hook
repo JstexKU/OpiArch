@@ -1,0 +1,10 @@
+[Trigger]
+Type = Package
+Operation = Install
+Operation = Upgrade
+Target = opiarch-management
+
+[Action]
+Description = Presetting the OpiArch RTC synchronization timer
+When = PostTransaction
+Exec = /usr/bin/systemctl --root=/ preset opiarch-rtc-sync.timer

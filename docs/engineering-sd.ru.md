@@ -56,11 +56,11 @@ dosfstools, btrfs-progs, rsync и GNU coreutils. Входные ZIP брать �
 указанного CI. SHA256 закреплены в `installer/engineering-refresh-inputs.json`.
 
 ```bash
-bash scripts/build-engineering-refresh-local.sh \
+bash scripts/build-engineering-refresh-local.sh both \
   /path/to/opiarch-base-16566715058.zip \
-  /path/to/opiarch-touch-16564969553.zip \
   /private/opiarch-011c-final \
-  /private/owner-ap6256
+  /private/ap6256-package/opiarch-firmware-ap6256-0.1.d1d1061dc4275766-1-any.pkg.tar.zst \
+  /path/to/opiarch-touch-16564969553.zip
 ```
 
 Четвёртый аргумент указывайте только при наличии права на использование файлов.
@@ -105,11 +105,11 @@ CI и сохраните их, например, под именами ниже.
 в чистой копии итогового коммита:
 
 ```bash
-bash scripts/build-engineering-refresh-local.sh \
+bash scripts/build-engineering-refresh-local.sh both \
   /path/to/opiarch-base-16588413026.zip \
-  /path/to/opiarch-touch-16588679462.zip \
   /private/opiarch-014-integration \
-  /private/owner-ap6256
+  /private/ap6256-package/opiarch-firmware-ap6256-0.1.d1d1061dc4275766-1-any.pkg.tar.zst \
+  /path/to/opiarch-touch-16588679462.zip
 ```
 
 Используйте четвёртый аргумент при наличии права на соответствующее
@@ -129,3 +129,26 @@ bash scripts/build-engineering-refresh-local.sh \
    восстановления. Проверьте домашний подтом и возврат через исходную запись.
 
 Wi-Fi association, PanVK, аппаратное HEVC/VP9 и suspend/resume остаются открытыми.
+
+## OPI-016 — частная сборка AP6256
+
+Один раз соберите пакет из четырёх файлов владельца на рабочей станции Arch.
+Храните пакет и SHA256 локально.
+
+```bash
+bash firmware/build-ap6256-package.sh /private/owner-ap6256 /private/ap6256-package
+```
+
+На отдельном хосте aarch64 для Touch нужен только закреплённый исходный архив
+Touch и подготовленный пакет.
+
+```bash
+bash scripts/build-engineering-refresh-local.sh touch /private/touch-source.zip \
+  /private/new-touch /private/ap6256-package/opiarch-firmware-ap6256-0.1.d1d1061dc4275766-1-any.pkg.tar.zst
+```
+
+Для Base выберите `base` и передайте его исходный архив. Для пары выберите
+`both`, передайте Base первым и добавьте Touch последним аргументом. Сборка
+проверяет пакет и четыре установленных файла. Ключ сборки применяется только
+в изолированной среде образа. Для обновления уже установленной OpiArch
+используйте пакеты, подписанные доверенным ключом владельца.

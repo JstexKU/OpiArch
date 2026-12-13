@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """Read-only network, storage and bootloader adapters."""
+import hashlib
 from pathlib import Path
 import re
 
@@ -64,6 +65,23 @@ def service(name):
     return dict(line.split("=", 1) for line in result.splitlines() if "=" in line) if result else None
 
 
+def ap6256_firmware(root=Path("/usr/lib/firmware/brcm")):
+    manifest = text("/usr/lib/opiarch/firmware/confirmed.sha256")
+    if manifest is None:
+        return None
+    status = {}
+    for checksum, name in (line.split() for line in manifest.splitlines()):
+        path = root / name
+        try:
+            if path.is_symlink() or not path.is_file() or path.stat().st_size > 4 * 1024**2:
+                status[name] = "missing" if not path.exists() else "damaged"
+            else:
+                status[name] = "verified" if hashlib.sha256(path.read_bytes()).hexdigest() == checksum else "damaged"
+        except OSError:
+            status[name] = None
+    return status
+
+
 def network():
     paths = sorted(Path("/sys/class/net").glob("*"))
     addresses = json_tool("ip", "-j", "address", optional=True)
@@ -73,6 +91,7 @@ def network():
     bluetooth = list(Path("/sys/class/bluetooth").glob("hci*"))
     wireless = any(item["wireless"] for item in nic) or bool(list(Path("/sys/class/ieee80211").glob("phy*")))
     return {
+        "ap6256_firmware": ap6256_firmware(),
         "interfaces": nic, "addresses": addresses,
         "routes_v4": json_tool("ip", "-j", "-4", "route", optional=True),
         "routes_v6": json_tool("ip", "-j", "-6", "route", optional=True),

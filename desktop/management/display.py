@@ -70,10 +70,10 @@ def monitor_details(state):
     rows = []
     for spec, modes, props in monitors:
         scale, transform, primary = active.get(tuple(spec), (None, None, False))
-        available = [{"width": width, "height": height, "refresh_hz": refresh,
+        available = [{"mode_id": mode, "width": width, "height": height, "refresh_hz": refresh,
                       "preferred_scale": preferred, "scales": scales,
                       "current": settings.get("is-current", False)}
-                     for _, width, height, refresh, preferred, scales, settings in modes]
+                     for mode, width, height, refresh, preferred, scales, settings in modes]
         rows.append({"connector": spec[0], "name": props.get("display-name") or spec[2] or spec[0],
                      "active": tuple(spec) in active, "primary": primary, "scale": scale,
                      "transform": transform, "modes": available})
@@ -107,6 +107,8 @@ def status():
 
 
 def proposed(outputs, connector):
+    if connector == "automatic":
+        return ["", "", ""]
     match = next((row["identity"] for row in outputs if row["connector"] == connector), None)
     if match is None or sum(row["identity"] == match for row in outputs) != 1:
         raise Error("PRECONDITION_FAILED")

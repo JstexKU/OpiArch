@@ -26,7 +26,7 @@ def main(argv=None):
     parser.add_argument("--install", action="store_true", default=argparse.SUPPRESS)
     parser.add_argument("--polkit", action="store_true", default=argparse.SUPPRESS)
     parser.add_argument("--interactive", action="store_true", default=argparse.SUPPRESS)
-    for name in ("host", "locale", "timezone", "keymap", "setting", "value", "output", "device", "package", "action", "snapshot", "title", "description", "preset"):
+    for name in ("host", "locale", "timezone", "keymap", "setting", "value", "output", "device", "package", "action", "snapshot", "title", "description", "preset", "path"):
         parser.add_argument("--" + name, default=argparse.SUPPRESS)
     parser.add_argument("--settings", default=argparse.SUPPRESS)
     parser.add_argument("--seconds", type=int, default=argparse.SUPPRESS)

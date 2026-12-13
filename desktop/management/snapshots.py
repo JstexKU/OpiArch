@@ -43,6 +43,10 @@ DETAILS = {
                        "У точки восстановления отсутствуют или несогласованы метаданные."),
     "SNAPSHOT_PROTECTED": ("Unprotect the snapshot before explicitly deleting it.",
                             "Снимите защиту перед явным удалением снимка."),
+    "RECOVERY_ACTIVE": ("A recovery is already in progress. Finish it or cancel it before staging.",
+                        "Восстановление уже выполняется. Завершите его или отмените до подготовки."),
+    "RECOVERY_STATE": ("This action is unavailable in the current recovery state.",
+                       "Действие недоступно на текущем этапе восстановления."),
     "SNAPSHOT_POLICY": ("Correct the root-owned snapshot policy before retrying.",
                          "Исправьте политику снимков, принадлежащую root, и повторите."),
     "SNAPSHOT_UNAVAILABLE": ("The required recovery point could not be saved. Check mounts, free space and Btrfs.",
@@ -184,27 +188,35 @@ def pacman_idle():
         lock_path.unlink()
 
 
-def boot_entry(config, identity):
-    # Restrict to the known Extlinux grammar and select the entry for this exact root.
+def extlinux(config):
     if len(config) > 32768 or not config.isascii():
         fail("SNAPSHOT_BOOT")
-    default = re.search(r"^DEFAULT ([a-z0-9-]+)$", config, re.M | re.I)
+    defaults = re.findall(r"^DEFAULT ([a-z0-9-]+)$", config, re.M | re.I)
+    if len(defaults) != 1:
+        fail("SNAPSHOT_BOOT")
     entries = {}
     label = None
     for raw in config.splitlines():
         key, _, value = raw.strip().partition(" ")
         if key.upper() == "LABEL":
             label = value
-            if label in entries:
+            if label in entries or not re.fullmatch(r"[a-z0-9-]+", label):
                 fail("SNAPSHOT_BOOT")
             entries[label] = {}
         elif label and key.upper() in {"LINUX", "INITRD", "FDT", "APPEND"}:
             if key.upper() in entries[label]:
                 fail("SNAPSHOT_BOOT")
             entries[label][key.upper()] = value
-    label = default.group(1) if default else None
-    if identity["root_volume"] != "@":
-        label = "recovery-" + identity["root_volume"].removeprefix("@opiarch-restore-")
+    if defaults[0] not in entries:
+        fail("SNAPSHOT_BOOT")
+    return defaults[0], entries
+
+
+def boot_entry(config, identity, label=None):
+    default, entries = extlinux(config)
+    if label is None:
+        label = default if identity["root_volume"] == "@" else (
+            "recovery-" + identity["root_volume"].removeprefix("@opiarch-restore-"))
     row = entries.get(label, {})
     if set(row) != {"LINUX", "INITRD", "FDT", "APPEND"}:
         fail("SNAPSHOT_BOOT")
@@ -292,11 +304,30 @@ def entries(base):
     return sorted(found, key=lambda row: (row["created_at"], row["id"]), reverse=True)
 
 
-def index(base):
+def index(base, *, boot=None, identity=None):
     result = entries(base)
     pending = base / "pending.json"
     queued = json_read(pending) if os.path.lexists(pending) else None
-    save(base.parent / "opiarch-index.json", {"points": result, "pending": queued}, 0o644)
+    history_dir = base / "history"
+    history = []
+    if os.path.lexists(history_dir):
+        trusted(history_dir, directory=True, mode_mask=0o077)
+        history = sorted((json_read(path) for path in history_dir.glob("*.json")),
+                         key=lambda item: item["recorded_at"], reverse=True)[:30]
+    review = None
+    if queued and queued.get("staged"):
+        from . import recovery
+        review = recovery.review_online(queued, identity or layout(), boot or BOOT)
+    save(base.parent / "opiarch-index.json",
+         {"points": result, "pending": queued, "recovery_history": history, "boot_review": review}, 0o644)
+
+
+def archive_recovery(base, queued, state):
+    directory = base / "history"
+    directory.mkdir(mode=0o700, exist_ok=True)
+    trusted(directory, directory=True, mode_mask=0o077)
+    item = queued | {"state": state, "recorded_at": now()}
+    save(directory / (digest(item) + ".json"), item)
 
 
 def subvolume_id(source):
@@ -407,9 +438,15 @@ def status():
         index_path = MOUNT / "opiarch-index.json"
         report = json_read(index_path) if os.path.lexists(index_path) else {"points": [], "pending": None}
         settings = policy()
-        return {"available": True, "root_volume": identity["root_volume"],
+        from . import recovery
+        review = report.get("boot_review")
+        if review and report["pending"]:
+            state, actions = recovery.choices(report["pending"], identity["root_volume"], review["default"],
+                                              review["original_default"])
+            review |= {"state": state, "actions": actions, "active_root": identity["root_volume"]}
+        return {"available": True, "root_volume": identity["root_volume"], "boot_review": review,
                 "snapshots": [public_point(point) for point in report["points"]],
-                "pending": report["pending"], "free_bytes": shutil.disk_usage(MOUNT).free,
+                "pending": report["pending"], "recovery_history": report.get("recovery_history", []), "free_bytes": shutil.disk_usage(MOUNT).free,
                 "policy": settings, "filesystem": tool("btrfs", "filesystem", "usage", "-b", str(MOUNT), optional=True),
                 "device_statistics": tool("btrfs", "device", "stats", str(ROOT), optional=True)}
     except Error as error:
@@ -417,6 +454,9 @@ def status():
 
 
 def plan(action, snapshot, value=None, *, report=None):
+    from . import recovery
+    if action in recovery.BOOT_ACTIONS and value is None:
+        return recovery.plan_online(action, snapshot)
     if action not in {"delete", "protect", "restore", "cancel"}:
         raise Error("INVALID_ARGUMENT")
     if not isinstance(snapshot, str) or not ID.fullmatch(snapshot):
@@ -431,8 +471,11 @@ def plan(action, snapshot, value=None, *, report=None):
     point = next((p for p in state["snapshots"] if p["id"] == snapshot), None)
     if point is None or (action == "cancel" and (state["pending"] or {}).get("id") != snapshot):
         fail("SNAPSHOT_DATA")
-    if action in {"cancel", "restore"} and (state["pending"] or {}).get("staged"):
-        fail("SNAPSHOT_PROTECTED")
+    pending = state["pending"]
+    if action == "restore" and pending:
+        fail("RECOVERY_ACTIVE")
+    if action == "cancel" and pending and (pending.get("staged") or pending.get("state") == "preparing"):
+        fail("RECOVERY_ACTIVE")
     if action == "delete" and (point["protected"] or (state["pending"] or {}).get("id") == snapshot):
         fail("SNAPSHOT_PROTECTED")
     result = {"action": action, "id": snapshot, "value": value, "point": point,
@@ -459,6 +502,9 @@ def verify_point(place, identity):
 
 
 def change(action, snapshot, token, value=None):
+    from . import recovery
+    if action in recovery.BOOT_ACTIONS and value is None:
+        return recovery.apply_online(action, snapshot, token)
     require_token(token)
     with lock(), pacman_idle():
         identity = layout()
@@ -475,8 +521,9 @@ def change(action, snapshot, token, value=None):
             save(place / "point.json", point | {"protected": value == "on"})
         elif action == "restore":
             verify_point(place, identity)
-            save(pending, {"id": snapshot, "scheduled_at": now()})
+            save(pending, {"id": snapshot, "scheduled_at": now(), "state": "scheduled"})
         else:
+            archive_recovery(base, json_read(pending), "cancelled")
             pending.unlink()
         index(base)
     return {"id": snapshot, "action": action, "offline_only": action == "restore"}
@@ -518,6 +565,13 @@ def checkpoint(reason, *, already_locked=False):
 
 
 def request(operation, *, polkit=False, **options):
+    if operation == "refresh-recovery" and not options:
+        if polkit:
+            from .packages import authorize
+            return authorize(["/usr/bin/pkexec", "/usr/lib/opiarch/manage-snapshots", operation])
+        with lock():
+            index(store())
+        return status()
     if operation == "plan":
         return plan(**options)
     if polkit:

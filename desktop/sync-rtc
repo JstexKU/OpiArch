@@ -1,0 +1,15 @@
+#!/usr/bin/python -I
+# SPDX-License-Identifier: GPL-3.0-only
+import json
+import sys
+
+sys.path.insert(0, "/usr/lib/opiarch")
+from management import rtc
+from management.core import Error
+
+try:
+    if sys.argv[1:] not in ([], ["--automatic"]):
+        raise Error("INVALID_ARGUMENT")
+    print("OPIARCH_RESULT " + json.dumps(rtc.sync(automatic=bool(sys.argv[1:]))))
+except Error as exc:
+    sys.exit("OPIARCH_ERROR " + (exc.reason or exc.code))

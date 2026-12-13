@@ -153,3 +153,10 @@ Touchscreen mapping, NetworkManager session controls, firstboot dialogs, system 
   checker verifies the radio modules against the accepted kernel ABI.
 - [Physical checks](docs/management.md#opi-015-engineering-acceptance) remain
   open for compact login, offline recovery, RTC, Keenetic association and PanVK.
+
+## OPI-016 — recovery lifecycle and hardware integration
+
+- Recovery keeps both roots and provides explicit boot selection and completion.
+- Private builds consume a reusable, verified AP6256 package.
+- RTC sync and display preview are ready for targeted checks on the board.
+- Boot EDID overrides and compact GDM/Phosh keyboards require further work.

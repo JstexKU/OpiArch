@@ -29,6 +29,9 @@ on:
       - 'installer/resolve-image-inputs.sh'
       - 'tests/test_image_refresh.py'
       - 'tests/test_hardware_integration.py'
+      - 'tests/test_local_firmware_package.py'
+      - 'firmware/*ap6256-package*'
+      - 'firmware/prepare-local-package.py'
       - 'branding/os-identity'
       - 'branding/*.hook'
       - 'branding/profile.sh'
@@ -86,8 +89,14 @@ jobs:
         env:
           PREVIOUS: ${{ github.event.before }}
         run: |
-          if git cat-file -e "$PREVIOUS^{commit}" && ! git diff --quiet "$PREVIOUS" HEAD -- installer/engineering-refresh-inputs.json; then
-            echo needed=true >> "$GITHUB_OUTPUT"
+          if git cat-file -e "$PREVIOUS^{commit}"; then
+            if ! git diff --quiet "$PREVIOUS" HEAD -- installer/engineering-refresh-inputs.json &&
+              jq -e 'if has("refresh_public_ci") then .refresh_public_ci else true end' installer/engineering-refresh-inputs.json; then
+              echo needed=true >> "$GITHUB_OUTPUT"
+            fi
+            if ! git diff --quiet "$PREVIOUS" HEAD -- desktop/management/recovery.py desktop/management/snapshots.py tests/test_management_snapshots.py; then
+              echo recovery=true >> "$GITHUB_OUTPUT"
+            fi
           fi
       - name: Protocol, permissions and console compatibility
         run: |
@@ -96,6 +105,8 @@ jobs:
           python3 tests/test_management_updates.py
           python3 tests/test_management_snapshots.py
           python3 tests/test_management_performance.py
+          python3 tests/test_management_hardware_lifecycle.py
+          python3 tests/test_local_firmware_package.py
           python3 tests/test_control_center_translation.py
           python3 tests/test_image_refresh.py
           python3 tests/test_desktop_profiles.py
@@ -128,7 +139,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends pacman-package-manager libarchive-tools
           sudo /usr/bin/python3 tests/test_management_migration.py --sign -v
       - name: Verify offline recovery on disposable filesystems
-        if: github.ref_name == 'codex/opi-013' || steps.refresh.outputs.needed == 'true'
+        if: github.ref_name == 'codex/opi-013' || steps.refresh.outputs.recovery == 'true' || steps.refresh.outputs.needed == 'true'
         run: |
           sudo apt-get install -y --no-install-recommends btrfs-progs dosfstools
           sudo env OPIARCH_TEST_BTRFS=1 python3 tests/test_management_snapshots.py -v

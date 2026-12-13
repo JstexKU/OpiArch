@@ -45,6 +45,25 @@ class Contracts(unittest.TestCase):
         with self.assertRaises(Error):
             recovery.fstab_for(fstab.replace("subvol=@home", "subvol=@"), IDENTITY, "@", target)
 
+    def test_constrained_extlinux_default_and_lifecycle_choices(self):
+        fstab, config = layout.configs(FS_UUID, BOOT_UUID)
+        point = IDENTITY | {"id": ID, "boot_entry": s.boot_entry(config, IDENTITY)}
+        target = "@opiarch-restore-" + ID
+        label = "recovery-" + ID
+        queued = {"id": ID, "staged": True, "root_volume": target, "boot_label": label}
+        combined = recovery.append_entry(config, point, target)
+        recovery_config = recovery.set_default(combined, "pciefix", label)
+        self.assertEqual(recovery.set_default(recovery_config, label, "pciefix"), combined)
+        self.assertEqual(s.boot_entry(recovery_config, IDENTITY | {"root_volume": target})["LINUX"],
+                         "/opiarch-recovery/" + ID + "/linux")
+        self.assertEqual(recovery.choices(queued | {"state": "awaiting_boot"}, target, label, "pciefix")[0], "booted")
+        self.assertIn("finish-recovery", recovery.choices(queued | {"state": "returning"}, "@", "pciefix", "pciefix")[1])
+        self.assertNotIn("finish-recovery", recovery.choices(queued, target, label, "pciefix")[1])
+        with self.assertRaises(Error):
+            recovery.set_default(combined, label, "pciefix")
+        with self.assertRaises(Error):
+            s.extlinux("DEFAULT pciefix\n" + combined)
+
     def test_token_stales_on_protection_change_and_prevents_path_injection(self):
         point = {"id": ID, "protected": False, "created_at": "2026-01-01"}
         report = {"available": True, "snapshots": [point], "pending": None}
@@ -168,7 +187,13 @@ class Filesystems(unittest.TestCase):
             with patch.object(packages, "capture", side_effect=lambda *a, **k: (
                     "usr/lib/modules/test-kernel/kernel/file.ko" if a[0].endswith("lsinitcpio") else "opiarch-management 0.1.0-6")):
                 review = recovery.stage(top, boot, point["id"], "0" * 64)
+                with patch.object(recovery, "copy_verified", side_effect=OSError("interrupted")):
+                    with self.assertRaises(OSError):
+                        recovery.stage(top, boot, point["id"], review["plan_token"])
+                review = recovery.stage(top, boot, point["id"], "0" * 64)
                 result = recovery.stage(top, boot, point["id"], review["plan_token"])
+                repeated = recovery.stage(top, boot, point["id"], "0" * 64)
+                self.assertTrue(repeated["already_prepared"])
             restored = top / result["target"]
             self.assertEqual((restored / "etc/os-note").read_text(), "before")
             self.assertFalse((restored / "var/lib/pacman/db.lck").exists())

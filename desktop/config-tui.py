@@ -159,15 +159,29 @@ class Center:
                   json.dumps(result, ensure_ascii=False, indent=2))
 
     def recovery_points(self):
-        action = self.ui.choose(self.tr("Recovery points", "Точки восстановления"), [
-            (key, self.tr(en, ru)) for key, en, ru in (
-                ("create", "Create snapshot", "Создать снимок"), ("protect", "Toggle protection", "Изменить защиту"),
-                ("delete", "Delete snapshot", "Удалить снимок"), ("restore", "Schedule offline recovery", "Запланировать офлайн-восстановление"),
-                ("cancel", "Cancel scheduled recovery", "Отменить восстановление"))])
+        status = self.management("snapshots", "status")
+        pending = status.get("pending") or {}
+        review = status.get("boot_review") or {}
+        actions = [
+            ("create", "Create snapshot", "Создать снимок"), ("protect", "Toggle protection", "Изменить защиту"),
+            ("delete", "Delete snapshot", "Удалить снимок"), ("restore", "Schedule offline recovery", "Запланировать офлайн-восстановление"),
+            ("cancel", "Cancel scheduled recovery", "Отменить восстановление")]
+        if pending.get("staged"):
+            actions.append(("refresh", "Refresh recovery boot details", "Обновить сведения о загрузке восстановления"))
+        actions.extend((key, en, ru) for key, en, ru in (
+            ("boot-recovery", "Boot recovery on next restart", "Загрузить восстановленную систему при перезапуске"),
+            ("confirm-boot", "Confirm recovered system", "Подтвердить работу восстановленной системы"),
+            ("boot-original", "Boot original system on next restart", "Загрузить исходную систему при перезапуске"),
+            ("finish-recovery", "Finish recovery", "Завершить восстановление"),
+            ("cancel-prepared", "Cancel prepared recovery", "Отменить подготовленное восстановление")) if key in review.get("actions", []))
+        action = self.ui.choose(self.tr("Recovery points", "Точки восстановления"),
+                                [(key, self.tr(en, ru)) for key, en, ru in actions])
         if not action:
             return
         auth = [] if os.geteuid() == 0 else ["--polkit"]
-        if action == "create":
+        if action == "refresh":
+            result = self.management("snapshots", "refresh-recovery", *auth, timeout=None)
+        elif action == "create":
             title = self.ui.dialog("--inputbox", self.tr("Snapshot name", "Название снимка"), "0", "0")
             if title is None:
                 return
@@ -176,12 +190,12 @@ class Center:
                 return
             result = self.management("snapshots", "create", "--title", title, "--description", description, *auth, timeout=None)
         else:
-            status = self.management("snapshots", "status")
             choices = {row["id"]: row for row in status["snapshots"]}
             if not choices:
                 self.ui.message("No recovery points.", "Нет точек восстановления.")
                 return
-            picked = self.ui.choose(self.tr("Select a recovery point", "Выберите точку восстановления"),
+            picked = pending["id"] if action in review.get("actions", []) else self.ui.choose(
+                                    self.tr("Select a recovery point", "Выберите точку восстановления"),
                                     [(key, (row["title"] or key) + " · " + row["created_at"]) for key, row in choices.items()])
             if not picked:
                 return
@@ -190,7 +204,7 @@ class Center:
                 args += ["--value", "off" if choices[picked]["protected"] else "on"]
             plan = self.management("snapshots", "plan", *args)
             self.view(self.tr("Recovery plan", "План восстановления"),
-                      json.dumps(plan["point"], ensure_ascii=False, indent=2))
+                      json.dumps({key: value for key, value in plan.items() if key != "plan_token"}, ensure_ascii=False, indent=2))
             if not self.ui.confirm(self.tr("Apply the reviewed action?", "Применить проверенное действие?")):
                 return
             result = self.management("snapshots", "apply", *args, "--confirm", plan["plan_token"], *auth, timeout=None)
@@ -470,6 +484,7 @@ class Center:
             if module == "network":
                 actions.append(("m:network-scan", self.tr("Cached Wi-Fi networks", "Последний список Wi-Fi")))
             if module == "regional":
+                actions.append(("sync-rtc", self.tr("Synchronize hardware clock", "Синхронизировать аппаратные часы")))
                 actions.extend(items("system", move["system"] - {"font"}))
             elif module == "appearance":
                 actions.extend(items("system", {"font"}))
@@ -561,6 +576,12 @@ class Center:
             self.performance_menu()
         elif action == "recovery-points":
             self.recovery_points()
+        elif action == "sync-rtc":
+            if self.ui.confirm(self.tr("Save synchronized time to the hardware clock?",
+                                       "Записать синхронизированное время в аппаратные часы?")):
+                auth = [] if os.geteuid() == 0 else ["--polkit"]
+                result = self.management("regional", "sync-rtc", *auth, timeout=None)
+                self.view(self.tr("Hardware clock", "Аппаратные часы"), json.dumps(result, indent=2))
         elif action.startswith("m:"):
             self.managed_view(action[2:])
         elif action.startswith("u:"):

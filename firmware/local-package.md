@@ -40,7 +40,7 @@ change regulatory calibration. No kernel compilation, SPI or NVMe writes.
 ## Русский
 
 Используем четыре файла с рабочего устройства. Собираем локальный пакет
-opiarch-firmware с license=unknown и фиксируем контрольные суммы. GPL-3.0
+opiarch-firmware-ap6256 с license=unknown и фиксируем контрольные суммы. GPL-3.0
 касается собственного кода, не прошивок. На свежей тестовой SD устанавливаем
 пакет через pacman -U после проверки содержимого, контрольной суммы и
 локальной политики подписи. Старую рабочую карту сохраняем как эталон.
@@ -58,7 +58,7 @@ authorizing the device operation. The same `restore alpha-…` subcommand
 recovers a failed transaction from the reported backup directory.
 
 ```bash
-sudo /usr/bin/python -I scripts/migrate-management.py firmware-private ./opiarch-firmware-PACKAGE.pkg.tar.zst
+sudo /usr/bin/python -I scripts/migrate-management.py firmware-private ./opiarch-firmware-ap6256-PACKAGE.pkg.tar.zst
 ```
 
 Русский: режим `firmware-private` принимает подписанный частный пакет с

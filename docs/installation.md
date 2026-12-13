@@ -206,3 +206,8 @@ External tool references: [Etcher](https://etcher.balena.io/), [7-Zip](https://w
 
 ### OPI-010-FIX-01 (source revision, not the linked old images)
 The next candidate accepts a minimum four-character admin password (12+ recommended), whole-hour UTC offsets such as UTC+3, seeds Phosh at first login, and includes GNOME Console and wireless-regdb. Board-specific firmware redistribution remains blocked; see [firmware review](../firmware/README.md). Old artifact instructions above still describe the original images.
+
+For private engineering images, import the AP6256 set once and reuse the
+resulting package as described in [the engineering build guide](engineering-sd.md#opi-016-private-ap6256-build).
+Updates on an existing OpiArch require a key already trusted by that
+installation. Use the signed Management and Control Center packages together.
