@@ -2,14 +2,16 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """Require exact input package inventory, apart from the pinned local packages
 and the signed closure of missing image package dependencies."""
+import subprocess
 import sys
 from pathlib import Path
 
-REQUIRED = {"kitty-terminfo", "ncurses", "kbd", "fastfetch", "pacman-contrib", "fakeroot"}
+REQUIRED = {"kitty-terminfo", "ncurses", "kbd", "fastfetch", "pacman-contrib", "fakeroot", "restic"}
 TOUCH = set((Path(__file__).resolve().parents[1] / "profiles/touch/packages.txt").read_text().split()) | {"plymouth"}
-BOOT = {"linux-opiarch": "7.3.8-2", "uboot-opiarch": "2026.01-3"}
-LOCAL = {"opiarch-management": "0.1.0-13", "opiarch-branding": "0.1.0-7"}
-FRONTEND = {"opiarch-control-center": "0.1.0-11"}
+BOOT = {"linux-opiarch": "7.3.8-2", "uboot-opiarch": "2026.01-3",
+        "linux-aarch64": "7.3.8-1", "opiarch-kernel-hooks": "1-1"}
+LOCAL = {"opiarch-management": "0.1.0-14", "opiarch-branding": "0.1.0-7"}
+FRONTEND = {"opiarch-control-center": "0.1.0-12"}
 PRIVATE_FIRMWARE = {"opiarch-firmware-ap6256": "0.1.d1d1061dc4275766-1"}
 
 
@@ -40,6 +42,9 @@ def verify(before, after, selected, variant="base", resolved=None, visibility="p
         raise ValueError("installed signed inputs differ from the resolved transaction")
     if variant == "base" and {"plymouth", "gtk4", "libadwaita", *FRONTEND} & after.keys():
         raise ValueError("graphical stack cannot be added to Base")
+    restic = after.get("restic", "")
+    if not restic or int(subprocess.check_output(["vercmp", restic, "0.20.0"], text=True)) < 0:
+        raise ValueError("Restic with the 0.20.0 restore security fixes is required")
     expected = before | selected | local
     if expected != after:
         raise ValueError("unexpected installed package inventory change")

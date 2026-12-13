@@ -26,6 +26,8 @@ SSH = ("-F /dev/null -o BatchMode=yes -o StrictHostKeyChecking=yes -o Identities
        "-o ClearAllForwardings=yes -o ConnectTimeout=10 -o ServerAliveInterval=20 "
        "-o ServerAliveCountMax=3")
 REASONS = {
+    "BACKUP_TOOL_VERSION": ("Install Restic 0.20.0 or later through a full signed system update.",
+                            "Установите Restic 0.20.0 или новее полным подписанным обновлением системы."),
     "BACKUP_CONFIGURATION": ("Review the administrator-owned backup configuration and credentials.",
                              "Проверьте конфигурацию и учётные данные резервирования от имени администратора."),
     "BACKUP_DESTINATION": ("The configured backup destination is unavailable or has changed.",
@@ -227,10 +229,19 @@ def review(data, profile=None):
     return result | {"plan_token": digest([data, result])}
 
 
-@contextmanager
-def repo(data, location):
+def require_restic():
     if not Path(RESTIC).is_file():
         raise Error("NOT_INSTALLED")
+    result = subprocess.run([RESTIC, "version"], capture_output=True, text=True, timeout=10,
+                            env={"PATH": "/usr/bin:/bin", "LC_ALL": "C"})
+    match = re.match(r"^restic ([0-9]+)\.([0-9]+)\.([0-9]+)(?:\s|$)", result.stdout)
+    if result.returncode or not match or tuple(map(int, match.groups())) < (0, 20, 0):
+        fail("BACKUP_TOOL_VERSION")
+
+
+@contextmanager
+def repo(data, location):
+    require_restic()
     password = trusted(absolute(data["password_file"]), private=True)
     env = {"PATH": "/usr/bin:/bin", "LC_ALL": "C", "HOME": "/root"}
     args = [RESTIC, "--no-cache", "--password-file", str(password)]
@@ -564,6 +575,8 @@ def before_change(reason, *, already_locked=False):
     data = settings()
     if reason in data["before_changes"]:
         operations("scheduled", already_locked=already_locked)
+        return True
+    return False
 
 
 @contextmanager

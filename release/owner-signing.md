@@ -1,6 +1,6 @@
 # Owner-only signing and local promotion
 
-No production signing key or public endpoint exists yet. The accepted ZIP digests in alpha-inputs.json are engineering inputs, not release authorization. Fetch them separately and verify SHA256 before extraction; verify inner SHA256SUMS and review provenance and licenses. Use a trusted Arch host with Pacman, repo-add, GnuPG, Python and libarchive. Keep the dedicated private key offline, encrypted and backed up, and export only its public key. Record its full independently verified fingerprint (40 uppercase hex characters). Do not use CI keys, upload secret keys, or enroll trust automatically.
+No production signing key or public endpoint exists yet. The ZIP digests in the archived input manifest and the current CI receipts identify engineering artifacts. Release authorization remains separate. Fetch them separately and verify SHA256 before extraction; verify inner SHA256SUMS and review provenance and licenses. Use a trusted Arch host with Pacman, repo-add, GnuPG, Python and libarchive. Keep the dedicated private key offline, encrypted and backed up, and export only its public key. Record its full independently verified fingerprint (40 uppercase hex characters). Do not use CI keys, upload secret keys, or enroll trust automatically.
 
 Example commands (replace paths and fingerprint; owner executes locally, no production action in CI):
 

@@ -23,7 +23,8 @@ for path in scripts/migrate-management.py scripts/sign-touch-update.sh \
     packaging/management-alpha-overlays.json firmware/confirmed.sha256 \
     firmware/build-ap6256-package.sh firmware/prepare-local-package.py firmware/verify-ap6256-package.py \
     docs/touch-update.md docs/touch-update.ru.md docs/installation.md docs/installation.ru.md \
-    docs/backup.md docs/backup.ru.md \
+    docs/backup.md docs/backup.ru.md docs/alpha-acceptance.md docs/alpha-acceptance.ru.md \
+    installer/alpha-freeze.json release/alpha-catalog.json release/alpha-inputs.json \
     installer/backup-recovery.py installer/migrate-offline-image.sh installer/copy-system.py \
     installer/migration-target.py installer/image-layout.py bootloader/opiarch-boot.py \
     desktop/management/__init__.py desktop/management/backup.py desktop/management/core.py \
@@ -33,6 +34,7 @@ done
 (
     cd "$out"
     python3 - "$(git -C "$repo" rev-parse HEAD)" <<'PY'
+import hashlib
 import json
 from pathlib import Path
 import subprocess
@@ -45,7 +47,11 @@ for path in sorted(Path(".").glob("*.pkg.tar.zst")):
     name, version = metadata["pkgname"], metadata["pkgver"]
     if name in packages or metadata["arch"] != "any" or path.name != f"{name}-{version}-any.pkg.tar.zst":
         raise SystemExit("Unexpected package")
-    packages[name] = {"version": version, "filename": path.name}
+    with path.open("rb") as stream:
+        checksum = hashlib.file_digest(stream, "sha256").hexdigest()
+    packages[name] = {"version": version, "filename": path.name, "arch": metadata["arch"], "sha256": checksum,
+                      "depends": sorted(line.split(" = ", 1)[1] for line in raw.splitlines()
+                                        if line.startswith("depend = "))}
 if set(packages) != {"opiarch-management", "opiarch-control-center"}:
     raise SystemExit("Unexpected public package set")
 Path("build.json").write_text(json.dumps({"schema": 1, "source_commit": sys.argv[1],

@@ -1,13 +1,13 @@
 # SPDX-License-Identifier: GPL-3.0-only
 pkgname=opiarch-management
 pkgver=0.1.0
-pkgrel=13
+pkgrel=14
 pkgdesc='OpiArch modular management backend and terminal tools'
 arch=('any')
 url='https://github.com/JstexKU/OpiArch'
 license=('GPL-3.0-only')
 depends=('python' 'bash' 'pacman' 'util-linux' 'iproute2' 'systemd' 'dialog' 'pacman-contrib' 'fakeroot' 'btrfs-progs' 'mkinitcpio')
-optdepends=('restic: encrypted external backups'
+optdepends=('restic>=0.20.0: encrypted external backups and safe recovery'
             'python-gobject: desktop session adapters'
             'libnm: NetworkManager scan and session adapters'
             'networkmanager: inspect network device state'

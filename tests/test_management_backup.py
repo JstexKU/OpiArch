@@ -20,6 +20,15 @@ from management.core import Error
 
 
 class ReviewTests(unittest.TestCase):
+    def test_vulnerable_or_prerelease_restic_is_rejected(self):
+        for version in ("0.19.1", "0.20.0-dev"):
+            with patch.object(Path, "is_file", return_value=True), patch.object(
+                    b.subprocess, "run", return_value=subprocess.CompletedProcess(
+                        [], 0, f"restic {version} compiled with fixture", "")):
+                with self.assertRaises(Error) as error:
+                    b.require_restic()
+                self.assertEqual(error.exception.reason, "BACKUP_TOOL_VERSION")
+
     def test_external_mount_is_required_and_cannot_fall_back(self):
         mounted = {"target": "/mnt/usb", "uuid": "fixture", "source": "/dev/sdb1", "fstype": "btrfs",
                    "maj:min": "8:17"}

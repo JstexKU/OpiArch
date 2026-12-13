@@ -175,6 +175,15 @@ install -Dm644 installer/opiarch-expand.service "$root/etc/systemd/system/opiarc
 printf 'opiarch-sd-layout-v1\n' > "$root/usr/share/opiarch/sd-layout-v1"
 systemctl --root="$root" enable opiarch-expand.service
 test ! -e "$root/var/lib/opiarch/sd-expanded"
+if [[ "$mode" == engineering ]]; then
+    root_commit=$(git -c safe.directory="$repo" rev-parse HEAD)
+    /usr/bin/python3 security/audit-image.py "$root" "$variant" "$output/inventory-audit.json"
+    if [[ -s desktop-package-resolution/advisories.json ]]; then
+        python3 security/audit-advisories.py "$output/inventory-audit.json" \
+            desktop-package-resolution/advisories.json "$output/advisory-screen.json"
+    fi
+    python3 installer/alpha-evidence.py "$variant" "$root_commit" "$output"
+fi
 sync
 df -B1 "$root" "$root/boot" | tee "$output/usage.txt"
 btrfs filesystem usage -b "$root" | tee "$output/btrfs-usage.txt"

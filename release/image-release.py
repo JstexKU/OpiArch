@@ -18,11 +18,15 @@ PART = 1024**3
 CHUNK = 4 * 1024**2
 SOURCE_COMMIT = "a18d0cbac7a2d441cb135e2efddad6a0348d7aed"
 ROOT = Path(__file__).resolve().parent
+INPUTS = ROOT / "alpha-inputs.json"
 
 
 def source(variant):
-    data = json.loads((ROOT/"alpha-inputs.json").read_text())
-    row, = [v for v in data["images"] if v["variant"] == variant]
+    data = json.loads(INPUTS.read_text())
+    rows = [v for v in data["images"] if v["variant"] == variant]
+    if len(rows) != 1:
+        raise ValueError("No explicitly pinned image receipt for this candidate")
+    row, = rows
     return data["release"], row
 
 
@@ -143,6 +147,7 @@ def verify(variant, directory, key, fp, mode, output=None):
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--historical-opi008", action="store_true", help="Allow the archived image signing exercise")
     sub=p.add_subparsers(dest="action",required=True)
     s=sub.add_parser("stage")
     s.add_argument("variant",choices=("base","touch"))
@@ -155,6 +160,11 @@ def main():
     v.add_argument("fingerprint");v.add_argument("--mode",choices=("engineering","release"),required=True)
     v.add_argument("--output",type=Path)
     a=p.parse_args()
+    if a.mode == "release":
+        p.error("Public Alpha authorization is closed")
+    if a.historical_opi008:
+        global INPUTS
+        INPUTS = ROOT / "history/alpha-inputs-opi008.json"
     if a.action=="stage":
         stage(a.variant,a.archive,a.output,a.gnupghome,a.fingerprint,a.mode)
     else:

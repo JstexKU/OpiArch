@@ -16,7 +16,7 @@ class ImageRefresh(unittest.TestCase):
     def setUp(self):
         self.before = delta.BOOT | {
                        "ncurses": "6.5-1", "kbd": "2.9-1", "python": "3.14-1"}
-        self.selected = {"kitty-terminfo": "1-1", "fastfetch": "2.70-1", "pacman-contrib": "1.13-1", "fakeroot": "1.37.1-1"}
+        self.selected = {"kitty-terminfo": "1-1", "fastfetch": "2.70-1", "pacman-contrib": "1.13-1", "fakeroot": "1.37.1-1", "restic": "0.20.0-1"}
         self.after = self.before | self.selected | delta.LOCAL
 
     def test_console_archive_formats(self):
@@ -68,6 +68,11 @@ class ImageRefresh(unittest.TestCase):
             delta.verify(self.before, after, selected, "base", selected)
         with self.assertRaises(ValueError):
             delta.verify(self.before, after, selected, "touch", self.selected)
+
+    def test_vulnerable_restic_blocks_image(self):
+        with self.assertRaisesRegex(ValueError, "restore security fixes"):
+            delta.verify(self.before, self.after | {"restic": "0.19.1-1"},
+                         self.selected | {"restic": "0.19.1-1"})
 
     def test_wrong_local_version(self):
         with self.assertRaises(ValueError):

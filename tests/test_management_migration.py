@@ -314,11 +314,22 @@ LocalFileSigLevel = Never
         journal = {"id": recovery_id, "staged": True, "boot_label": "recovery-" + recovery_id,
                    "root_volume": "@opiarch-restore-" + recovery_id}
         pending = self.write(".snapshots/opiarch/pending.json", json.dumps(journal).encode(), 0o600)
-        boot = self.write("boot/extlinux/extlinux.conf", b"DEFAULT pciefix\n")
+        saved_menu = (f"DEFAULT pciefix\nLABEL recovery-{recovery_id}\n"
+                      f"  APPEND rootflags=subvol=@opiarch-restore-{recovery_id} rw\n").encode()
+        boot = self.write("boot/extlinux/extlinux.conf", saved_menu)
+        document = self.write("home/opiarch-test/document.txt", b"test user data")
+        local_point = self.write(".snapshots/opiarch/existing-point/root/etc/opiarch-test", b"snapshot evidence")
         original = self.write("etc/opiarch-test", b"original user settings")
         sibling = Path(self.target.name).parent / ("recovered-" + self.root.name)
         sibling.write_bytes(b"recovered root evidence")
         self.addCleanup(sibling.unlink)
+        self.pacman("-Rdd", "--noconfirm", "dialog")
+        with self.assertRaisesRegex(MigrationError, "Pacman -U failed"):
+            self.apply(self.first)
+        self.assertEqual(boot.read_bytes(), saved_menu)
+        self.assertEqual(self.pacman("-Q", "opiarch-management").strip(), "opiarch-management 0.1.0-8")
+        dependency = next(path for path in self.deps if path.name.startswith("dialog-"))
+        self.pacman("-U", "--noconfirm", "--", dependency)
         self.assertIsNone(self.apply(self.first))
         self.check_packages(self.versions)
         self.assertEqual(self.pacman("-Q", "opiarch-branding").strip(), "opiarch-branding 0.1.0-7")
@@ -342,7 +353,9 @@ LocalFileSigLevel = Never
             for path in expected:
                 self.assertEqual((backup / path).read_bytes(), (self.root / path).read_bytes())
         self.assertEqual(json.loads(pending.read_bytes()), journal)
-        self.assertEqual(boot.read_bytes(), b"DEFAULT pciefix\n")
+        self.assertEqual(boot.read_bytes(), saved_menu)
+        self.assertEqual(document.read_bytes(), b"test user data")
+        self.assertEqual(local_point.read_bytes(), b"snapshot evidence")
         self.assertEqual(original.read_bytes(), b"original user settings")
         self.assertEqual(sibling.read_bytes(), b"recovered root evidence")
 

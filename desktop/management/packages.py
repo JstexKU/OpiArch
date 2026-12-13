@@ -471,7 +471,8 @@ def apply_privileged(token):
     from . import backup, snapshots
     with snapshots.lock():
         reviewed = prepare_transaction(token=token)
-        backup.before_change("update", already_locked=True)
+        if backup.before_change("update", already_locked=True):
+            reviewed = prepare_transaction(token=token)
         with snapshots.checkpoint("before_update", already_locked=True) as audit:
             from . import repository
             if (not audit.get("snapshot_id") and repository.CONFIG.exists()

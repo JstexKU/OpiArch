@@ -23,6 +23,11 @@ on:
       - 'profiles/touch/packages.txt'
       - '.github/workflows/image-refresh.yml'
       - 'installer/*engineering*'
+      - 'installer/alpha-*.py'
+      - 'installer/alpha-freeze.json'
+      - 'scripts/clean-rootfs.sh'
+      - 'tests/test_rootfs_cleanup.py'
+      - 'release/alpha-*.json'
       - 'installer/*migration*'
       - 'installer/backup-recovery.py'
       - 'installer/test-managed-storage.sh'
@@ -197,10 +202,19 @@ jobs:
       - name: Verify encrypted backup, isolated SFTP and recovery image
         if: steps.refresh.outputs.backup == 'true' || github.ref_name == 'main'
         run: |
-          sudo apt-get install -y --no-install-recommends restic btrfs-progs dosfstools gdisk rsync openssh-server
+          sudo apt-get install -y --no-install-recommends btrfs-progs dosfstools gdisk rsync openssh-server bzip2
+          mkdir -p "$RUNNER_TEMP/alpha-tools"
+          with_sha="$RUNNER_TEMP/alpha-tools/restic.bz2"
+          curl --fail --silent --show-error --location --retry 2 --max-time 180 \
+            https://github.com/restic/restic/releases/download/v0.20.0/restic_0.20.0_linux_amd64.bz2 -o "$with_sha"
+          printf '%s  %s\n' 0ccd9fa7885074a24603b051e01bf9bd8b5e45d6a1791e9d9887e9e9372107f7 "$with_sha" | sha256sum -c -
+          bunzip2 -c "$with_sha" > "$RUNNER_TEMP/alpha-tools/restic"
+          chmod 755 "$RUNNER_TEMP/alpha-tools/restic"
           sudo install -d -m 755 /run/sshd
-          sudo env OPIARCH_TEST_BACKUP_SFTP=1 /usr/bin/python3 tests/test_management_backup.py -v
-          sudo env GITHUB_ACTIONS=true bash installer/test-managed-storage.sh --backup
+          sudo env OPIARCH_TEST_RESTIC="$RUNNER_TEMP/alpha-tools/restic" OPIARCH_TEST_BACKUP_SFTP=1 \
+            /usr/bin/python3 tests/test_management_backup.py -v
+          sudo env PATH="$RUNNER_TEMP/alpha-tools:/usr/bin:/bin:/usr/sbin:/sbin" GITHUB_ACTIONS=true \
+            bash installer/test-managed-storage.sh --backup
       - name: Verify the storage installer on disposable loop images
         if: steps.refresh.outputs.storage_installer == 'true'
         run: |
@@ -234,7 +248,17 @@ jobs:
           if-no-files-found: error
       - name: Prepare repository indices for the image package delta
         if: steps.refresh.outputs.needed == 'true' || github.event_name == 'workflow_dispatch'
-        run: bash installer/check-desktop-packages.sh --sync-only desktop-package-resolution
+        run: |
+          python3 tests/test_image_refresh.py
+          python3 tests/test_rootfs_cleanup.py
+          python3 tests/test_management_updates.py
+          bash installer/check-desktop-packages.sh --sync-only desktop-package-resolution
+          if ! curl --fail --silent --show-error --location --max-time 30 \
+              https://security.archlinux.org/all.json -o desktop-package-resolution/advisories.json ||
+            ! jq -e 'type == "array" and length > 0' desktop-package-resolution/advisories.json >/dev/null; then
+            rm -f desktop-package-resolution/advisories.json
+            printf '%s\n' 'Advisory feed unavailable. Manual review remains open.' >> "$GITHUB_STEP_SUMMARY"
+          fi
       - name: Preserve the exact resolution and repository snapshot
         if: steps.refresh.outputs.needed == 'true' || github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

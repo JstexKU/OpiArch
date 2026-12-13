@@ -10,3 +10,10 @@ for path in .dockerenv run/.containerenv run/systemd/container; do
     rm -f -- "$root/$path"
     [[ ! -e "$root/$path" && ! -L "$root/$path" ]]
 done
+# Some inputs contain an empty root SSH directory. A populated directory or
+# symlink is a bad input and must remain visible to the caller.
+ssh="$root/root/.ssh"
+if [[ -e "$ssh" || -L "$ssh" ]]; then
+    [[ -d "$ssh" && ! -L "$ssh" && "$(realpath -e -- "$root/root")" == "$root/root" ]]
+    rmdir -- "$ssh"
+fi

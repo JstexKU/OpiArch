@@ -7,7 +7,7 @@ import subprocess
 import sys
 
 sys.path.insert(0, "/usr/lib/opiarch")
-from management import packages as transactions, performance, recovery, snapshots
+from management import backup, packages as transactions, performance, recovery, snapshots
 from management.registry import MODULES
 
 variant = sys.argv[1]
@@ -19,6 +19,11 @@ for path, owner in {
     "/usr/bin/opiarchctl": "opiarch-management",
     "/usr/bin/opiarch-config": "opiarch-management",
     "/usr/bin/opiarch-snapshot-recovery": "opiarch-management",
+    "/usr/lib/opiarch/manage-backup": "opiarch-management",
+    "/usr/lib/opiarch/installer/backup-recovery.py": "opiarch-management",
+    "/usr/lib/opiarch/apply-repository": "opiarch-management",
+    "/usr/lib/opiarch/manage-boot-edid": "opiarch-management",
+    "/usr/lib/opiarch/sync-rtc": "opiarch-management",
     "/usr/lib/opiarch/manage-snapshots": "opiarch-management",
     "/usr/lib/opiarch/apply-performance": "opiarch-management",
     "/usr/lib/opiarch/apply-updates": "opiarch-management",
@@ -36,12 +41,17 @@ for unit in ("opiarch-snapshot.service", "opiarch-snapshot.timer", "opiarch-perf
     assert Path("/usr/lib/systemd/system", unit).is_file()
 assert not Path("/etc/systemd/system/timers.target.wants/opiarch-snapshot.timer").exists()
 assert not Path("/etc/opiarch/performance.json").exists()
+assert not Path("/etc/opiarch/backup.json").exists()
+assert not Path("/etc/systemd/system/timers.target.wants/opiarch-backup.timer").exists()
+backup.require_restic()
 assert performance.config()["profile"] == "balanced"
-operations = {key: MODULES[key].metadata()["operations"] for key in ("updates", "snapshots", "performance", "appearance")}
-assert {"check", "apply", "history"} <= operations["updates"].keys()
+operations = {key: MODULES[key].metadata()["operations"] for key in ("updates", "snapshots", "performance", "appearance", "backup", "storage")}
+assert {"check", "apply", "history", "repository-plan"} <= operations["updates"].keys()
 assert {"create", "plan", "apply"} <= operations["snapshots"].keys()
 assert {"plan", "apply", "diagnostics"} <= operations["performance"].keys()
-assert "apply-touch" in operations["appearance"]
+assert {"apply-touch", "apply-boot-edid"} <= operations["appearance"].keys()
+assert {"create", "restore-plan", "verify"} <= operations["backup"].keys()
+assert "install-apply" in operations["storage"]
 
 # At this stage the input retains its original Extlinux and fstab. Verify the
 # exact bundle Snapshot Manager would capture before assigning new UUIDs.

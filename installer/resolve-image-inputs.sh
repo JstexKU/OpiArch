@@ -18,7 +18,7 @@ Server = https://mirror.math.princeton.edu/pub/archlinuxarm/$arch/$repo
 [extra]
 Server = https://mirror.math.princeton.edu/pub/archlinuxarm/$arch/$repo
 CONF
-required=(kitty-terminfo ncurses kbd fastfetch pacman-contrib fakeroot)
+required=(kitty-terminfo ncurses kbd fastfetch pacman-contrib fakeroot restic)
 case "$variant" in
     base) ;;
     touch)

@@ -28,7 +28,7 @@ python3 release/import-artifact.py touch-update.zip "$ZIP_SHA" "$COMMIT" "$RUN" 
   --package opiarch-management --package opiarch-control-center
 ```
 
-The importer checks Actions metadata and reads each selected archive's `.PKGINFO`. Add additional exact artifacts through the same importer, then assemble their catalog rows and package archives in one inputs directory. One version per name is allowed. Set the engineering acceptance and changelog fields in the reviewed catalog. Check required companion packages, especially Management, Branding and kernel hooks. Official Arch dependencies are resolved later by Pacman in the full transaction. Historical Alpha input references remain in `release/alpha-inputs.json`.
+The importer checks Actions metadata and reads each selected archive's `.PKGINFO`. Add additional exact artifacts through the same importer, then assemble their catalog rows and package archives in one inputs directory. One version per name is allowed. Set the engineering acceptance and changelog fields in the reviewed catalog. Check required companion packages, especially Management, Branding and kernel hooks. Official Arch dependencies are resolved later by Pacman in the full transaction. Historical Alpha input references remain in `release/history/alpha-inputs-opi008.json`.
 
 ```bash
 stage() {

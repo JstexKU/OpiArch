@@ -12,7 +12,7 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "desktop"))
-from management import packages, repository, snapshots
+from management import backup, packages, repository, snapshots
 from management.core import Error, response
 
 
@@ -114,6 +114,18 @@ class Updates(unittest.TestCase):
                 packages.check()
             self.assertEqual(previous, packages.latest())
             self.assertEqual(packages.last_failed_check()["error"]["reason"], "NETWORK")
+
+    def test_review_is_rechecked_after_required_external_backup(self):
+        with patch.object(packages.os, "geteuid", return_value=0), \
+                patch.object(snapshots, "lock", side_effect=nullcontext), \
+                patch.object(backup, "before_change", return_value=True), \
+                patch.object(packages, "prepare_transaction", side_effect=[{}, Error("STALE_PLAN")]) as prepare, \
+                patch.object(packages, "transaction") as transact:
+            with self.assertRaises(Error) as error:
+                packages.apply_privileged("a" * 64)
+            self.assertEqual(error.exception.code, "STALE_PLAN")
+            self.assertEqual(prepare.call_count, 2)
+            transact.assert_not_called()
 
     def test_backend_reboot_only_for_relevant_upgrades(self):
         for changed, expected in (("mesa", False), ("linux-opiarch", True), ("systemd", True)):

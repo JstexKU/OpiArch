@@ -171,3 +171,7 @@ OPI-018 adds signed generation staging and a managed Pacman repository. The owne
 ## External backups
 
 OPI-019 adds encrypted Restic repositories and prepares new offline images from verified backups. Physical boot of a recovered device awaits acceptance. [Guide](docs/backup.md).
+
+## Alpha 0.1.0-alpha.1
+
+OPI-020 freezes the feature set. See the [release notes](RELEASE_NOTES.md) and [acceptance checklist](docs/alpha-acceptance.md) for current status. Older engineering images are historical results or reuse inputs.

@@ -6,7 +6,7 @@ Btrfs snapshots retain a local system checkpoint. Recovery boots a verified pair
 
 ## First backup
 
-Install Restic from the signed Arch Linux ARM repository with a complete transaction, `sudo pacman -Syu restic`. For a new repository, create the private credential and restore directories and enter the password in an editor.
+Install Restic 0.20.0 or later from the signed Arch Linux ARM repository with a complete transaction, `sudo pacman -Syu restic`. For a new repository, create the private credential and restore directories and enter the password in an editor.
 
 ```bash
 sudo install -d -m 755 /etc/opiarch
