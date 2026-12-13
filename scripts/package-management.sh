@@ -16,6 +16,12 @@ for name in opiarch-management opiarch-control-center; do
     mkdir "$target"
     cp "$repo/packaging/$name/PKGBUILD" "$target/"
     cp -a --no-preserve=ownership "$repo"/{desktop,config,profiles,docs,branding} "$target/"
+    if [[ "$name" == opiarch-management ]]; then
+        mkdir "$target/installer"
+        for file in migrate-offline-image.sh copy-system.py migration-target.py image-layout.py; do
+            cp "$repo/installer/$file" "$target/installer/$file"
+        done
+    fi
     (
         cd "$target"
         if [[ "$mode" == stage ]]; then

@@ -14,7 +14,8 @@ class PolicyTests(unittest.TestCase):
         expected = {"desktop.apply": "apply-desktop", "desktop.install": "install-desktop",
                     "updates.apply": "apply-updates", "snapshots.manage": "manage-snapshots",
                     "performance.apply": "apply-performance", "regional.sync-rtc": "sync-rtc",
-                    "appearance.boot-edid": "manage-boot-edid"}
+                    "appearance.boot-edid": "manage-boot-edid",
+                    "storage.prepare-image": "manage-install"}
         self.assertEqual(set(actions), {"org.opiarch." + action for action in expected})
         for suffix, executable in expected.items():
             action = actions["org.opiarch." + suffix]

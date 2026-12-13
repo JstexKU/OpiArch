@@ -2,9 +2,12 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """Pure target policy and offline destination finalization; no raw device writes."""
 import argparse
+import gzip
+import mmap
 import importlib.machinery
 import importlib.util
 import json
+import re
 from pathlib import Path
 import subprocess
 import uuid
@@ -56,7 +59,85 @@ def require_mount(path, fs, fsroot):
     return run("findmnt", "-n", "-o", "UUID", "--mountpoint", str(path))
 
 
-def finalize(top, boot, medium, source_root_uuid, source_boot_uuid):
+def menu_for(config, old_root, old_boot, new_root, new_boot):
+    layout = load_layout()
+    sections = re.split(r"(?m)(?=^LABEL )", config)
+    header = sections[0]
+    defaults = re.findall(r"^DEFAULT ([a-z0-9-]+)$", header, re.M | re.I)
+    if len(defaults) != 1:
+        raise ValueError("unexpected boot default")
+    rows = {}
+    for stanza in sections[1:]:
+        label = stanza.splitlines()[0].removeprefix("LABEL ")
+        if label in rows:
+            raise ValueError("duplicate boot label")
+        rows[label] = stanza
+    if defaults[0] not in rows:
+        raise ValueError("missing default boot entry")
+    splash = "pciefix-text" in rows
+    old_fstab, expected = layout.configs(old_root, old_boot, splash=splash)
+    new_fstab, new_menu = layout.configs(new_root, new_boot, splash=splash)
+    expected_rows = re.split(r"(?m)(?=^LABEL )", expected)[1:]
+    labels = {row.splitlines()[0].removeprefix("LABEL "): row.strip() for row in expected_rows}
+    for name in rows.keys() - labels.keys() - {"opiarch-edid"}:
+        if not re.fullmatch(r"recovery-[0-9a-f]{24}", name):
+            raise ValueError("unsupported custom boot entry")
+    if any(rows.get(name, "").strip() != row for name, row in labels.items()):
+        raise ValueError("custom base boot entry requires manual review")
+    edid = rows.get("opiarch-edid")
+    if edid:
+        fields = {}
+        for line in edid.splitlines()[1:]:
+            key, _, value = line.strip().partition(" ")
+            if key in {"LINUX", "INITRD", "FDT", "APPEND"}:
+                if key in fields:
+                    raise ValueError("duplicate EDID boot field")
+                fields[key] = value
+        custom = re.fullmatch(r"/opiarch-edid/([0-9a-f]{64})\.img", fields.get("INITRD", ""))
+        options = [arg for arg in fields.get("APPEND", "").split() if arg.startswith("drm.edid_firmware=")]
+        if (not custom or len(options) != 1 or not re.fullmatch(
+                r"drm\.edid_firmware=[a-zA-Z0-9-]+:edid/opiarch-" + custom[1] + r"\.bin", options[0])
+                or fields.get("LINUX") != "/Image-opiarch-pciefix" or fields.get("FDT") != layout.PATCH_DTB):
+            raise ValueError("unexpected EDID boot entry")
+        base_args = " ".join(arg for arg in fields["APPEND"].split() if arg != options[0])
+        if base_args not in {line.strip().removeprefix("APPEND ") for name, row in labels.items()
+                             if name.startswith("pciefix") for line in row.splitlines()
+                             if line.strip().startswith("APPEND ")}:
+            raise ValueError("unexpected EDID root arguments")
+        new_menu += edid.replace("root=UUID=" + str(uuid.UUID(old_root)) + " ",
+                                 "root=UUID=" + str(uuid.UUID(new_root)) + " ").rstrip() + "\n"
+    if defaults[0] in labels.keys() | ({"opiarch-edid"} if edid else set()):
+        new_menu = new_menu.replace("DEFAULT pciefix\n", "DEFAULT " + defaults[0] + "\n", 1)
+    return old_fstab, new_fstab, new_menu
+
+
+def boot_release(archive, root, kernel):
+    listing = run("lsinitcpio", "-l", str(archive))
+    releases = set(re.findall(r"(?:^|\s)(?:usr/)?lib/modules/([a-zA-Z0-9_.+-]+)(?:/|\s|$)", listing, re.M))
+    if len(releases) != 1:
+        raise ValueError("could not identify the initramfs ABI: " + archive.name)
+    release, = releases
+    modules = root / "usr/lib/modules" / release
+    if not (modules / "modules.dep").is_file() or not modules.resolve().is_relative_to(root):
+        raise ValueError("initramfs does not match the available modules: " + archive.name)
+    banner = b"Linux version " + release.encode("ascii") + b" "
+    if kernel.stat().st_size > 256*MIB:
+        raise ValueError("kernel file exceeds image verification bound")
+    with kernel.open("rb") as stream:
+        compressed = stream.read(2) == b"\x1f\x8b"
+        stream.seek(0)
+        if compressed:
+            with gzip.GzipFile(fileobj=stream) as unpacked:
+                matched = banner in unpacked.read(48*MIB)
+        else:
+            with mmap.mmap(stream.fileno(), 0, access=mmap.ACCESS_READ) as data:
+                matched = data.find(banner) >= 0
+    if not matched:
+        raise ValueError("kernel and initramfs releases do not match")
+
+
+
+def finalize(top, boot, medium, source_root_uuid, source_boot_uuid, *, configured=True, verify_initramfs=False):
     """Only invoked by the disposable CI target harness until physical gates pass."""
     if medium not in POLICY:
         raise ValueError("unsupported medium")
@@ -68,32 +149,45 @@ def finalize(top, boot, medium, source_root_uuid, source_boot_uuid):
     if uuid.UUID(root_uuid) == uuid.UUID(source_root_uuid) or boot_uuid.upper() == source_boot_uuid.upper():
         raise ValueError("destination UUID collision")
     root = top / "@"
-    if not (root / "var/lib/opiarch/setup-complete").is_file():
-        raise ValueError("copied setup state missing")
-    for item in REQUIRED_BOOT:
-        p = boot / item
-        if not p.is_file() or p.is_symlink() or p.stat().st_size == 0:
-            raise ValueError("missing boot file: " + item)
-    for version in ("7.3.8-opiarch-pciefix", "7.3.8-1-aarch64-ARCH"):
-        if not (root / "usr/lib/modules" / version / "modules.dep").is_file():
-            raise ValueError("missing matching module tree: " + version)
-    layout = load_layout()
-    current_extlinux = (boot / "extlinux/extlinux.conf").read_text()
-    old_fstab, old_extlinux = layout.configs(source_root_uuid, source_boot_uuid)
-    splash = current_extlinux != old_extlinux and current_extlinux == layout.configs(
-        source_root_uuid, source_boot_uuid, splash=True)[1]
-    if splash:
-        archive = boot / "initramfs-opiarch-splash.img"
-        if not archive.is_file() or archive.is_symlink() or archive.stat().st_size == 0:
-            raise ValueError("missing Plymouth initramfs")
-        old_fstab, old_extlinux = layout.configs(source_root_uuid, source_boot_uuid, splash=True)
-    new_fstab, new_extlinux = layout.configs(root_uuid, boot_uuid, splash=splash)
-    # Reject custom boot configuration rather than silently dropping user settings.
-    if (root / "etc/fstab").read_text() != old_fstab or current_extlinux != old_extlinux:
-        raise ValueError("custom source fstab or extlinux; manual review required")
+    if (root / "var/lib/opiarch/setup-complete").is_file() != configured:
+        raise ValueError("copied setup state does not match the scenario")
+    for path in (root, root / "etc", root / "var", root / "var/lib", root / "var/lib/opiarch",
+                 boot / "extlinux"):
+        if not path.is_dir() or path.is_symlink():
+            raise ValueError("unsafe destination configuration path")
+    fstab = root / "etc/fstab"
+    extlinux = boot / "extlinux/extlinux.conf"
+    if fstab.is_symlink() or extlinux.is_symlink():
+        raise ValueError("unsafe boot configuration")
+    old_fstab, new_fstab, new_extlinux = menu_for(extlinux.read_text(), source_root_uuid, source_boot_uuid,
+                                                root_uuid, boot_uuid)
+    if fstab.read_text() != old_fstab:
+        raise ValueError("custom source fstab requires manual review")
+    archives = set()
+    kernel_path = None
+    for key, name in re.findall(r"(?m)^  (LINUX|INITRD|FDT) /([a-zA-Z0-9./_-]+)$", new_extlinux):
+        path = boot / name
+        if not path.is_file() or path.is_symlink() or not path.stat().st_size:
+            raise ValueError("missing boot file: " + name)
+        if key == "LINUX":
+            kernel_path = path
+        elif key == "INITRD":
+            archives.add((path, kernel_path))
+    if verify_initramfs:
+        for path, kernel in archives:
+            boot_release(path, root, kernel)
+    elif not all((root / "usr/lib/modules" / version / "modules.dep").is_file()
+                 for version in ("7.3.8-opiarch-pciefix", "7.3.8-1-aarch64-ARCH")):
+        raise ValueError("missing matching module tree")
+    for directory in ("etc/systemd/system/multi-user.target.wants", "usr/share/opiarch"):
+        parent = root / directory
+        if parent.resolve() != parent:
+            raise ValueError("unsafe destination configuration parent")
     (root / "etc/fstab").write_text(new_fstab)
     (boot / "extlinux/extlinux.conf").write_text(new_extlinux)
-    (root / "usr/share/opiarch/sd-layout-v1").unlink(missing_ok=True)
+    marker = root / "usr/share/opiarch/sd-layout-v1"
+    if marker.is_file() and not marker.is_symlink():
+        marker.unlink()
     (root / "var/lib/opiarch/sd-expanded").unlink(missing_ok=True)
     # Remove only the known enable symlink, never an arbitrary service.
     link = root / "etc/systemd/system/multi-user.target.wants/opiarch-expand.service"
@@ -105,7 +199,10 @@ def finalize(top, boot, medium, source_root_uuid, source_boot_uuid):
         raise ValueError("unexpected expansion unit file")
     record = {"medium": medium, "root_uuid": root_uuid, "boot_uuid": boot_uuid,
               "boot_path": POLICY[medium]["boot_path"], "physical_boot_verified": False}
-    (root / "var/lib/opiarch/migration.json").write_text(json.dumps(record, indent=2) + "\n")
+    destination = root / "var/lib/opiarch/migration.json"
+    if destination.is_symlink():
+        raise ValueError("unsafe destination migration record")
+    destination.write_text(json.dumps(record, indent=2) + "\n")
     return record
 
 

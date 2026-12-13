@@ -276,3 +276,6 @@ covers the reviewed Extlinux recovery lifecycle, RTC checks and display previews
 Private images use an independently prepared and reusable AP6256 package.
 
 For the existing Touch microSD, use the [in-place update and owner signing guide](docs/touch-update.md).
+
+OPI-017 provides storage inventory and private offline image preparation through
+CLI, TUI and Control Center. [NVMe/eMMC preparation](docs/installation.md#opi-017-private-storage-preparation)

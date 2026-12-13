@@ -10,17 +10,30 @@ from .system import mount, pacman_packages
 
 def describe_disk(node):
     name = node["name"]
-    native = text(Path("/sys/class/block") / name / "device/type")
+    sysfs = Path("/sys/class/block") / name
+    native = text(sysfs / "device/type")
     media = {"SD": "microsd", "MMC": "emmc"}.get(native)
-    if re.fullmatch(r"nvme\d+n\d+", name):
-        media = "nvme"
-    return node | {"medium": media or node.get("tran"),
-                   "children": [describe_disk(child) for child in node.get("children", [])]}
+    children = [describe_disk(child) for child in node.get("children", [])]
+    mounts = set(point for point in (node.get("mountpoints") or []) if point)
+    roles = [role for point, role in (("/", "system"), ("/boot", "boot"), ("/.snapshots", "recovery"))
+             if point in mounts or any(role in child["roles"] for child in children)]
+    holders = sorted(entry.name for entry in (sysfs / "holders").glob("*"))
+    busy = bool(mounts or holders or
+                node.get("type") not in {"disk", "part"} or any(child["busy"] for child in children))
+    temperature = None
+    for sensor in (sysfs / "device/hwmon").glob("hwmon*/temp1_input"):
+        value = text(sensor)
+        if value and re.fullmatch(r"-?\d{1,6}", value):
+            temperature = int(value) / 1000
+            break
+    return node | {"medium": media or node.get("tran"), "children": children, "roles": roles,
+                   "holders": holders, "busy": busy, "temperature_c": temperature,
+                   "device_state": text(sysfs / "device/state")}
 
 
 def storage():
     data = json_tool("lsblk", "-J", "-b", "-o",
-                     "NAME,PATH,TYPE,MODEL,SIZE,FSTYPE,MOUNTPOINTS,FSAVAIL,FSUSED,TRAN,PKNAME,RO", optional=True)
+                     "NAME,PATH,TYPE,MODEL,VENDOR,SERIAL,SIZE,FSTYPE,MOUNTPOINTS,FSAVAIL,FSUSED,TRAN,PKNAME,RO", optional=True)
     root = mount("/")
     mounted_subvolumes = None
     if root and root["fstype"] == "btrfs":
@@ -37,8 +50,8 @@ def storage():
         "btrfs_subvolumes": tool("btrfs", "subvolume", "list", "/", optional=True),
         "migration": json_tool("opiarch-install", "plan", optional=True),
         "capabilities": {"migrate": unavailable(
-            "Physical target writes remain locked. The existing migration plan is read-only.",
-            "Физическая запись на накопитель закрыта. Доступен план переноса в режиме чтения.")},
+            "Physical installation awaits NVMe/eMMC boot and recovery qualification.",
+            "Для записи на NVMe/eMMC нужна физическая проверка загрузки и восстановления.")},
     }
 
 

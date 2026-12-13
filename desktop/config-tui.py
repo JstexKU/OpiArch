@@ -158,6 +158,45 @@ class Center:
         self.view(self.tr("Performance and power", "Производительность и питание"),
                   json.dumps(result, ensure_ascii=False, indent=2))
 
+    def prepare_storage_image(self):
+        auth = [] if os.geteuid() == 0 else ["--polkit"]
+        scenario = self.ui.choose(self.tr("Installation scenario", "Сценарий установки"), [
+            ("keep", self.tr("Continue using microSD", "Продолжить работу с microSD")),
+            ("configured", self.tr("Copy a configured offline image", "Скопировать настроенный офлайн-образ")),
+            ("clean", self.tr("Prepare a clean offline image", "Подготовить чистый офлайн-образ")),
+            ("report", self.tr("Last installation report", "Последний отчёт установки"))])
+        if not scenario or scenario == "keep":
+            return
+        if scenario == "report":
+            report = self.management("storage", "install-report", *auth, timeout=None)
+        else:
+            medium = self.ui.choose(self.tr("Boot profile", "Профиль загрузки"),
+                                    [("nvme", "NVMe"), ("emmc", "eMMC")])
+            if not medium:
+                return
+            values = {}
+            for key, en, ru, default in (
+                ("source", "Source .img filename in /var/lib/opiarch/install", "Имя .img в /var/lib/opiarch/install", ""),
+                ("output", "New image filename", "Имя нового файла-образа", "opiarch-target.img"),
+                ("sha256", "Trusted SHA256 of source image", "Доверенный SHA256 исходного образа", ""),
+                ("size", "Destination size in GiB", "Размер результата в ГиБ", "10"),
+                ("boot-mib", "Boot partition size in MiB", "Размер загрузочного раздела в МиБ", "1024"),
+            ):
+                value = self.ui.dialog("--inputbox", self.tr(en, ru), "0", "0", default)
+                if not value:
+                    return
+                values[key] = value
+            args = ["--scenario", scenario, "--medium", medium, *[part for key, value in values.items()
+                                                                    for part in ("--" + key, value)]]
+            plan = self.management("storage", "install-plan", *args, *auth, timeout=None)
+            self.view(self.tr("Installation plan", "План установки"), json.dumps(
+                {k: v for k, v in plan.items() if k != "plan_token"}, ensure_ascii=False, indent=2))
+            if not self.ui.confirm(self.tr("Prepare this private image?", "Подготовить этот частный образ?")):
+                return
+            report = self.management("storage", "install-apply", *args, "--confirm", plan["plan_token"],
+                                     *auth, timeout=None)
+        self.view(self.tr("Installation report", "Отчёт установки"), json.dumps(report, ensure_ascii=False, indent=2))
+
     def recovery_points(self):
         status = self.management("snapshots", "status")
         pending = status.get("pending") or {}
@@ -472,6 +511,8 @@ class Center:
             actions.extend(item for name in extra for item in old[name])
             if key:
                 actions.extend(item for item in old[key] if item[0] not in move.get(key, set()))
+            if module == "storage":
+                actions.append(("prepare-storage-image", self.tr("Prepare storage image", "Подготовить образ накопителя")))
             if module == "snapshots":
                 actions.append(("recovery-points", self.tr("Manage recovery points", "Управление точками восстановления")))
             if module == "updates":
@@ -576,6 +617,8 @@ class Center:
             self.performance_menu()
         elif action == "recovery-points":
             self.recovery_points()
+        elif action == "prepare-storage-image":
+            self.prepare_storage_image()
         elif action == "sync-rtc":
             if self.ui.confirm(self.tr("Save synchronized time to the hardware clock?",
                                        "Записать синхронизированное время в аппаратные часы?")):

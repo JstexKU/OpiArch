@@ -211,3 +211,48 @@ For private engineering images, import the AP6256 set once and reuse the
 resulting package as described in [the engineering build guide](engineering-sd.md#opi-016-private-ap6256-build).
 Updates on an existing OpiArch require a key already trusted by that
 installation. Use the signed Management and Control Center packages together.
+
+## OPI-017 private storage preparation
+
+An existing microSD remains usable. Storage inventory shows filesystem and
+device identifiers, partition use, system/boot/recovery roles and detected
+dependencies. Privileged preparation creates a **new private regular image**.
+NVMe and eMMC profiles describe their expected boot chains. Physical writes,
+existing-partition reuse and cross-device cloning await qualification.
+
+On a recovery workstation, place a trusted uncompressed, offline OpiArch
+image in the root-owned installer directory. If using a configured image,
+stop the source system before acquiring it. Keep the original microSD.
+Never stage an owner's private package signing key. An image from a
+configured installation contains private system and user data.
+
+```bash
+sudo install -d -m 0700 /var/lib/opiarch/install
+sudo install -m 0400 -- /path/to/verified.img /var/lib/opiarch/install/source.img
+```
+
+Set `SOURCE_SHA` to the authenticated SHA256 of the uncompressed image.
+Select `clean` for a first-boot image or `configured` for a copy for the
+same board. Supply capacity including at least 512 MiB of growth and allow
+free backing filesystem space for the result. The OpiArch host needs
+`gptfdisk`, `dosfstools`, `rsync`, Btrfs tools and `lsinitcpio`.
+
+```bash
+sudo opiarchctl --json storage install-plan --source source.img --output target.img \
+  --medium nvme --scenario configured --size 10 --boot-mib 1024 --sha256 "$SOURCE_SHA"
+# Review the JSON and substitute its plan_token.
+sudo opiarchctl --json storage install-apply --source source.img --output target.img \
+  --medium nvme --scenario configured --size 10 --boot-mib 1024 --sha256 "$SOURCE_SHA" \
+  --confirm "$PLAN_TOKEN"
+sudo opiarchctl --json storage install-report
+```
+
+Choose `emmc` for the verified user-area loader inside a regular target
+image. NVMe requires a separately verified compatible U-Boot boot chain.
+Both paths keep the matching kernel and initramfs, create fresh GPT and
+filesystem IDs, and omit old recovery roots and pending operations.
+A failure leaves the source usable. Review `last-install.json` and
+`last-install.log` in the same private directory. Repeat into a fresh output
+with a new plan. Cancellation over a local root CLI stops the private image
+build. Once a future separately qualified boot test permits selecting the new
+root, verify `findmnt` and keep the original SD as the return path.

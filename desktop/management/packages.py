@@ -79,8 +79,13 @@ def classified(message):
     return failure("TRANSACTION", "OPERATION_FAILED")
 
 
+def installation_phases():
+    from .installer import PHASES
+    return PHASES
+
+
 def progress(stage):
-    if stage in STAGES:
+    if stage in STAGES or stage in installation_phases():
         print("OPIARCH_PROGRESS " + stage, file=sys.stderr, flush=True)
 
 
@@ -351,7 +356,7 @@ def authorize(argv, progress_sink=None, interactive=False):
             line = line.strip()
             if line.startswith("OPIARCH_PROGRESS "):
                 stage = line.removeprefix("OPIARCH_PROGRESS ")
-                if stage in STAGES:
+                if stage in STAGES or stage in installation_phases():
                     (progress_sink or progress)(stage)
             elif line.startswith("OPIARCH_ERROR "):
                 last = line.removeprefix("OPIARCH_ERROR ")
@@ -368,9 +373,11 @@ def authorize(argv, progress_sink=None, interactive=False):
             raise failure(reason, repository=repository)
         if last in MESSAGES:
             raise failure(last)
-        from . import boot_edid, performance, rtc, snapshots
+        from . import boot_edid, installer, performance, rtc, snapshots
         if last in snapshots.DETAILS:
             snapshots.fail(last)
+        if last in installer.DETAILS:
+            installer.fail(last)
         if last in boot_edid.DETAILS:
             boot_edid.fail(last)
         if last in rtc.DETAILS:

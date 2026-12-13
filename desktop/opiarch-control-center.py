@@ -4,6 +4,7 @@
 from datetime import datetime
 import json
 import os
+import re
 import locale
 from pathlib import Path
 import sys
@@ -18,6 +19,35 @@ MANAGEMENT = "/usr/bin/opiarchctl"
 # Complete EN/RU catalog; technical names and package identifiers stay intact.
 RU = {
     "Samples every 4 seconds · last 72 seconds": "Интервал 4 секунды · последние 72 секунды",
+    "Source": "Источник", "Output": "Результат", "Medium": "Носитель",
+    "Scenario": "Сценарий", "Size gib": "Размер образа, ГиБ", "Boot mib": "Загрузочный раздел, МиБ",
+    "Source bytes": "Размер источника", "Source sha256": "SHA256 источника",
+    "Root start sector": "Начальный сектор корня", "Boot path": "Цепочка загрузки",
+    "Physical write available": "Разрешена физическая запись", "Preserve identity": "Сохранить идентичность системы",
+    "Transfer recovery history": "Перенести историю восстановления", "Output sha256": "SHA256 результата",
+    "Filesystem": "Файловая система", "Destination": "Назначение",
+    "configured": "настроенная", "clean": "чистая", "new-regular-image": "новый файл-образ",
+    "spi-uboot": "совместимый U-Boot в SPI", "emmc-user-area": "загрузчик в области данных eMMC",
+    "Prepare storage image": "Подготовить образ накопителя",
+    "Private installer directory": "Закрытый каталог установщика",
+    "Source image filename": "Имя исходного образа",
+    "New image filename": "Имя нового образа",
+    "Source SHA256": "SHA256 исходного образа",
+    "Image size (GiB)": "Размер образа (ГиБ)",
+    "Boot size (MiB)": "Размер загрузочного раздела (МиБ)",
+    "Configured source": "Настроенная система", "Clean source": "Чистая система",
+    "Review image preparation": "Проверить план подготовки образа",
+    "Create a new private image from this plan?": "Создать новый частный образ по этому плану?",
+    "Image prepared.": "Образ подготовлен.",
+    "View last installation report": "Последний отчёт установки",
+    "Export installation report": "Экспортировать отчёт установки",
+    "Checking source image…": "Проверка исходного образа…",
+    "Partitioning disposable image…": "Разметка файла-образа…",
+    "Creating filesystems…": "Создание файловых систем…",
+    "Copying and comparing files…": "Копирование и сверка файлов…",
+    "Configuring boot…": "Настройка загрузки…",
+    "Verifying destination…": "Проверка результата…",
+    "system": "системный", "boot": "загрузочный", "recovery": "восстановление",
     "Minimum / maximum": "Минимум / максимум",
     "B/s": "Б/с", "KiB/s": "КиБ/с", "MiB/s": "МиБ/с", "MHz": "МГц",
     "Configure display": "Настроить дисплей", "Preview display settings": "Проверить настройки дисплея",
@@ -565,6 +595,9 @@ class App(Adw.Application):
                     "keyring": "Checking signing keys…", "signatures": "Checking package signatures…",
                     "install": "Installing packages…", "hooks": "Running transaction hooks…",
                     "configure": "Configuring desktop…",
+                    "validation": "Checking source image…", "partitioning": "Partitioning disposable image…",
+                    "filesystems": "Creating filesystems…", "copying": "Copying and comparing files…",
+                    "boot_configuration": "Configuring boot…", "verification": "Verifying destination…",
                 }
                 progress = getattr(self, "operation_progress", None)
                 pending = {"finished": False}
@@ -843,6 +876,10 @@ class App(Adw.Application):
             button.set_sensitive(bool(clock.get("ntp_synchronized") and clock.get("rtc_utc") and
                                       clock.get("rtc_local") is False))
         elif name == "storage":
+            self.module_button(page, "Prepare storage image", lambda: self.install_wizard(page))
+            self.module_button(page, "View last installation report", lambda: self.query(
+                ["storage", "install-report", "--polkit"],
+                self.show_install_report))
             self.storage_cards(page, data.get("devices") or [])
         group = Adw.PreferencesGroup(title=tr("State"))
         page.append(group)
@@ -1072,6 +1109,77 @@ class App(Adw.Application):
         if data.get("interfaces"):
             page.append(group)
 
+    def show_install_report(self, report, error):
+        if not report:
+            self.notice(error)
+            return
+        def export():
+            def saved(path):
+                try:
+                    with Path(path).open("x", encoding="utf-8") as stream:
+                        json.dump(report, stream, ensure_ascii=False, indent=2)
+                        stream.write("\n")
+                    self.notice(self.tr("Report saved."))
+                except OSError:
+                    self.notice(self.tr("Unavailable"))
+            self.select_file(True, saved, "opiarch-install-report.json")
+        self.prompt("Export installation report", self.format_data(report), export)
+
+    def install_wizard(self, page):
+        if self.busy:
+            return
+        tr = self.tr
+        source = Gtk.Entry(placeholder_text=tr("Source image filename"), max_length=85)
+        output = Gtk.Entry(placeholder_text=tr("New image filename"), max_length=85)
+        sha = Gtk.Entry(placeholder_text=tr("Source SHA256"), max_length=64)
+        size = Gtk.SpinButton.new_with_range(3, 999, 1)
+        size.set_value(10)
+        boot = Gtk.SpinButton.new_with_range(512, 4096, 128)
+        boot.set_value(1024)
+        medium = Gtk.DropDown.new_from_strings(["NVMe", "eMMC"])
+        scenario = Gtk.DropDown.new_from_strings([tr("Configured source"), tr("Clean source")])
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=7)
+        for widget in (scenario, medium, source, output, sha, self.label(tr("Image size (GiB)")), size,
+                       self.label(tr("Boot size (MiB)")), boot):
+            box.append(widget)
+
+        def review():
+            options = ["--source", source.get_text(), "--output", output.get_text(), "--sha256", sha.get_text(),
+                       "--size", str(size.get_value_as_int()), "--boot-mib", str(boot.get_value_as_int()),
+                       "--medium", ("nvme", "emmc")[medium.get_selected()],
+                       "--scenario", ("configured", "clean")[scenario.get_selected()], "--polkit"]
+            def reviewed(result, error):
+                if not result:
+                    self.notice(error)
+                    return
+                fields = {key: value for key, value in result.items() if key not in {"plan_token", "source_identity"}}
+                def execute():
+                    if self.busy:
+                        return
+                    self.set_busy(True)
+                    progress = self.label(tr("Checking source image…"))
+                    page.prepend(progress)
+                    self.operation_progress = progress.set_text
+                    def finished(report, err):
+                        self.operation_progress = None
+                        self.set_busy(False)
+                        progress.set_text(tr("Image prepared.") if report else err)
+                        self.notice(self.format_data(report) if report else err)
+                    self.query(["storage", "install-apply", *options, "--confirm", result["plan_token"]], finished)
+                self.prompt("Create a new private image from this plan?", self.format_data(fields), execute)
+            self.query(["storage", "install-plan", *options], reviewed)
+
+        dialog = self.prompt("Review image preparation", tr("Private installer directory") +
+                             " · /var/lib/opiarch/install", review, box)
+        def validate(*_):
+            names = [entry.get_text() for entry in (source, output)]
+            ready = all(re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9._-]{0,80}\.img", name) for name in names)
+            ready = ready and names[0] != names[1] and bool(re.fullmatch(r"[a-f0-9]{64}", sha.get_text()))
+            dialog.set_response_enabled("apply", ready)
+        for field in (source, output, sha):
+            field.connect("changed", validate)
+        validate()
+
     def storage_cards(self, page, devices):
         tr = self.tr
         group = Adw.PreferencesGroup(title=tr("Disks and partitions"))
@@ -1083,6 +1191,13 @@ class App(Adw.Application):
                                    subtitle=" · ".join(str(value) for value in qualifiers if value))
             path = node.get("path") or node["name"]
             details = [path]
+            if node.get("roles"):
+                details.append(" · ".join(tr(role) for role in node["roles"]))
+            identity = " · ".join(value.strip() for value in (node.get("vendor"), node.get("serial")) if value and value.strip())
+            if identity:
+                details.append(identity)
+            if node.get("temperature_c") is not None:
+                details.append(f'{node["temperature_c"]:.1f} °C')
             if isinstance(node.get("fsavail"), int):
                 details.append(tr("Free storage") + " · " + self.bytes_label(node["fsavail"]))
             if isinstance(node.get("fsused"), int):
@@ -1617,7 +1732,14 @@ class App(Adw.Application):
             self.performance_expander.connect("notify::expanded", lambda *_: self.render_performance_details())
             page.append(self.performance_expander)
         self.performance_latest = data
-        governors = [f'{name}: {row["current"]["governor"]}' for name, row in data.get("controls", {}).items()
+        def sensor_name(name):
+            value = name.lower()
+            if "gpu" in value or "mali" in value:
+                return "GPU"
+            if "cpu" in value or value.startswith("policy"):
+                return "CPU"
+            return name
+        governors = [f'{sensor_name(name)}: {row["current"]["governor"]}' for name, row in data.get("controls", {}).items()
                      if row.get("current", {}).get("governor")]
         self.governors.set_text(tr("Configured profile") + " · " + tr(data.get("profile") or "Unknown") + "\n" +
                                 tr("Active governors") + " · " + (" · ".join(governors) or tr("Unknown")))
@@ -1627,7 +1749,7 @@ class App(Adw.Application):
         sensors = {k: v for k, v in data.get("controls", {}).items() if v.get("current_frequency")}
         frequencies = {k: v["current_frequency"] / (1000 if v["unit"] == "kHz" else 1000000)
                        for k, v in sensors.items()}
-        current_frequencies = " · ".join(f"{key} {value:.0f} {tr('MHz')}" for key, value in frequencies.items())
+        current_frequencies = " · ".join(f"{sensor_name(key)} {value:.0f} {tr('MHz')}" for key, value in frequencies.items())
         def formatted(value, unit):
             if unit == "B/s" and value >= 1024:
                 divisor, unit = (1024**2, "MiB/s") if value >= 1024**2 else (1024, "KiB/s")
@@ -1647,15 +1769,16 @@ class App(Adw.Application):
             if name == "Frequency" and current_frequencies:
                 message = current_frequencies
             elif name == "Temperature" and hot:
-                message = f'{hot["type"] or hot["sensor"]} · {message}'
+                message = f'{sensor_name(hot["type"] or hot["sensor"])} · {message}'
             label.set_text(message)
             series.append(amount)
             del series[:-len(bars)]
             visible = [item for item in series if item is not None]
             peak = limit or max(visible, default=1) or 1
-            label.set_tooltip_text(tr("Minimum / maximum") +
-                                   f" · {formatted(min(visible), unit)} / {formatted(max(visible), unit)}"
-                                   if visible else None)
+            if visible:
+                span = f"{formatted(min(visible), unit)} / {formatted(max(visible), unit)}"
+                scale_hint = f"  (0–{limit} {tr(unit)})" if limit else ""
+                label.set_text(message + "\n" + tr("Minimum / maximum") + " · " + span + scale_hint)
             for index, bar in enumerate(bars):
                 item = series[index - (len(bars) - len(series))] if index >= len(bars) - len(series) else None
                 bar.set_fraction(min(1, max(0, item / peak)) if item is not None else 0)

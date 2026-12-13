@@ -5,11 +5,28 @@
 set -euo pipefail
 umask 077
 test "$(id -u)" = 0
-test "$(uname -m)" = aarch64
-if [[ $# != 5 || "$5" != --confirm-new-image ]]; then
-    echo "Usage: migrate-offline-image.sh nvme|emmc SOURCE.img NEW_DEST.img SIZE_GiB --confirm-new-image" >&2
+if [[ ( $# != 5 && $# != 9 ) || "$5" != --confirm-new-image ]]; then
+    echo "Usage: migrate-offline-image.sh nvme|emmc SOURCE.img NEW_DEST.img SIZE_GiB --confirm-new-image [--reuse-initramfs clean|configured BOOT_MiB SHA256]" >&2
     exit 2
 fi
+reuse=false
+mode=configured
+boot_mib=1024
+expected=
+if [[ $# == 9 ]]; then
+    test "$6" = --reuse-initramfs
+    reuse=true
+    mode=$7
+    [[ "$mode" == clean || "$mode" == configured ]]
+    [[ "$8" =~ ^[0-9]{3,4}$ ]]
+    boot_mib=$((10#$8))
+    ((boot_mib >= 512 && boot_mib <= 4096))
+    expected=$9
+    [[ "$expected" =~ ^[a-f0-9]{64}$ ]]
+else
+    test "$(uname -m)" = aarch64
+fi
+progress() { printf 'OPIARCH_PROGRESS %s\n' "$1" >&2; }
 medium="$1"
 case "$medium" in nvme|emmc) ;; *) exit 2 ;; esac
 test -f "$2" && test ! -L "$2"
@@ -54,7 +71,13 @@ cleanup() {
     exit "$rc"
 }
 trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+progress validation
 sha256sum "$src" > "$work/source.sha256"
+if [[ -n "$expected" ]]; then
+    test "$(cut -d' ' -f1 "$work/source.sha256")" = "$expected"
+fi
 owned_loop() {
     local file="$1" loop
     shift
@@ -73,22 +96,38 @@ owned_loop() {
 sl=$(owned_loop "$src" --read-only)
 test "$(blockdev --getro "$sl")" = 1
 btrfs check --readonly "${sl}p2"
-mount -t btrfs -o ro,subvolid=5,rescue=nologreplay "${sl}p2" "$st"
-mount -t vfat -o ro "${sl}p1" "$sb"
+mount -t btrfs -o ro,nodev,nosuid,noexec,subvolid=5,rescue=nologreplay "${sl}p2" "$st"
+mount -t vfat -o ro,nodev,nosuid,noexec "${sl}p1" "$sb"
 test -f "$st/@/usr/share/opiarch/sd-layout-v1"
-test -f "$st/@/var/lib/opiarch/setup-complete"
+if [[ "$mode" == configured ]]; then
+    test -f "$st/@/var/lib/opiarch/setup-complete"
+else
+    test ! -e "$st/@/var/lib/opiarch/setup-complete"
+    test ! -e "$sb/opiarch-bootstrap.hash"
+    test ! -e "$sb/opiarch-bootstrap.allow-shared"
+fi
+boot_used=$(du --apparent-size --bytes --summarize "$sb" | cut -f1)
+((boot_used + 64*1024**2 < boot_mib*1024**2))
+((size*1024 > boot_mib + 16 + 1024))
+progress partitioning
+root_start=$((32768 + boot_mib*2048))
+boot_end=$((root_start - 1))
 truncate -s "$((size*1024**3))" "$dst"
 python3 installer/migration-target.py "$medium" "$(stat -c %s "$src")" "$(stat -c %s "$dst")"
 sgdisk --clear --set-alignment=2048 \
-    --new=1:32768:2129919 --typecode=1:0700 --change-name=1:OPIARCH_BOOT \
-    --new=2:2129920:0 --typecode=2:8300 --change-name=2:OPIARCH_ROOT "$dst"
+    --new=1:32768:"$boot_end" --typecode=1:0700 --change-name=1:OPIARCH_BOOT \
+    --new=2:"$root_start":0 --typecode=2:8300 --change-name=2:OPIARCH_ROOT "$dst"
 sgdisk --verify "$dst"
 uboot="$st/@/usr/share/opiarch/uboot/u-boot-rockchip.bin"
 test -f "$uboot"
 uboot_bytes=$(stat -c %s "$uboot")
 python3 installer/image-layout.py layout 5 "$uboot_bytes"
 if [[ "$medium" == emmc ]]; then
-    python3 bootloader/opiarch-boot.py check "$st/@/usr/share/opiarch/uboot" --medium sd-emmc
+    if [[ -f bootloader/opiarch-boot.py ]]; then
+        python3 -I bootloader/opiarch-boot.py check "$st/@/usr/share/opiarch/uboot" --medium sd-emmc
+    else
+        /usr/bin/opiarch-boot check "$st/@/usr/share/opiarch/uboot" --medium sd-emmc
+    fi
     dd if="$uboot" of="$dst" bs=512 seek=64 conv=notrunc,fsync status=none
     cmp -n "$uboot_bytes" -i 32768:0 "$dst" "$uboot"
 else
@@ -97,6 +136,7 @@ else
 fi
 dl=$(owned_loop "$dst")
 test "$dl" != "$sl"
+progress filesystems
 mkfs.vfat -F32 -n OPIARCHBOOT "${dl}p1"
 mkfs.btrfs -f -L OPIARCHROOT "${dl}p2"
 mount -o subvolid=5,compress=zstd:3 "${dl}p2" "$dt"
@@ -104,7 +144,8 @@ mount "${dl}p1" "$db"
 for vol in @ @home @log @cache @snapshots; do btrfs subvolume create "$dt/$vol"; done
 ru=$(blkid -s UUID -o value "${sl}p2")
 bu=$(blkid -s UUID -o value "${sl}p1")
-python3 - "$st" "$dt" "$sb" "$db" "$medium" "$ru" "$bu" <<'PY'
+progress copying
+python3 -I - "$st" "$dt" "$sb" "$db" "$medium" "$ru" "$bu" "$mode" "$reuse" <<'PY'
 import importlib.machinery
 import importlib.util
 import sys
@@ -114,15 +155,20 @@ def load(name, path):
     obj = importlib.util.module_from_spec(spec)
     loader.exec_module(obj)
     return obj
-src, dst, sb, db, medium, ru, bu = sys.argv[1:]
+src, dst, sb, db, medium, ru, bu, mode, reuse = sys.argv[1:]
 copy = load("copy_system", "installer/copy-system.py")
 target = load("target", "installer/migration-target.py")
-copy.copy_system(src, dst, sb, db)
-print(target.finalize(dst, db, medium, ru, bu))
+copy.copy_system(src, dst, sb, db, configured=(mode == "configured"))
+print("OPIARCH_PROGRESS boot_configuration", file=sys.stderr, flush=True)
+print(target.finalize(dst, db, medium, ru, bu, configured=(mode == "configured"),
+                      verify_initramfs=(reuse == "true")))
 PY
 # Rebuild from installed ARM64 userspace in a private namespace; no host devices.
-unshare --mount --pid --fork --net --propagation private \
-    bash installer/rebuild-migrated-initramfs.sh "$dt/@" "$db"
+if [[ "$reuse" == false ]]; then
+    unshare --mount --pid --fork --net --propagation private \
+        bash installer/rebuild-migrated-initramfs.sh "$dt/@" "$db"
+fi
+progress verification
 new_ru=$(blkid -s UUID -o value "${dl}p2")
 new_bu=$(blkid -s UUID -o value "${dl}p1")
 test "$ru" != "$new_ru"
@@ -157,5 +203,5 @@ sha256sum -c "$work/source.sha256"
 sync -f "$dst"
 # Atomic publication without replacing a pre-existing path, mode 0600.
 ln -T -- "$dst" "$out"
-echo "PASS: offline $medium image transaction, regenerated initramfs, distinct IDs, source unchanged"
+echo "PASS: offline $medium image transaction, verified initramfs, distinct IDs, source unchanged"
 echo "Private configured image created at $out; not a public release or a proven physical boot."

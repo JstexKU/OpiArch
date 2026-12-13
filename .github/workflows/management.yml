@@ -20,6 +20,10 @@ on:
       - 'profiles/touch/packages.txt'
       - '.github/workflows/image-refresh.yml'
       - 'installer/*engineering*'
+      - 'installer/*migration*'
+      - 'installer/test-managed-storage.sh'
+      - 'installer/copy-system.py'
+      - 'tests/test_storage_installer.py'
       - 'installer/check-desktop-packages.sh'
       - 'installer/build-sd-image.sh'
       - 'installer/install-console-inputs.sh'
@@ -99,6 +103,9 @@ jobs:
             packaging/opiarch-management/PKGBUILD packaging/opiarch-control-center/PKGBUILD; then
             echo touch_update=true >> "$GITHUB_OUTPUT"
           fi
+          if ! git diff --quiet "$PREVIOUS" HEAD -- desktop/management/installer.py installer/migrate-offline-image.sh; then
+            echo storage_installer=true >> "$GITHUB_OUTPUT"
+          fi
           if ! git diff --quiet "$PREVIOUS" HEAD -- installer/engineering-refresh-inputs.json &&
             jq -e 'if has("refresh_public_ci") then .refresh_public_ci else true end' installer/engineering-refresh-inputs.json; then
             echo needed=true >> "$GITHUB_OUTPUT"
@@ -110,7 +117,13 @@ jobs:
         if: steps.refresh.outputs.touch_update == 'true'
         run: |
           set -euo pipefail
-          python3 tests/test_touch_update.py
+          if [[ "${{ steps.refresh.outputs.storage_installer }}" == true ]]; then
+            python3 tests/test_storage_installer.py
+            python3 tests/test_migration_target.py
+            python3 tests/test_config_tui.py
+          else
+            python3 tests/test_touch_update.py
+          fi
           python3 tests/test_control_center_policy.py
           python3 tests/test_control_center_translation.py
           python3 tests/test_management.py
@@ -165,6 +178,11 @@ jobs:
         run: |
           sudo apt-get install -y --no-install-recommends btrfs-progs dosfstools
           sudo env OPIARCH_TEST_BTRFS=1 python3 tests/test_management_snapshots.py -v
+      - name: Verify the storage installer on disposable loop images
+        if: steps.refresh.outputs.storage_installer == 'true'
+        run: |
+          sudo apt-get install -y --no-install-recommends btrfs-progs dosfstools gdisk rsync
+          sudo env GITHUB_ACTIONS=true bash installer/test-managed-storage.sh
       - name: GTK4 and Libadwaita smoke in English and Russian
         run: |
           set -euo pipefail

@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from pathlib import Path
 import os
 
-from . import appearance, boot_edid, connectivity, desktop, devices, diagnostics, display, edid, media, monitor_config, packages, performance, regional, rtc, snapshots, system
+from . import appearance, boot_edid, connectivity, desktop, installer, devices, diagnostics, display, edid, media, monitor_config, packages, performance, regional, rtc, snapshots, system
 from .core import Error, SCHEMA_VERSION, VERSION, localized
 
 
@@ -72,7 +72,8 @@ MODULES = {mod.id: mod for mod in (
     Module("performance", "Performance and power", "Производительность и питание", performance.status,
            extra=(("media", "read-only"), ("plan", "read-only"), ("apply", "admin"),
                   ("diagnostics", "read-only"), ("benchmark", "user"), ("session", "user"))),
-    Module("storage", "Storage", "Накопители", devices.storage),
+    Module("storage", "Storage", "Накопители", devices.storage,
+           extra=(("install-plan", "admin"), ("install-apply", "admin"), ("install-report", "admin"))),
     Module("snapshots", "Snapshots and recovery", "Снимки и восстановление", snapshots.status,
            extra=(("plan", "read-only"), ("create", "admin"), ("apply", "admin"), ("refresh-recovery", "admin"))),
     Module("network", "Network and connectivity", "Сеть и подключения", devices.network,
@@ -120,6 +121,8 @@ def dispatch(module, action, options):
             return packages.changelog(**options)
         if action == "apply":
             return packages.apply(**options)
+    if module == "storage" and action in {"install-plan", "install-apply", "install-report"}:
+        return installer.request(action, **options)
     if module == "snapshots":
         return snapshots.request(action, **options)
     if module == "performance":

@@ -160,3 +160,6 @@ Touchscreen mapping, NetworkManager session controls, firstboot dialogs, system 
 - Private builds consume a reusable, verified AP6256 package.
 - RTC sync and display preview are ready for targeted checks on the board.
 - Boot EDID overrides and compact GDM/Phosh keyboards require further work.
+
+OPI-017 adds reviewed preparation into private regular images. Physical
+NVMe/eMMC write, shared-partition preservation and boot acceptance remain gates.
