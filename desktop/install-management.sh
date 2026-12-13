@@ -36,3 +36,9 @@ for hook in 97-opiarch-mkinitcpio-guard.hook 99-opiarch-mkinitcpio-splash.hook; 
     install -Dm644 "$layer/$hook" "$root/usr/share/libalpm/hooks/$hook"
 done
 install -Dm755 "$layer/manage-boot-edid" "$root/usr/lib/opiarch/manage-boot-edid"
+install -Dm755 "$layer/apply-repository" "$root/usr/lib/opiarch/apply-repository"
+install -Dm755 "$layer/check-updates" "$root/usr/lib/opiarch/check-updates"
+for unit in opiarch-update-check.service opiarch-update-daily.timer opiarch-update-weekly.timer; do
+    install -Dm644 "$layer/$unit" "$root/usr/lib/systemd/user/$unit"
+done
+install -Dm644 "$layer/50-opiarch-update-check.preset" "$root/usr/lib/systemd/user-preset/50-opiarch-update-check.preset"

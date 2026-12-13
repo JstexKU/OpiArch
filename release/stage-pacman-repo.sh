@@ -4,6 +4,10 @@
 # No key generation, trust enrollment, upload or live repository changes here.
 set -euo pipefail
 umask 022
+if [[ ${1:-} == --catalog ]]; then
+    shift
+    exec python3 "$(dirname -- "$0")/generations.py" "$@"
+fi
 [[ $# == 4 ]]
 kernel=$(realpath -e -- "$1")
 uboot=$(realpath -e -- "$2")

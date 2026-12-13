@@ -250,6 +250,35 @@ class Center:
         self.view(self.tr("Recovery points", "Точки восстановления"), json.dumps(result, ensure_ascii=False, indent=2))
 
     def package_updates(self, action):
+        if action == "repository":
+            title = self.tr("OpiArch repository", "Репозиторий OpiArch")
+            current = self.management("updates", "repository").get("active")
+            channel = self.ui.choose(title, [
+                ("stable", "stable"), ("testing", "testing"),
+                ("disabled", self.tr("Disable", "Отключить")),
+                ("status", self.tr("Current configuration", "Текущая конфигурация"))])
+            if not channel:
+                return
+            if channel == "status":
+                self.view(title, json.dumps(current, indent=2) if current else
+                          self.tr("No managed repository configured", "Управляемый репозиторий не настроен"))
+                return
+            args = ["--channel", channel]
+            plan = self.management("updates", "repository-plan", *args, timeout=160)
+            self.view(title, json.dumps(plan["target"], indent=2) if plan["target"] else
+                      self.tr("Disable the OpiArch repository", "Отключить репозиторий OpiArch"))
+            if self.ui.confirm(self.tr("Apply repository configuration?", "Применить настройки репозитория?")):
+                auth = [] if os.geteuid() == 0 else ["--polkit"]
+                self.management("updates", "repository-apply", *args, "--confirm", plan["plan_token"],
+                                *auth, timeout=180)
+            return
+        if action == "notifications":
+            value = self.ui.choose(self.tr("Update notifications", "Уведомления об обновлениях"), [
+                ("daily", self.tr("Daily", "Ежедневно")), ("weekly", self.tr("Weekly", "Еженедельно")),
+                ("disabled", self.tr("Disabled", "Отключено"))])
+            if value:
+                self.management("updates", "notifications", "--value", value, timeout=90)
+            return
         if action == "history":
             data = self.management("updates", "history")
             self.view(self.tr("Transaction history", "История транзакций"),
@@ -519,6 +548,8 @@ class Center:
                 actions.extend((
                     ("u:check", self.tr("Check for updates", "Проверить обновления")),
                     ("u:apply", self.tr("Review and update", "Просмотреть и обновить")),
+                    ("u:repository", self.tr("OpiArch repository", "Репозиторий OpiArch")),
+                    ("u:notifications", self.tr("Update notifications", "Уведомления об обновлениях")),
                     ("u:history", self.tr("Transaction history", "История транзакций")),
                     ("u:changelog", self.tr("Package changelog", "Список изменений пакета")),
                 ))

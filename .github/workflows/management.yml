@@ -12,6 +12,9 @@ on:
     paths:
       - '.github/workflows/management.yml'
       - 'desktop/**'
+      - 'release/generations.py'
+      - 'release/import-artifact.py'
+      - 'release/stage-pacman-repo.sh'
       - '!desktop/**/*.md'
       - '!desktop/README.md'
       - 'config/opiarch-config.py'
@@ -110,6 +113,9 @@ jobs:
             jq -e 'if has("refresh_public_ci") then .refresh_public_ci else true end' installer/engineering-refresh-inputs.json; then
             echo needed=true >> "$GITHUB_OUTPUT"
           fi
+          if ! git diff --quiet "$PREVIOUS" HEAD -- release/generations.py desktop/management/repository.py tests/test_management_repository.py; then
+            echo repository=true >> "$GITHUB_OUTPUT"
+          fi
           if ! git diff --quiet "$PREVIOUS" HEAD -- desktop/management/recovery.py desktop/management/snapshots.py tests/test_management_snapshots.py; then
             echo recovery=true >> "$GITHUB_OUTPUT"
           fi
@@ -173,6 +179,12 @@ jobs:
           else
             sudo /usr/bin/python3 tests/test_management_migration.py --sign -v
           fi
+      - name: Verify signed repository generations on an isolated Pacman root
+        if: steps.refresh.outputs.repository == 'true' || github.ref_name == 'main'
+        run: |
+          sudo apt-get install -y --no-install-recommends makepkg
+          python3 tests/test_management_updates.py
+          sudo /usr/bin/python3 tests/test_management_repository.py --sign -v
       - name: Verify offline recovery on disposable filesystems
         if: github.ref_name == 'codex/opi-013' || steps.refresh.outputs.recovery == 'true' || steps.refresh.outputs.needed == 'true'
         run: |

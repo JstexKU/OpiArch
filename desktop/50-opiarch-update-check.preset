@@ -1,0 +1,2 @@
+disable opiarch-update-daily.timer
+disable opiarch-update-weekly.timer

@@ -5,7 +5,7 @@ import os
 import re
 import time
 
-from .core import json_tool, text, tool, unavailable
+from .core import Error, json_tool, text, tool, unavailable
 
 
 def inventory(optional=False):
@@ -100,7 +100,11 @@ def last_upgrade(path=Path("/var/log/pacman.log")):
 
 
 def updates():
-    from . import packages
+    from . import packages, repository
+    try:
+        managed = repository.status()
+    except (Error, OSError):
+        managed = None
     previous = packages.latest()
     repos = tool("pacman-conf", "--repo-list", optional=True)
     sig = tool("pacman-conf", "SigLevel", optional=True)
@@ -112,6 +116,7 @@ def updates():
     keys = Path("/etc/pacman.d/gnupg")
     return {
         "packages": pacman_packages(), "running_kernel": os.uname().release,
+        "managed_repository": managed,
         "repositories": repos.splitlines() if repos is not None else None,
         "default_siglevel": sig.split() if sig else None,
         "repo_signature_levels": effective,

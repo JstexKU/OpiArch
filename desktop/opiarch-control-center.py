@@ -215,6 +215,22 @@ RU = {
     "Download size": "Объём загрузки",
     "System updates": "Обновления системы",
     "Check for updates": "Проверить обновления",
+    "OpiArch repository": "Репозиторий OpiArch",
+    "No managed repository configured": "Управляемый репозиторий не настроен",
+    "Review testing channel": "Проверить канал testing",
+    "Review stable channel": "Проверить канал stable",
+    "Disable OpiArch repository": "Отключить репозиторий OpiArch",
+    "Apply repository configuration?": "Применить настройки репозитория?",
+    "Only the OpiArch repository configuration will change. Packages are unchanged.": "Будут изменены только настройки репозитория OpiArch. Установленные пакеты сохранятся.",
+    "Update notifications": "Уведомления об обновлениях",
+    "Review": "Просмотреть", "Disabled": "Отключено",
+    "Control Center": "Центр управления", "Arch Linux ARM": "Arch Linux ARM",
+    "Daily": "Ежедневно",
+    "Weekly": "Еженедельно",
+    "Desktop packages": "Пакеты рабочего окружения",
+    "Firmware packages": "Пакеты firmware",
+    "Bootloader packages": "Пакеты загрузчика",
+    "Verified author and database": "Подписант и база проверены",
     "Review and update": "Просмотреть и обновить",
     "Install a full system update?": "Установить полное обновление системы?",
     "All packages in the reviewed update will be processed with signature verification.": "Для всех пакетов в транзакции будут проверены подписи.",
@@ -2125,6 +2141,53 @@ class App(Adw.Application):
             self.query(["updates", "history"], lambda result, err: self.notice(self.format_data(
                 result["history"]) if result and result["available"] else err or tr("Unavailable")))
         buttons.append(self.module_button(page, "Transaction history", history))
+        managed = data.get("managed_repository") or {}
+        active = managed.get("active")
+        channels = Adw.ExpanderRow(title=tr("OpiArch repository"),
+                                  subtitle=f"{active['channel']} · {active['generation']}" if active else
+                                  tr("No managed repository configured"))
+        group.add(channels)
+        if active:
+            channels.add_row(Adw.ActionRow(title=tr("Verified author and database"),
+                                           subtitle=active["fingerprint"], use_markup=False))
+        def review_channel(channel):
+            arguments = ["--channel", channel]
+            def confirm(result):
+                target = result["target"]
+                details = (f"{target['channel']} · {target['generation']}\n{target['fingerprint']}\n"
+                           if target else "")
+                details += tr("Only the OpiArch repository configuration will change. Packages are unchanged.")
+                self.prompt("Apply repository configuration?", details, lambda: run(
+                    ["repository-apply", *arguments, "--polkit", "--confirm", result["plan_token"]],
+                    lambda _: self.refresh_module("updates")))
+                message.set_text("")
+            run(["repository-plan", *arguments], confirm)
+        for channel, title in (("stable", "Review stable channel"), ("testing", "Review testing channel"),
+                               ("disabled", "Disable OpiArch repository")):
+            if channel == "disabled" and not active:
+                continue
+            row = Adw.ActionRow(title=tr(title))
+            button = Gtk.Button(label=tr("Review"), valign=Gtk.Align.CENTER)
+            button.connect("clicked", lambda _, chosen=channel: review_channel(chosen))
+            row.add_suffix(button)
+            channels.add_row(row)
+            buttons.append(button)
+        notification_row = Adw.ExpanderRow(title=tr("Update notifications"))
+        group.add(notification_row)
+        def notification_status(result, error):
+            periods = result["periods"] if result else []
+            notification_row.set_subtitle(error or ", ".join(tr({"daily": "Daily", "weekly": "Weekly"}[period])
+                                           for period in periods) or tr("Disabled"))
+        self.query(["updates", "notifications"], notification_status)
+        for value, label in (("disabled", "Disabled"), ("daily", "Daily"), ("weekly", "Weekly")):
+            row = Adw.ActionRow(title=tr(label))
+            button = Gtk.Button(label=tr("Apply"), valign=Gtk.Align.CENTER)
+            button.connect("clicked", lambda _, selected=value: run(
+                ["notifications", "--value", selected], lambda result: (
+                    message.set_text(""), notification_status(result, None))))
+            row.add_suffix(button)
+            notification_row.add_row(row)
+            buttons.append(button)
         if state and state["count"]:
             def apply():
                 self.prompt("Install a full system update?", "All packages in the reviewed update will be processed with signature verification.",
@@ -2137,9 +2200,17 @@ class App(Adw.Application):
             group.add(entries)
             for item in state["packages"]:
                 row = Adw.ActionRow(title=item["package"], use_markup=False, subtitle=(
-                    (item.get("installed") or tr("None")) + " → " + item["available"]))
+                    (item.get("installed") or tr("None")) + " → " + item["available"] + " · " +
+                    " · ".join((item.get("repository", ""), self.bytes_label(item.get("download_bytes")),
+                                 tr({"arch-arm": "Arch Linux ARM", "opiarch": "OpiArch", "desktop": "Desktop packages",
+                                     "firmware": "Firmware packages", "bootloader": "Bootloader packages",
+                                     "kernel": "Kernel", "control-center": "Control Center"}.get(
+                                         item.get("category"), "Unknown"))))))
                 link = Gtk.Button(label=tr("Changes"), valign=Gtk.Align.CENTER)
-                link.connect("clicked", lambda _, name=item["package"]: self.package_changes(name))
+                if item.get("changelog"):
+                    link.connect("clicked", lambda _, changes=item["changelog"]: self.notice(changes))
+                else:
+                    link.connect("clicked", lambda _, name=item["package"]: self.package_changes(name))
                 row.add_suffix(link)
                 entries.add_row(row)
         page.append(message)

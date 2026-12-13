@@ -279,3 +279,7 @@ For the existing Touch microSD, use the [in-place update and owner signing guide
 
 OPI-017 provides storage inventory and private offline image preparation through
 CLI, TUI and Control Center. [NVMe/eMMC preparation](docs/installation.md#opi-017-private-storage-preparation)
+
+## Signed package channels
+
+OPI-018 adds signed generation staging and a managed Pacman repository. The owner publishes the first generation and enrolls the signing key. [Signed package channels](docs/package-repository.md)

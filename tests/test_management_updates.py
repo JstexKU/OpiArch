@@ -12,7 +12,7 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "desktop"))
-from management import packages, snapshots
+from management import packages, repository, snapshots
 from management.core import Error, response
 
 
@@ -118,6 +118,7 @@ class Updates(unittest.TestCase):
     def test_backend_reboot_only_for_relevant_upgrades(self):
         for changed, expected in (("mesa", False), ("linux-opiarch", True), ("systemd", True)):
             with patch.object(packages, "policy"), patch.object(packages, "preflight"), \
+                 patch.object(repository, "status", return_value={"active": None}), \
                  patch.object(packages, "verify_keyring"), \
                  patch.object(packages, "inventory", side_effect=[{changed: "1"}, {changed: "2"}]), \
                  patch.object(packages.subprocess, "run", return_value=subprocess.CompletedProcess([], 0)) as run:

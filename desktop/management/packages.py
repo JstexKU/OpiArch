@@ -168,6 +168,21 @@ def resolved(database, targets=()):
     return parse_plan(output, inventory())
 
 
+def package_category(row):
+    name = row["package"]
+    if name.startswith(("linux-opiarch", "linux-aarch64", "opiarch-kernel-hooks")) or name in {"linux", "linux-lts"}:
+        return "kernel"
+    if name.startswith(("linux-firmware", "opiarch-firmware")):
+        return "firmware"
+    if name == "uboot-opiarch":
+        return "bootloader"
+    if name == "opiarch-control-center":
+        return "control-center"
+    if name.startswith(("xfce", "gnome-", "plasma-", "phosh", "phoc", "squeekboard")):
+        return "desktop"
+    return "opiarch" if row["repository"] == "opiarch" or name.startswith("opiarch-") else "arch-arm"
+
+
 def summarize(rows):
     sizes = [row["download_bytes"] for row in rows]
     return {"packages": rows, "count": len(rows),
@@ -195,6 +210,13 @@ def checked_plan(targets=()):
             raise failure("NETWORK", "OPERATION_FAILED")
         if (database / "db.lck").exists():
             raise Error("BUSY")
+        from . import repository
+        if repository.CONFIG.exists():
+            active = repository.status()["active"]
+            if active:
+                sync_db = scratch / "sync/opiarch.db"
+                if not sync_db.is_file() or repository.sha256_file(sync_db) != active["database_sha256"]:
+                    raise failure("SIGNATURE", "OPERATION_FAILED")
         return summarize(resolved(scratch, targets))
 
 
@@ -229,7 +251,9 @@ def transaction(targets=(), *, interactive=False):
     preflight(cached_plan(targets) if targets else None)
     verify_keyring()
     before = inventory()
-    args = [PACMAN, "-Syu", "--needed", *([] if interactive else ["--noconfirm"]), "--", *targets]
+    from . import repository
+    active = repository.status()["active"] if repository.CONFIG.exists() else None
+    args = [PACMAN, "-Syyu" if active else "-Syu", "--needed", *([] if interactive else ["--noconfirm"]), "--", *targets]
     if interactive:
         status = subprocess.run(args, stdout=sys.stderr, env=ENV).returncode
         if status:
@@ -304,9 +328,37 @@ def check():
         except OSError:
             pass
         raise error
+    if "packages" in data:
+        from . import repository
+        active = repository.status()["active"] if repository.CONFIG.exists() else None
+        for row in data["packages"]:
+            row["category"] = package_category(row)
+            if active and row["repository"] == "opiarch":
+                entry = active["packages"].get(row["package"], {})
+                row.update(channel=active["channel"], generation=active["generation"],
+                           signature_status="database_verified", requires_reboot=entry.get("reboot"),
+                           changelog=entry.get("changelog"))
+            else:
+                row["signature_status"] = "package_verification_required"
     data["checked_at"] = checked_at
     save_check(cache_path(), data)
     return data
+
+
+def notifications(value=None):
+    if os.geteuid() == 0 or value not in (None, "disabled", "daily", "weekly"):
+        raise Error("INVALID_ARGUMENT")
+    timers = {period: f"opiarch-update-{period}.timer" for period in ("daily", "weekly")}
+    if value is not None:
+        for period, timer in timers.items():
+            if period != value:
+                capture("/usr/bin/systemctl", "--user", "disable", "--now", timer, timeout=20)
+        if value in timers:
+            capture("/usr/bin/systemctl", "--user", "enable", "--now", timers[value], timeout=20)
+    active = [period for period, timer in timers.items()
+              if capture("/usr/bin/systemctl", "--user", "is-enabled", timer, accepted=(0, 1, 3, 4), timeout=10).strip()
+              in {"enabled", "enabled-runtime"}]
+    return {"periods": active}
 
 
 def history(path=Path("/var/log/pacman.log")):
@@ -373,7 +425,9 @@ def authorize(argv, progress_sink=None, interactive=False):
             raise failure(reason, repository=repository)
         if last in MESSAGES:
             raise failure(last)
-        from . import boot_edid, installer, performance, rtc, snapshots
+        from . import boot_edid, installer, performance, repository, rtc, snapshots
+        if last in repository.REASONS:
+            raise repository.failure(last)
         if last in snapshots.DETAILS:
             snapshots.fail(last)
         if last in installer.DETAILS:
@@ -414,9 +468,13 @@ def apply_privileged(token):
         raise Error("NOT_AUTHORIZED")
     from . import snapshots
     with snapshots.lock():
-        prepare_transaction(token=token)
+        reviewed = prepare_transaction(token=token)
         with snapshots.checkpoint("before_update", already_locked=True) as audit:
-            audit["status"] = "started"
+            from . import repository
+            if (not audit.get("snapshot_id") and repository.CONFIG.exists()
+                    and repository.status()["active"]):
+                snapshots.fail("SNAPSHOT_UNAVAILABLE")
+            audit.update(status="started", packages=reviewed["packages"])
             result = transaction()
             audit.update(status="completed", changed=result["changed"])
             return result | {"snapshot_id": audit.get("snapshot_id")}

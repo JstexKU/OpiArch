@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from pathlib import Path
 import os
 
-from . import appearance, boot_edid, connectivity, desktop, installer, devices, diagnostics, display, edid, media, monitor_config, packages, performance, regional, rtc, snapshots, system
+from . import appearance, boot_edid, connectivity, desktop, installer, devices, diagnostics, display, edid, media, monitor_config, packages, performance, regional, repository, rtc, snapshots, system
 from .core import Error, SCHEMA_VERSION, VERSION, localized
 
 
@@ -68,7 +68,8 @@ MODULES = {mod.id: mod for mod in (
     Module("desktop", "Desktop and applications", "Окружение и приложения", desktop.status, (desktop.DESKTOP,),
            (("presets", "read-only"), ("plan", "read-only"), ("apply", "admin"))),
     Module("updates", "Updates", "Обновления", system.updates, ("/usr/bin/pacman",),
-           (("check", "read-only"), ("history", "read-only"), ("changelog", "read-only"), ("apply", "admin"))),
+           (("check", "read-only"), ("history", "read-only"), ("changelog", "read-only"), ("apply", "admin"),
+            ("notifications", "user"), ("repository", "read-only"), ("repository-plan", "read-only"), ("repository-apply", "admin"))),
     Module("performance", "Performance and power", "Производительность и питание", performance.status,
            extra=(("media", "read-only"), ("plan", "read-only"), ("apply", "admin"),
                   ("diagnostics", "read-only"), ("benchmark", "user"), ("session", "user"))),
@@ -115,6 +116,14 @@ def dispatch(module, action, options):
     if module == "desktop" and action in {"plan", "apply"}:
         return (desktop.plan if action == "plan" else desktop.apply)(**options)
     if module == "updates":
+        if action == "notifications":
+            return packages.notifications(**options)
+        if action == "repository" and not options:
+            return repository.status()
+        if action == "repository-plan":
+            return repository.plan(**options)
+        if action == "repository-apply":
+            return repository.apply(**options)
         if action in {"check", "history"} and not options:
             return (packages.check if action == "check" else packages.history)()
         if action == "changelog":

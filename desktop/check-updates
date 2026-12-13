@@ -1,0 +1,27 @@
+#!/usr/bin/python -I
+# SPDX-License-Identifier: GPL-3.0-only
+"""Check as the logged-in user and notify once per reviewed package set."""
+import shutil
+import subprocess
+import sys
+
+sys.path.insert(0, "/usr/lib/opiarch")
+from management import packages
+from management.core import Error
+
+try:
+    result = packages.check()
+except (Error, subprocess.TimeoutExpired):
+    sys.exit(0)  # packages.check already records the diagnostic locally.
+notification = packages.cache_path().with_name("update-notification.json")
+previous = packages.read_check(notification)
+fingerprint = result["plan_token"]
+if result["count"] and previous.get("plan_token") != fingerprint and shutil.which("notify-send"):
+    ru = packages.ENV.get("LANGUAGE", packages.ENV.get("LANG", "")).startswith("ru")
+    title = "Доступны обновления OpiArch" if ru else "OpiArch updates available"
+    message = (f"Пакетов к обновлению: {result['count']}. Откройте Центр управления." if ru else
+               f"{result['count']} packages can be updated. Open Control Center to review.")
+    if subprocess.run(["notify-send", "--app-name=OpiArch", title, message], timeout=15).returncode == 0:
+        packages.save_check(notification, {"plan_token": fingerprint})
+elif not result["count"]:
+    notification.unlink(missing_ok=True)

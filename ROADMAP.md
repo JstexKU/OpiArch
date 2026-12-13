@@ -163,3 +163,7 @@ Touchscreen mapping, NetworkManager session controls, firstboot dialogs, system 
 
 OPI-017 adds reviewed preparation into private regular images. Physical
 NVMe/eMMC write, shared-partition preservation and boot acceptance remain gates.
+
+## Signed package channels
+
+OPI-018 adds signed generation staging and a managed Pacman repository. The owner publishes the first generation and enrolls the signing key. [Signed package channels](docs/package-repository.md)

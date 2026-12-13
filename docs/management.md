@@ -295,3 +295,7 @@ the primary output in a compatible local session. An unconfirmed preview is
 rolled back by a user timer. An EDID can be checked or exported, with boot-time
 override setup still requiring a separately validated boot implementation.
 See [hardware integration](hardware-integration.md#opi-016-radio-and-display).
+
+## Signed package channels
+
+OPI-018 adds signed generation staging and a managed Pacman repository. The owner publishes the first generation and enrolls the signing key. [Signed package channels](package-repository.md)

@@ -28,6 +28,9 @@ def main(argv=None):
     parser.add_argument("--interactive", action="store_true", default=argparse.SUPPRESS)
     for name in ("host", "locale", "timezone", "keymap", "setting", "value", "output", "device", "package", "action", "snapshot", "title", "description", "preset", "path", "source", "medium", "scenario", "sha256"):
         parser.add_argument("--" + name, default=argparse.SUPPRESS)
+    parser.add_argument("--channel", choices=("testing", "stable", "disabled"), default=argparse.SUPPRESS)
+    parser.add_argument("--generation", type=int, default=argparse.SUPPRESS)
+    parser.add_argument("--allow-older", action="store_true", default=argparse.SUPPRESS)
     parser.add_argument("--settings", default=argparse.SUPPRESS)
     parser.add_argument("--size", type=int, default=argparse.SUPPRESS)
     parser.add_argument("--boot-mib", type=int, default=argparse.SUPPRESS)

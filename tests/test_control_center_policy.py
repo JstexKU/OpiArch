@@ -12,7 +12,7 @@ class PolicyTests(unittest.TestCase):
         root = ET.parse(ROOT / "desktop/org.opiarch.desktop.policy").getroot()
         actions = {a.attrib["id"]: a for a in root.findall("action")}
         expected = {"desktop.apply": "apply-desktop", "desktop.install": "install-desktop",
-                    "updates.apply": "apply-updates", "snapshots.manage": "manage-snapshots",
+                    "updates.apply": "apply-updates", "updates.repository": "apply-repository", "snapshots.manage": "manage-snapshots",
                     "performance.apply": "apply-performance", "regional.sync-rtc": "sync-rtc",
                     "appearance.boot-edid": "manage-boot-edid",
                     "storage.prepare-image": "manage-install"}
