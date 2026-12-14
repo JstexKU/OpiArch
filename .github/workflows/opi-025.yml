@@ -1,4 +1,4 @@
-name: OPI-025 corresponding source collection
+name: OPI-025 libxml2 ARM64 candidate
 on:
   push:
     branches: [opi-025]
@@ -6,57 +6,25 @@ permissions:
   contents: read
   actions: read
 jobs:
-  collect:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
+  candidate:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - name: Download pinned successful staging and license evidence
+      - name: Obtain the verified versioned recipe
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          mkdir evidence
-          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16775193747/zip" > evidence/base.zip
-          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16776377056/zip" > evidence/touch.zip
-          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16196646573/zip" > evidence/prior.zip
-          python3 release/license-review/collect-alpha-sources.py evidence source-candidates
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: opi-025-source-candidates-${{ github.sha }}
-          path: source-candidates/
-          retention-days: 90
-          if-no-files-found: error
-  upstream:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with:
-          persist-credentials: false
-      - run: |
-          bash -n release/license-review/fetch-libxml2-upstream.sh
-          bash release/license-review/fetch-libxml2-upstream.sh libxml2-upstream
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: opi-025-libxml2-upstream-${{ github.sha }}
-          path: libxml2-upstream/
-          retention-days: 90
-          if-no-files-found: error
-  sourceballs:
-    needs: collect
-    runs-on: ubuntu-24.04-arm
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with:
-          persist-credentials: false
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
-        with:
-          name: opi-025-source-candidates-${{ github.sha }}
-          path: source-candidates
+          id=16776839250
+          digest=c0a2c732655658d0c76daaebe57f7a0dcdd99069ea218054eca9a90bd9bf7c71
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id" |
+            jq -e --arg digest "sha256:$digest" '.digest == $digest and .workflow_run.id == 49332693947 and .workflow_run.head_sha == "496f0c4a7c8751ea0438719cd0b1d2c4c76ceec1" and (.expired|not)'
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$RUNNER_TEMP/source-candidates.zip"
+          printf '%s  %s\n' "$digest" "$RUNNER_TEMP/source-candidates.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/source-candidates.zip" 'libxml2/*' -d source-candidates
       - name: Import signature-verified Arch Linux ARM
         run: |
           set -euo pipefail
@@ -75,29 +43,29 @@ jobs:
           gpg --batch --status-fd 1 --verify "$bundle.sig" "$bundle" > "$RUNNER_TEMP/rootfs-signature.txt"
           awk -v fp="$key" '$1=="[GNUPG:]" && $2=="VALIDSIG" && ($3==fp || $NF==fp) {ok=1} END {exit !ok}' "$RUNNER_TEMP/rootfs-signature.txt"
           docker import --platform linux/arm64 "$bundle" opiarch-source:ci
-      - name: Acquire corresponding-source candidates without building packages
+      - name: Build and test isolated ARM64 candidate
         run: |
           set -euo pipefail
-          mkdir sourceballs
+          bash -n packaging/alpha-final/build-libxml2-candidate.sh
+          mkdir result
           docker run --rm --platform linux/arm64 \
             -v "$PWD/source-candidates:/inputs:ro" \
-            -v "$PWD/release/license-review/collect-priority-sourceballs.sh:/collect.sh:ro" \
-            -v "$PWD/sourceballs:/out" opiarch-source:ci bash -euc '
+            -v "$PWD/packaging/alpha-final/build-libxml2-candidate.sh:/build.sh:ro" \
+            -v "$PWD/result:/out" opiarch-source:ci bash -euc '
               pacman-key --init
               pacman-key --populate archlinuxarm
-              pacman -Syu --disable-sandbox-filesystem --noconfirm --needed --ignore linux-aarch64 base-devel git jq zstd
+              pacman -Syu --disable-sandbox-filesystem --noconfirm --needed --ignore linux-aarch64 base-devel git jq zstd python
+              printf "\nPKGEXT=.pkg.tar.zst\n" >> /etc/makepkg.conf
               useradd --create-home builder
-              chown builder:builder /out
-              runuser -u builder -- bash /collect.sh /inputs /out
-              chmod -R a+rX /out
-            '
-          cp "$RUNNER_TEMP/rootfs-signature.txt" sourceballs/
-          find sourceballs -name status.txt -print -exec cat {} \;
+              bash /build.sh /inputs /out
+            ' 2>&1 | tee candidate.log
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: opi-025-priority-sourceballs-${{ github.sha }}
-          path: sourceballs/
+          name: opi-025-libxml2-candidate-${{ github.sha }}
+          path: |
+            result/
+            candidate.log
           retention-days: 90
           compression-level: 0
           if-no-files-found: warn

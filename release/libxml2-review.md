@@ -19,3 +19,11 @@ The isolated Base/Touch staging CI proceeds independently using the already acce
 ## Результат CI 49319180191
 
 Получены восемь записей CVE, подтверждён ABI исходного пакета. В журнале нет найденного PKGBUILD и архива рецепта. Debian связывает три CVE с MR 503, но содержимое и статус принятия патча не подтверждены. Не объявляем пакет исправленным. Независимая транзакция Base/Touch выполняется во временном корне без создания новых SD-образов. Инвентаризация и уведомления нужны для дальнейшей работы с исходниками; разрешения на публикацию нет.
+
+## Source collection 49332693947
+
+All five priority source archives were acquired (artifact 16779691366); none of the five versioned Arch recipes matches the original ARM BUILDINFO hash. These are source candidates, not historical corresponding-source closure. The libxml2 candidate recipe is commit 617df2c2a378d66177a95e9d763201bd5233f410, SHA256 3ec00c93e14e38db74e1ff21e173afb7214c5f7b6454b84bd57582b60f6aac2f. Upstream tag v2.15.4 is commit 96498992efa48d52b0e8b83058bd88dbdaf153c1; MR 503 head 856a4c9c400540cb03aab8edfd5881090a0e700c. The shallow fetch failed to establish a merge base. The new CI fetches full history and fails closed if the pinned identities, patch applicability, upstream tests, Python bindings or exact runtime dependency metadata/SONAME differ. A successful candidate is not a security-accepted replacement: patch scope and outstanding CVEs still require review. No image, installed system, repository generation or publication gate changes.
+
+## Русский
+
+CI 49332693947 получил пять архивов исходников, но ни один рецепт не совпал с хешем исходного ARM BUILDINFO. Новый CI проверяет полную историю libxml2, закреплённый HEAD MR 503, применимость патча, тесты upstream и ABI. Даже успешная сборка не подтверждает устранение всех CVE; кандидат не включается в образы и не публикуется.
