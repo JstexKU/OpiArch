@@ -98,9 +98,14 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
+      - name: Install native Pacman version tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends makepkg pacman-package-manager libarchive-tools
+          test "$(vercmp 1:1.0-1 1.0-99)" = 1
       - name: Detect the pinned engineering refresh
         id: refresh
-        if: github.event_name == 'push' && github.ref == 'refs/heads/codex/opi-010-spi-final-qualification'
+        if: github.event_name == 'push'
         env:
           PREVIOUS: ${{ github.event.before }}
         run: |
@@ -108,14 +113,16 @@ jobs:
           if ! git merge-base --is-ancestor "$PREVIOUS" HEAD 2>/dev/null; then
             PREVIOUS=$(git rev-parse HEAD^)
           fi
-          if ! git diff --quiet "$PREVIOUS" HEAD -- scripts/build-touch-update.sh \
+          if [[ "$GITHUB_REF_NAME" == codex/opi-010-spi-final-qualification ]] &&
+            ! git diff --quiet "$PREVIOUS" HEAD -- scripts/build-touch-update.sh \
             packaging/opiarch-management/PKGBUILD packaging/opiarch-control-center/PKGBUILD; then
             echo touch_update=true >> "$GITHUB_OUTPUT"
           fi
           if ! git diff --quiet "$PREVIOUS" HEAD -- desktop/management/installer.py installer/migrate-offline-image.sh; then
             echo storage_installer=true >> "$GITHUB_OUTPUT"
           fi
-          if ! git diff --quiet "$PREVIOUS" HEAD -- installer/engineering-refresh-inputs.json &&
+          if [[ "$GITHUB_REF_NAME" == codex/opi-010-spi-final-qualification ]] &&
+            ! git diff --quiet "$PREVIOUS" HEAD -- installer/engineering-refresh-inputs.json &&
             jq -e 'if has("refresh_public_ci") then .refresh_public_ci else true end' installer/engineering-refresh-inputs.json; then
             echo needed=true >> "$GITHUB_OUTPUT"
           fi
@@ -181,8 +188,6 @@ jobs:
       - name: Real isolated Pacman migration with signed test packages
         run: |
           set -euo pipefail
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends pacman-package-manager libarchive-tools
           if [[ "${{ steps.refresh.outputs.touch_update }}" == true ]]; then
             sudo /usr/bin/python3 tests/test_management_migration.py --sign -v -k opi015_touch_upgrade
           else
@@ -191,16 +196,15 @@ jobs:
       - name: Verify signed repository generations on an isolated Pacman root
         if: steps.refresh.outputs.repository == 'true' || github.ref_name == 'main'
         run: |
-          sudo apt-get install -y --no-install-recommends makepkg
           python3 tests/test_management_updates.py
           sudo /usr/bin/python3 tests/test_management_repository.py --sign -v
       - name: Verify offline recovery on disposable filesystems
-        if: github.ref_name == 'codex/opi-013' || steps.refresh.outputs.recovery == 'true'
+        if: github.ref_name == 'codex/opi-013' || steps.refresh.outputs.recovery == 'true' || github.event_name == 'workflow_dispatch'
         run: |
           sudo apt-get install -y --no-install-recommends btrfs-progs dosfstools
           sudo env OPIARCH_TEST_BTRFS=1 python3 tests/test_management_snapshots.py -v
       - name: Verify encrypted backup, isolated SFTP and recovery image
-        if: steps.refresh.outputs.backup == 'true' || github.ref_name == 'main'
+        if: steps.refresh.outputs.backup == 'true' || github.event_name == 'workflow_dispatch'
         run: |
           sudo apt-get install -y --no-install-recommends btrfs-progs dosfstools gdisk rsync openssh-server bzip2
           mkdir -p "$RUNNER_TEMP/alpha-tools"
@@ -247,7 +251,7 @@ jobs:
           retention-days: 30
           if-no-files-found: error
       - name: Prepare repository indices for the image package delta
-        if: steps.refresh.outputs.needed == 'true' || github.event_name == 'workflow_dispatch'
+        if: steps.refresh.outputs.needed == 'true'
         run: |
           python3 tests/test_image_refresh.py
           python3 tests/test_rootfs_cleanup.py
@@ -260,7 +264,7 @@ jobs:
             printf '%s\n' 'Advisory feed unavailable. Manual review remains open.' >> "$GITHUB_STEP_SUMMARY"
           fi
       - name: Preserve the exact resolution and repository snapshot
-        if: steps.refresh.outputs.needed == 'true' || github.event_name == 'workflow_dispatch'
+        if: steps.refresh.outputs.needed == 'true'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: desktop-package-resolution-${{ github.sha }}

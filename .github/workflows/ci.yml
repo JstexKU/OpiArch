@@ -9,12 +9,17 @@ permissions:
 jobs:
   foundation:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - name: Checkout
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+      - name: Install native Pacman version tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends makepkg pacman-package-manager libarchive-tools
+          test "$(vercmp 1:1.0-1 1.0-99)" = 1
       - name: Validate repository foundation
         run: python3 tests/check_foundation.py
       - name: Validate kernel recipe

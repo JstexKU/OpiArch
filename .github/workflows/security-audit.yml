@@ -1,13 +1,11 @@
 name: Alpha security and license inventory
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'security/**/*.py'
-      - 'security/**/*.sh'
-      - 'tests/test_security_audit.py'
-      # Workflow-only edits can be checked with workflow_dispatch.
   workflow_dispatch:
+    inputs:
+      official_run:
+        description: Successful official Alpha CI run ID from main
+        type: string
+        required: true
 permissions:
   contents: read
   actions: read
@@ -37,29 +35,23 @@ jobs:
           test "$(vercmp 2:1.0-1 1:9.0-9)" = 1
           python3 tests/test_security_audit.py
           python3 security/audit-source.py
-      - name: Fetch exact compact candidate
+      - name: Fetch the image from the verified official release receipts
         env:
           GH_TOKEN: ${{ github.token }}
           VARIANT: ${{ matrix.variant }}
+          OFFICIAL_RUN: ${{ inputs.official_run }}
         run: |
           set -euo pipefail
+          bash release/fetch-official-alpha.sh "$OFFICIAL_RUN" "$VARIANT" alpha-input
           mkdir -p audit-input audit-output audit-logs
-          read -r artifact digest < <(python3 -c 'import json,sys; d=next(x for x in json.load(open("release/alpha-inputs.json"))["images"] if x["variant"]==sys.argv[1]); print(d["artifact_id"],d["zip_sha256"])' "$VARIANT")
-          curl --fail --silent --show-error --location --connect-timeout 15 --retry 1 \
-            --proto '=https' --proto-redir '=https' \
-            -H "Authorization: Bearer $GH_TOKEN" \
-            -H 'Accept: application/vnd.github+json' \
-            -o /tmp/audit.zip "https://api.github.com/repos/JstexKU/OpiArch/actions/artifacts/$artifact/zip"
-          echo "$digest  /tmp/audit.zip" | sha256sum -c -
-          unzip -q /tmp/audit.zip -d audit-input
-          rm /tmp/audit.zip
-          (cd audit-input; sha256sum -c SHA256SUMS)
+          unzip -q "alpha-input/$VARIANT.zip" -d audit-input
+          rm "alpha-input/$VARIANT.zip"
       - name: Audit unchanged images without executing their userspace
         env:
           VARIANT: ${{ matrix.variant }}
         run: |
           set -o pipefail
-          sudo env GITHUB_ACTIONS=true bash security/audit-mounted-image.sh "$VARIANT" 2>&1 | tee audit-logs/image.log
+          sudo env GITHUB_ACTIONS=true bash security/audit-mounted-image.sh "$VARIANT" alpha-input/release-inputs.json 2>&1 | tee audit-logs/image.log
       - name: Screen package inventory against Arch advisory feed
         if: always() && hashFiles('audit-output/inventory.json') != ''
         run: |

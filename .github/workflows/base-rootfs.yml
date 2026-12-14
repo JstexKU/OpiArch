@@ -1,16 +1,5 @@
 name: Base ARM64 rootfs
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'profiles/base/**'
-      - 'config/**'
-      - 'overlays/base/**'
-      - 'scripts/build-base-rootfs.sh'
-      - 'tests/test_config.py'
-      - 'tests/test_firstboot.py'
-      - 'tests/test_firstboot_ssh.sh'
-      - '.github/workflows/base-rootfs.yml'
   workflow_dispatch:
 concurrency:
   group: opiarch-base-${{ github.ref }}

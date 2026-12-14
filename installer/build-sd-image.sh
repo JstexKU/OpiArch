@@ -242,7 +242,11 @@ echo "PASS: compact image capacity, preserved bootloader and repeatable expansio
 git -c safe.directory="$repo" rev-parse HEAD > "$output/git-commit.txt"
 if [[ "$mode" == engineering ]]; then
     printf 'Firmware input: %s\n' "${OPIARCH_IMAGE_VISIBILITY:-public}" > "$output/STATUS.txt"
-    printf '%s\n' 'Unsigned PR #11 engineering image. CI file checks and loop expansion only. Physical acceptance of this image and migration remain pending. Reference-board FW-01–FW-06 recorded separately; both public SPI write gates closed.' >> "$output/STATUS.txt"
+    if [[ "${OPIARCH_OFFICIAL_ALPHA:-}" == true ]]; then
+        printf '%s\n' 'Official Alpha candidate from main. Owner signing and public release are pending. CI checked the file, installed inventory and loop expansion. Public SPI writes are disabled.' >> "$output/STATUS.txt"
+    else
+        printf '%s\n' 'Unsigned PR #11 engineering image. CI file checks and loop expansion only. Physical acceptance of this image and migration remain pending. Reference-board FW-01–FW-06 recorded separately; both public SPI write gates closed.' >> "$output/STATUS.txt"
+    fi
 else
     cp "$repo/installer/rootfs-inputs.json" "$output/rootfs-inputs.json"
     printf '%s\n' 'Unsigned engineering image candidate. Loop expansion and minimum available capacity checked; physical boot, metadata audit, migration writes and release signing pending. Do not write to reference media.' > "$output/STATUS.txt"

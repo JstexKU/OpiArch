@@ -10,7 +10,17 @@ import shutil
 import subprocess
 import sys
 
-assert Path("/.dockerenv").exists() and os.geteuid() == 0
+assert os.geteuid() == 0
+native_image = os.environ.get("OPIARCH_TEST_ALPHA_LOOP") == "1"
+if native_image:
+    assert subprocess.check_output(
+        ["findmnt", "-n", "-o", "FSTYPE,FSROOT", "-M", "/"], text=True
+    ).split() == ["btrfs", "/@"]
+    assert subprocess.check_output(
+        ["findmnt", "-n", "-o", "FSROOT", "-M", "/.snapshots"], text=True
+    ).strip() == "/@snapshots"
+else:
+    assert Path("/.dockerenv").exists()
 profile = sys.argv[1]
 assert profile in {"plasma", "gnome", "xfce"}
 loader = importlib.machinery.SourceFileLoader("desktop", "/usr/bin/opiarch-desktop")
@@ -43,7 +53,9 @@ for session in sessions:
 # Test-only markers; this container is destroyed, never exported or published.
 d.ADMIN.write_text("testadmin\n")
 d.COMPLETE.write_text("{}\n")
-d.apply(profile)
+changed = d.apply(profile)
+if native_image:
+    assert changed.get("snapshot_id"), "desktop change did not create its required snapshot"
 assert d.ALIAS.resolve() == (d.UNIT_DIR / result["manager"]).resolve()
 assert run("systemctl", "--root=/", "get-default") == "graphical.target"
 assert run("systemctl", "--root=/", "is-enabled", "sshd.service") == "enabled"

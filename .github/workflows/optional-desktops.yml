@@ -1,13 +1,11 @@
 name: Optional desktop native acceptance
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'desktop/profiles.json'
-      - 'desktop/opiarch-desktop.py'
-      - 'desktop/test-optional-profile.py'
-      - '.github/workflows/optional-desktops.yml'
   workflow_dispatch:
+    inputs:
+      official_run:
+        description: Successful official Alpha CI run ID from main
+        type: string
+        required: true
 permissions:
   contents: read
   actions: read
@@ -15,7 +13,7 @@ jobs:
   optional:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 40
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -24,36 +22,31 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - name: Import accepted Base without rebuilding
+      - name: Validate profiles and firstboot
+        run: |
+          python3 tests/test_desktop.py
+          python3 tests/test_firstboot.py
+          python3 tests/test_desktop_profiles.py
+      - name: Verify the profile on a disposable Btrfs copy of the official build
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          mkdir -p optional-input optional-logs
-          curl --fail --silent --show-error --location --connect-timeout 15 --retry 1 \
-            --proto '=https' --proto-redir '=https' \
-            -H "Authorization: Bearer $GH_TOKEN" \
-            -H 'Accept: application/vnd.github+json' \
-            -o /tmp/base.zip https://api.github.com/repos/JstexKU/OpiArch/actions/artifacts/16184817401/zip
-          echo '27976af3ea71c6fb02745b09dca541a338ebecef9309325583499cefe206fded  /tmp/base.zip' | sha256sum -c -
-          unzip -q /tmp/base.zip -d optional-input
-          rm /tmp/base.zip
-          (cd optional-input; sha256sum -c SHA256SUMS)
-          test "$(cat optional-input/git-commit.txt)" = 311d5edb27eb11e7591d0b3277f178bec068e0e4
-          zstd -dc optional-input/opiarch-base-aarch64.rootfs.tar.zst | docker import --platform linux/arm64 - opiarch-optional:ci
-      - name: Test native profile installation and activation
-        env:
+          OFFICIAL_RUN: ${{ inputs.official_run }}
           PROFILE: ${{ matrix.profile }}
         run: |
-          set -o pipefail
-          docker run --rm --platform linux/arm64 \
-            --mount "type=bind,src=$PWD/desktop,dst=/layer,readonly" \
-            opiarch-optional:ci bash -c 'install -Dm755 /layer/opiarch-desktop.py /usr/bin/opiarch-desktop; install -Dm644 /layer/profiles.json /usr/share/opiarch/desktop-profiles.json; exec python3 /layer/test-optional-profile.py "$1"' _ "$PROFILE" \
-            2>&1 | tee optional-logs/acceptance.log
-      - name: Preserve test evidence only
+          set -euo pipefail
+          variant=base
+          profile="$PROFILE"
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends btrfs-progs gdisk cloud-guest-utils zstd unzip
+          bash release/fetch-official-alpha.sh "$OFFICIAL_RUN" "$variant" alpha-input
+          mkdir image-input acceptance-logs
+          unzip -q "alpha-input/$variant.zip" -d image-input
+          rm "alpha-input/$variant.zip"
+          sudo env GITHUB_ACTIONS=true bash installer/test-alpha-desktop.sh "$variant" image-input "$profile" 2>&1 | tee acceptance-logs/desktop.log
+      - name: Preserve test results only
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: optional-desktop-${{ matrix.profile }}-logs-${{ github.run_id }}
-          path: optional-logs/
+          name: optional-desktops-acceptance-${{ strategy.job-index }}-${{ github.run_id }}
+          path: acceptance-logs/
           if-no-files-found: warn

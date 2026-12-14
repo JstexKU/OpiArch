@@ -1,12 +1,5 @@
 name: Base SSH acceptance and Touch
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'tests/firstboot-ssh-integration.py'
-      - 'profiles/touch/packages.txt'
-      - 'scripts/build-touch-rootfs.sh'
-      - '.github/workflows/base-ssh-touch.yml'
   workflow_dispatch:
 permissions:
   contents: read

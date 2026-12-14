@@ -1,11 +1,5 @@
 name: Signed channel and HTTPS acceptance
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'release/channels.py'
-      - 'release/test-channels.sh'
-      - '.github/workflows/release-channels.yml'
   workflow_dispatch:
 permissions:
   contents: read

@@ -1,6 +1,11 @@
 name: Release image signature acceptance
 on:
   workflow_dispatch:
+    inputs:
+      official_run:
+        description: Successful official Alpha CI run ID from main
+        type: string
+        required: true
 permissions:
   contents: read
   actions: read
@@ -17,27 +22,21 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - name: Fetch exact compact image artifact
+      - name: Fetch the image from the verified official release receipts
         env:
           GH_TOKEN: ${{ github.token }}
           VARIANT: ${{ matrix.variant }}
+          OFFICIAL_RUN: ${{ inputs.official_run }}
         run: |
           set -euo pipefail
+          bash release/fetch-official-alpha.sh "$OFFICIAL_RUN" "$VARIANT" alpha-input
           mkdir -p image-logs
-          read -r artifact digest < <(python3 -c 'import json,sys; d=next(x for x in json.load(open("release/history/alpha-inputs-opi008.json"))["images"] if x["variant"]==sys.argv[1]); print(d["artifact_id"],d["zip_sha256"])' "$VARIANT")
-          curl --fail --silent --show-error --location --connect-timeout 15 --retry 1 \
-            --proto '=https' --proto-redir '=https' \
-            -H "Authorization: Bearer $GH_TOKEN" \
-            -H 'Accept: application/vnd.github+json' \
-            -o /tmp/opiarch-image.zip "https://api.github.com/repos/JstexKU/OpiArch/actions/artifacts/$artifact/zip"
-          echo "$digest  /tmp/opiarch-image.zip" | sha256sum -c -
-          df -h /tmp
       - name: Verify split and sign exact compressed image
         env:
           VARIANT: ${{ matrix.variant }}
         run: |
           set -o pipefail
-          bash release/test-image-release.sh "$VARIANT" /tmp/opiarch-image.zip 2>&1 | tee image-logs/acceptance.log
+          bash release/test-image-release.sh "$VARIANT" "alpha-input/$VARIANT.zip" alpha-input/release-inputs.json 2>&1 | tee image-logs/acceptance.log
       - name: Preserve evidence only
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

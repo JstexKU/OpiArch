@@ -97,7 +97,7 @@ jobs:
             --arg run "$GITHUB_RUN_ID" --arg zip "$ZIP_SHA256" --arg image "$(cut -d' ' -f1 "$VARIANT.sha256")" \
             '{variant:$variant,commit:$commit,artifact_id:($id|tonumber),run_id:($run|tonumber),zip_sha256:($zip|sub("^sha256:";"")),image_sha256:$image}' \
             > image-receipt/receipt.json
-          cp sd-output/{candidate-build.json,engineering-packages.sha256,inventory-audit.json,installed-license-notices.tar.gz,packages.txt,signed-inputs.sha256,signed-sources.tsv,reused-boot.sha256} image-receipt/
+          cp sd-output/{candidate-build.json,engineering-packages.sha256,inventory-audit.json,advisory-screen.json,installed-license-notices.tar.gz,packages.txt,signed-inputs.sha256,signed-sources.tsv,reused-boot.sha256} image-receipt/
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: inputs.official
         with:

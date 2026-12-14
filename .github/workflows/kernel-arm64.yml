@@ -5,8 +5,6 @@ on:
     paths:
       - 'kernel/**'
       - 'scripts/build-kernel-arm64.sh'
-      - 'tests/check_kernel_package.py'
-      - '.github/workflows/kernel-arm64.yml'
   workflow_dispatch:
     inputs:
       engineering:

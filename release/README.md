@@ -19,3 +19,22 @@ CI 48114966789 passed all strict signature-negative cases and client upgrade/rei
 CI 48116040614 accepted immutable local channels, owner-approval checks, and strict native Pacman HTTPS retrieval with a disposable CA. Initial hosting plan selects version-pinned GitHub Releases (see hosting.md); no public endpoint or mutable stable alias is active. Added exact ZIP/inner digest validation, detached compressed image signature and signed ordered SHA256 inventory, conditional 1 GiB splitting and reconstruction verification. CI tests both exact accepted compact images with disposable keys and negative cases, exporting only logs. Owner key, actual public HTTPS retrieval, production release approval and publication remain pending. No rebuilt images or packages.
 
 CI 48117066544 accepted exact compressed image signing, ordered reconstruction and negative cases for both variants. Base 1,637,711,719 bytes, SHA256 07f00e43bf1f1755d738eba435a94d8aa58417414d2fcce6de0e0449530f419f; Touch 2,798,549,062 bytes, SHA256 b3195fff7201963b9417f11adce381c6b713a0c1534d301a241b9e12d20f31df (three assets of 1,073,741,824 / 1,073,741,824 / 651,065,414 bytes). Test-only signatures, not production release authorization. OPI-008 staging software acceptance complete; external hosting, owner signing and publication remain release gates. OPI-009 audit started.
+
+## Official Alpha CI and manual acceptance
+
+`official-alpha.yml` assembles Base, Touch, the exact six testing packages,
+the compact update and source materials once from main. It checks the source
+tree, inventories and screens both images against the Arch advisory feed,
+checks the same package bytes across the output manifests and signs/verifies a
+test generation of the exact official packages in a disposable keyring. It
+retains the evidence even though release signing is a separate owner step.
+
+Repository checks and Management remain automatic. Standalone signature,
+repository, security and desktop acceptance take a successful official main CI
+run ID when manually dispatched. They verify the artifact receipts before
+consuming images or packages. Desktop acceptance works on writable loop copies
+of the official images, with the original Btrfs subvolume mounts and a separate
+FAT boot partition. The historical FIX-04.1 workflow checks out the source
+revision and desktop tree from its archived freeze. Intermediate rootfs and
+legacy SD builds are manual. Kernel and U-Boot source changes still trigger
+their corresponding builds.

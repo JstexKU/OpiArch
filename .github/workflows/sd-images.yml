@@ -1,15 +1,5 @@
 name: OpiArch microSD image candidates
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'installer/rootfs-inputs.json'
-      - 'installer/image-layout.py'
-      - 'installer/build-sd-image.sh'
-      - 'installer/check-image-space.py'
-      - 'tests/test_image_space.py'
-      - 'tests/test_image_layout.py'
-      - '.github/workflows/sd-images.yml'
   workflow_dispatch:
     inputs:
       engineering_kernel_run:

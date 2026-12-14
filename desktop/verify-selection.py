@@ -21,14 +21,25 @@ def run(*args):
     return subprocess.check_output(args, text=True).strip()
 
 
-assert Path("/.dockerenv").exists() and os.geteuid() == 0
+assert os.geteuid() == 0
+native_image = os.environ.get("OPIARCH_TEST_ALPHA_LOOP") == "1"
+if native_image:
+    assert subprocess.check_output(
+        ["findmnt", "-n", "-o", "FSTYPE,FSROOT", "-M", "/"], text=True
+    ).split() == ["btrfs", "/@"]
+    assert subprocess.check_output(
+        ["findmnt", "-n", "-o", "FSROOT", "-M", "/.snapshots"], text=True
+    ).strip() == "/@snapshots"
+else:
+    assert Path("/.dockerenv").exists()
 d = load("desktop", "/usr/bin/opiarch-desktop")
+from management.core import Error
 profile = d.DEFAULT.read_text().strip()
 assert profile in {"cli", "phosh"}
 try:
     d.apply(profile)
-except ValueError:
-    pass
+except Error as error:
+    assert error.reason == "FIRSTBOOT"
 else:
     raise AssertionError("unconfigured image allowed desktop apply")
 # Synthetic marker only inside a disposable test container, never exported.
@@ -47,7 +58,9 @@ assert run("systemctl", "--root=/", "get-default") == expected
 if profile == "phosh":
     assert d.ALIAS.resolve() == (d.UNIT_DIR / "gdm.service").resolve()
     if hasattr(d, "ACCOUNTS"):
-        assert "Session=phosh" in (d.ACCOUNTS / "testadmin").read_text()
+        session = "opiarch-phosh" if Path(
+            "/usr/share/wayland-sessions/opiarch-phosh.desktop").is_file() else "phosh"
+        assert f"Session={session}" in (d.ACCOUNTS / "testadmin").read_text()
 d.COMPLETE.write_text("{}\n")
 d.apply("cli")
 assert run("systemctl", "--root=/", "get-default") == "multi-user.target"

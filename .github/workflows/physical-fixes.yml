@@ -1,11 +1,5 @@
 name: OPI-010 Alpha frozen image candidates
 on:
-  pull_request:
-    paths:
-      - 'installer/alpha-freeze.json'
-      - 'scripts/update-ux-image.sh'
-      - 'installer/ux-inputs.json'
-      - '.github/workflows/physical-fixes.yml'
   workflow_dispatch:
 permissions:
   contents: read
@@ -15,31 +9,28 @@ concurrency:
   cancel-in-progress: true
 jobs:
   freeze-check:
-    if: github.repository == 'JstexKU/OpiArch' && (github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository)
+    if: github.repository == 'JstexKU/OpiArch' && github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
-      eligible: ${{ steps.freeze.outputs.eligible }}
+      commit: ${{ steps.freeze.outputs.commit }}
+      tree: ${{ steps.freeze.outputs.tree }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
-      - name: Check frozen desktop tree before scheduling image jobs
+          fetch-depth: 0
+      - name: Verify the archived FIX-04.1 source tree
         id: freeze
         run: |
           set -euo pipefail
-          expected=$(python3 -c 'import json; print(json.load(open("installer/alpha-freeze.json"))["desktop_tree"])')
-          actual=$(git rev-parse 'HEAD^{tree}:desktop')
-          if [[ "$actual" == "$expected" ]]; then
-            echo "eligible=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "eligible=false" >> "$GITHUB_OUTPUT"
-            echo "Frozen image jobs skipped: separate qualification changes are not physically accepted."
-          fi
+          manifest=installer/history/tui-freeze-opi010.json
+          commit=$(jq -er .accepted_commit "$manifest")
+          tree=$(jq -er .desktop_tree "$manifest")
+          test "$(git rev-parse "$commit:desktop")" = "$tree"
+          printf 'commit=%s\ntree=%s\n' "$commit" "$tree" >> "$GITHUB_OUTPUT"
   candidate:
     needs: freeze-check
-    if: needs.freeze-check.outputs.eligible == 'true'
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 60
     strategy:
@@ -49,17 +40,18 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ needs.freeze-check.outputs.commit }}
           persist-credentials: false
       - name: Install host tools and check regressions
         env:
           VARIANT: ${{ matrix.variant }}
+          DESKTOP_TREE: ${{ needs.freeze-check.outputs.tree }}
         run: |
-          set -o pipefail
+          set -euo pipefail
           mkdir -p ux-logs
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends gdisk dosfstools btrfs-progs zstd dialog
-          python3 -c 'import json,subprocess; d=json.load(open("installer/alpha-freeze.json")); assert subprocess.check_output(["git","rev-parse","HEAD^{tree}:desktop"], text=True).strip() == d["desktop_tree"]'
+          test "$(git rev-parse HEAD:desktop)" = "$DESKTOP_TREE"
           python3 tests/test_firstboot.py
           python3 tests/test_fix02.py
           python3 tests/test_setup_tui.py
@@ -115,13 +107,12 @@ jobs:
           if-no-files-found: warn
   local-update:
     needs: freeze-check
-    if: needs.freeze-check.outputs.eligible == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ needs.freeze-check.outputs.commit }}
           persist-credentials: false
       - name: Validate and stage small local update
         run: |

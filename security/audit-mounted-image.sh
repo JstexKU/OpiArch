@@ -9,11 +9,13 @@ variant="$1"
 case "$variant" in base|touch) ;; *) exit 2;; esac
 archive="$repo/audit-input/opiarch-$variant-aarch64.img.zst"
 (cd audit-input; sha256sum -c SHA256SUMS)
-test "$(cat audit-input/git-commit.txt)" = a18d0cbac7a2d441cb135e2efddad6a0348d7aed
-case "$variant" in
- base) digest=07f00e43bf1f1755d738eba435a94d8aa58417414d2fcce6de0e0449530f419f;;
- touch) digest=b3195fff7201963b9417f11adce381c6b713a0c1534d301a241b9e12d20f31df;;
-esac
+receipt="$2"
+read -r commit digest < <(jq -er --arg variant "$variant" '
+    .accepted_candidate as $candidate |
+    .images[] | select(.variant == $variant and .commit == $candidate.commit and .run_id == $candidate.run) |
+    [.commit,.image_sha256] | @tsv' "$receipt")
+[[ "$commit" =~ ^[a-f0-9]{40}$ && "$digest" =~ ^[a-f0-9]{64}$ ]]
+test "$(cat audit-input/git-commit.txt)" = "$commit"
 echo "$digest  $archive" | sha256sum -c -
 work=$(mktemp -d)
 image="$work/image.img"
