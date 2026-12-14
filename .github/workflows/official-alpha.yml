@@ -1,0 +1,130 @@
+name: OpiArch official Alpha
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/official-alpha.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  packages:
+    if: github.repository == 'JstexKU/OpiArch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      testing_id: ${{ steps.testing.outputs.artifact-id }}
+      testing_digest: ${{ steps.testing.outputs.artifact-digest }}
+      compact_id: ${{ steps.compact.outputs.artifact-id }}
+      compact_digest: ${{ steps.compact.outputs.artifact-digest }}
+      sources_id: ${{ steps.sources.outputs.artifact-id }}
+      sources_digest: ${{ steps.sources.outputs.artifact-digest }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Verify the release packaging contract
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends makepkg fakeroot zstd unzip pacman-package-manager librsvg2-bin libarchive-tools
+          python3 tests/test_image_refresh.py
+          python3 tests/test_release_images.py
+          python3 tests/test_touch_update.py
+          python3 tests/test_branding.py
+          jq -e '.gates | all(. == false)' installer/alpha-freeze.json
+      - name: Build once and stage the exact release inputs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          bash release/prepare-official-alpha.sh alpha-output
+          bash installer/check-desktop-packages.sh --sync-only desktop-package-resolution
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: official-image-transaction-${{ github.sha }}
+          path: alpha-output/engineering/
+          retention-days: 1
+          if-no-files-found: error
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: desktop-package-resolution-${{ github.sha }}
+          path: desktop-package-resolution/
+          retention-days: 30
+          if-no-files-found: error
+      - id: testing
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: opiarch-alpha-testing-1-${{ github.sha }}
+          path: alpha-output/testing/
+          retention-days: 90
+          compression-level: 0
+          if-no-files-found: error
+      - id: compact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: opiarch-alpha-touch-update-${{ github.sha }}
+          path: alpha-output/compact/
+          retention-days: 90
+          if-no-files-found: error
+      - id: sources
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: opiarch-alpha-sources-${{ github.sha }}
+          path: alpha-output/opiarch-alpha.1-opiarch-sources.tar.zst
+          retention-days: 90
+          compression-level: 0
+          if-no-files-found: error
+  images:
+    needs: packages
+    uses: ./.github/workflows/image-refresh.yml
+    with:
+      official: true
+  receipts:
+    needs: [packages, images]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libarchive-tools
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: official-image-receipt-*
+          path: evidence
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: opiarch-alpha-testing-1-${{ github.sha }}
+          path: testing
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: opiarch-alpha-touch-update-${{ github.sha }}
+          path: compact
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: opiarch-alpha-sources-${{ github.sha }}
+          path: sources
+      - name: Reconcile image, package, update and source receipts
+        env:
+          TESTING_ID: ${{ needs.packages.outputs.testing_id }}
+          TESTING_DIGEST: ${{ needs.packages.outputs.testing_digest }}
+          COMPACT_ID: ${{ needs.packages.outputs.compact_id }}
+          COMPACT_DIGEST: ${{ needs.packages.outputs.compact_digest }}
+          SOURCES_ID: ${{ needs.packages.outputs.sources_id }}
+          SOURCES_DIGEST: ${{ needs.packages.outputs.sources_digest }}
+        run: |
+          set -euo pipefail
+          python3 release/official-alpha-receipts.py evidence testing compact sources release-kit
+          cat release-kit/ARTIFACT-SHA256SUMS >> "$GITHUB_STEP_SUMMARY"
+          cat release-kit/SHA256SUMS >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: opiarch-alpha-release-kit-${{ github.sha }}
+          path: release-kit/
+          retention-days: 90
+          if-no-files-found: error

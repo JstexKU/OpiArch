@@ -6,7 +6,11 @@
 
 Adopted planning direction, 2026-12-11. Version numbers and milestones are planning targets, not published tags or release approvals. The scope of Stable 1.0 is Orange Pi 3B v2.1 (RK3566, AArch64). Arch Linux ARM remains rolling release; stability refers to OpiArch integration, installation, hardware support, updates and recovery. The existing OPI-000–OPI-011 roadmap and evidence below remain authoritative for individual implementation tasks.
 
-### Current checkpoint — engineering Alpha RC1
+### OPI-023 — accepted Alpha candidate
+
+The official candidate is built from a single `main` commit. The CI release kit records the exact build commit, run, artifact IDs and SHA256 in `release-inputs.json`. Base, Touch and testing use Branding 0.1.0-8.
+
+### Historical engineering checkpoint — Alpha RC1
 
 Proposed designation: `0.1.0-alpha.1-rc.1`. Build commit [65c49a3](https://github.com/JstexKU/OpiArch/commit/65c49a3c7c53cbdc991706a1b385a70c05576aac), [Image Refresh CI 48851685242](https://github.com/JstexKU/OpiArch/actions/runs/48851685242): input preparation, Base and Touch all PASS. [Base 5 GiB](https://github.com/JstexKU/OpiArch/actions/runs/48851685242/artifacts/16558562844), [Touch 8 GiB](https://github.com/JstexKU/OpiArch/actions/runs/48851685242/artifacts/16558007845). Kernel `7.3.8-opiarch-pciefix` (package 7.3.8-2), U-Boot package 2026.01-3 with the unchanged qualified firmware bytes. CI validated signed console inputs, exact package delta, GPT/FAT32/Btrfs, embedded loader readback, expansion and checksums. ZIP digests from CI and GitHub metadata agree:
 

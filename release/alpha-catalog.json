@@ -35,7 +35,7 @@
       ]
     },
     "opiarch-branding": {
-      "version": "0.1.0-7",
+      "version": "0.1.0-8",
       "source": "candidate-build",
       "variants": [
         "base",

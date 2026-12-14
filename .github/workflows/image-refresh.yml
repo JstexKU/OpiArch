@@ -1,13 +1,17 @@
 name: OpiArch engineering image refresh
 on:
   workflow_call:
+    inputs:
+      official:
+        type: boolean
+        default: false
   workflow_dispatch:
 permissions:
   contents: read
   actions: read
 jobs:
   image:
-    if: github.repository == 'JstexKU/OpiArch' && github.ref == 'refs/heads/codex/opi-010-spi-final-qualification'
+    if: github.repository == 'JstexKU/OpiArch' && ((inputs.official && github.ref == 'refs/heads/main') || (!inputs.official && github.ref == 'refs/heads/codex/opi-010-spi-final-qualification'))
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 50
     strategy:
@@ -26,17 +30,23 @@ jobs:
           python3 tests/test_image_layout.py
           python3 tests/test_image_space.py
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
-        if: github.event_name != 'workflow_dispatch'
+        if: inputs.official || github.event_name != 'workflow_dispatch'
         with:
           name: desktop-package-resolution-${{ github.sha }}
           path: desktop-package-resolution
       - name: Fetch repository indices for a manual image refresh
-        if: github.event_name == 'workflow_dispatch'
+        if: '!inputs.official && github.event_name == ''workflow_dispatch'''
         run: bash installer/check-desktop-packages.sh --sync-only desktop-package-resolution
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        if: inputs.official
+        with:
+          name: official-image-transaction-${{ github.sha }}
+          path: engineering-packages
       - name: Prepare signed public engineering inputs
         env:
           GH_TOKEN: ${{ github.token }}
           VARIANT: ${{ matrix.variant }}
+          OFFICIAL: ${{ inputs.official }}
         run: |
           set -euo pipefail
           mkdir sd-logs
@@ -45,7 +55,9 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$RUNNER_TEMP/opiarch-source.zip"
           bash installer/unpack-engineering-input.sh "$VARIANT" "$RUNNER_TEMP/opiarch-source.zip" sd-input
           rm "$RUNNER_TEMP/opiarch-source.zip"
-          bash scripts/package-engineering-refresh.sh engineering-packages
+          if [[ "$OFFICIAL" != true ]]; then
+            bash scripts/package-engineering-refresh.sh engineering-packages
+          fi
           test -z "$(find engineering-packages -name 'opiarch-firmware*' -print -quit)"
       - name: Verify the Alpha input contract
         run: |
@@ -55,27 +67,51 @@ jobs:
       - name: Assemble fresh SD image with the accepted boot artifacts
         env:
           VARIANT: ${{ matrix.variant }}
+          OFFICIAL: ${{ inputs.official }}
         run: |
           set -o pipefail
-          sudo env GITHUB_ACTIONS=true OPIARCH_IMAGE_VISIBILITY=public bash installer/build-sd-image.sh "$VARIANT" engineering 2>&1 | tee sd-logs/build.log
+          sudo env GITHUB_ACTIONS=true OPIARCH_IMAGE_VISIBILITY=public OPIARCH_OFFICIAL_ALPHA="$OFFICIAL" bash installer/build-sd-image.sh "$VARIANT" engineering 2>&1 | tee sd-logs/build.log
           grep -qx public sd-output/firmware-mode.txt
           image="opiarch-$VARIANT-aarch64.img.zst"
           grep -F "  $image" sd-output/SHA256SUMS | tee "$VARIANT.sha256" | tee -a "$GITHUB_STEP_SUMMARY"
           stat -c '%n %s bytes' "sd-output/$image" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Preserve the verified candidate
+        id: candidate
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: opiarch-${{ matrix.variant }}-engineering-${{ github.sha }}
+          name: opiarch-${{ matrix.variant }}-${{ inputs.official && 'alpha' || 'engineering' }}-${{ github.sha }}
           path: sd-output/
-          retention-days: 30
+          retention-days: ${{ inputs.official && 90 || 30 }}
           compression-level: 0
           if-no-files-found: error
+      - name: Record the immutable image receipt and inventory
+        if: inputs.official
+        env:
+          VARIANT: ${{ matrix.variant }}
+          ARTIFACT_ID: ${{ steps.candidate.outputs.artifact-id }}
+          ZIP_SHA256: ${{ steps.candidate.outputs.artifact-digest }}
+        run: |
+          set -euo pipefail
+          mkdir image-receipt
+          jq -n --arg variant "$VARIANT" --arg commit "$GITHUB_SHA" --arg id "$ARTIFACT_ID" \
+            --arg run "$GITHUB_RUN_ID" --arg zip "$ZIP_SHA256" --arg image "$(cut -d' ' -f1 "$VARIANT.sha256")" \
+            '{variant:$variant,commit:$commit,artifact_id:($id|tonumber),run_id:($run|tonumber),zip_sha256:($zip|sub("^sha256:";"")),image_sha256:$image}' \
+            > image-receipt/receipt.json
+          cp sd-output/{candidate-build.json,engineering-packages.sha256,inventory-audit.json,installed-license-notices.tar.gz,packages.txt,signed-inputs.sha256,signed-sources.tsv,reused-boot.sha256} image-receipt/
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: inputs.official
+        with:
+          name: official-image-receipt-${{ matrix.variant }}
+          path: image-receipt/
+          retention-days: ${{ inputs.official && 90 || 30 }}
+          if-no-files-found: error
       - name: Preserve the image checksum
+        if: '!inputs.official'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: engineering-checksum-${{ matrix.variant }}
           path: ${{ matrix.variant }}.sha256
-          retention-days: 30
+          retention-days: ${{ inputs.official && 90 || 30 }}
           if-no-files-found: error
       - name: Preserve the image log
         if: always()
@@ -83,10 +119,11 @@ jobs:
         with:
           name: engineering-${{ matrix.variant }}-logs
           path: sd-logs/
-          retention-days: 30
+          retention-days: ${{ inputs.official && 90 || 30 }}
           if-no-files-found: warn
   kit:
     needs: image
+    if: '!inputs.official'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
@@ -102,5 +139,5 @@ jobs:
         with:
           name: opiarch-engineering-kit-${{ github.sha }}
           path: SHA256SUMS
-          retention-days: 30
+          retention-days: ${{ inputs.official && 90 || 30 }}
           if-no-files-found: error

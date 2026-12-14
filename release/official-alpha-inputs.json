@@ -1,0 +1,29 @@
+{
+  "accepted_image_build": "cf7b8550cf5117be43762298e68b05bf4b403cab",
+  "boot": {
+    "artifact": 16565402531,
+    "run": 48866236597,
+    "commit": "943810efd78913ffac2d63075e31c9f3d7fa1868",
+    "zip_sha256": "fc7cc415e41a54e78f6907eac3d9e579b780e90c867f47abd41a5f687d6703a7",
+    "packages": {
+      "linux-opiarch-7.3.8-2-aarch64.pkg.tar.zst": "c707d61007ca07d2fa5b51254175555445faec05d0f687c949464d221558957d",
+      "uboot-opiarch-2026.01-3-aarch64.pkg.tar.zst": "1ca832dd160991870fcf4ba1e3a7a9443cd8e8894a147b606b336780b1327e56"
+    }
+  },
+  "hooks": {
+    "artifact": 16176655793,
+    "run": 48078796647,
+    "commit": "8e12e6ce23c6403c990ba1cab82f9ab6114080ec",
+    "zip_sha256": "d2501d4c42c50d37c4306a963e1c563c5f65b538aadcf4b342e1589013956c60",
+    "packages": {
+      "opiarch-kernel-hooks-1-1-any.pkg.tar.zst": "7e0e606737a4390f6109829760f7ca40695f127f5abc07a229f6b4abbb55c2f9"
+    }
+  },
+  "uboot_source": {
+    "artifact": 16177464299,
+    "run": 48080143563,
+    "commit": "b6de7104dadb4c4704730a9fa58937b860efccbe",
+    "zip_sha256": "da23a481cb4a577ec7b019e8f8a10a5c742ab22c65981e98b51507d8288cd6b5"
+  },
+  "kernel_source_commit": "56cd3d7786c5356ae1e47af9f667f7299444bff5"
+}

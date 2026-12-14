@@ -25,6 +25,8 @@
 
 ---
 
+The official candidate is built from a single `main` commit. The CI release kit records the exact build commit, run, artifact IDs and SHA256 in `release-inputs.json`. Base, Touch and testing use Branding 0.1.0-8.
+
 ## What is OpiArch?
 
 OpiArch is a community project built on Arch Linux ARM for small Orange Pi computers. The goal is to combine the flexibility of a rolling-release Linux system with board-specific boot support, convenient initial setup and a choice between a lightweight server/terminal system and a touch-friendly graphical system.

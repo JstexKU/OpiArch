@@ -1,22 +1,10 @@
 {
   "schema": 2,
   "release": "v0.1.0-alpha.1",
-  "status": "feature freeze; current candidate receipts are emitted by CI",
-  "target_branch": "codex/opi-010-spi-final-qualification",
-  "feature_baseline": "e82695bf277a058e3c7850042c04626a792b882c",
-  "image_input_manifest": "installer/engineering-refresh-inputs.json",
-  "package_catalog": "release/alpha-catalog.json",
-  "previous_compact_update": {
-    "commit": "e82695bf277a058e3c7850042c04626a792b882c",
-    "ci_run": 49144369737,
-    "artifact_id": 16689315579,
-    "zip_sha256": "4715e5d2839c73a04f058e6eea758ac3cc0148e5dc6f5a62758c823f6a777bbc"
-  },
-  "current_receipts": {
-    "companion": "Actions artifact digest and ID; build.json binds package bytes",
-    "base_touch": "candidate-build.json and SHA256SUMS; source commit is git-commit.txt",
-    "delivery": "same target Management workflow run"
-  },
+  "status": "Official main build contract; exact run receipts are emitted by CI",
+  "target_branch": "main",
+  "candidate": "OPI-023-FINAL",
+  "owner_fingerprint": "A30BF37012B0B7661B338760BE1435946A58BC9B",
   "images": [],
   "gates": {
     "physical_acceptance": false,
@@ -25,10 +13,5 @@
     "spi_write": false,
     "ap6256_public_distribution": false
   },
-  "history": "history/alpha-inputs-opi008.json",
-  "candidate": "OPI-022",
-  "accepted_predecessor": {
-    "commit": "428c8a38b2694de200a3951765dcaadfec4f114f",
-    "run": 49146414668
-  }
+  "history": "history/alpha-inputs-opi022.json"
 }

@@ -1,0 +1,204 @@
+{
+  "schema": 1,
+  "package": {
+    "version": "0.1.0-8",
+    "arch": "any",
+    "sha256": "1bbf43a8d0bd941d5fd2632d301d244d21b6f1a4bf1c68b16892e2a38bef9e95",
+    "source_commit": "cf7b8550cf5117be43762298e68b05bf4b403cab",
+    "provenance": "local-alpha-branding-build",
+    "depends": [
+      "fastfetch",
+      "python"
+    ],
+    "type": "desktop",
+    "private": false,
+    "reboot": false,
+    "kernel_abi": null,
+    "technical_acceptance": "verified",
+    "physical_acceptance": "pending",
+    "changelog": "Packaging release increment; installed files unchanged against the accepted recipe."
+  },
+  "build": {
+    "filename": "opiarch-branding-0.1.0-8-any.pkg.tar.zst",
+    "recipe_sha256": "517d77a4a51d04b91e8e44ffa76de3875ce10b7364837466e96478c6b9dfdb81",
+    "source_date_epoch": 1797209971,
+    "makepkg": "7.1.0",
+    "fakeroot": "1.37.2",
+    "librsvg": "2.63.4",
+    "comparison": "All installed regular files and modes match the accepted pkgrel=7 package() output."
+  },
+  "payload": {
+    "etc/dconf/db/gdm.d/90-opiarch": {
+      "mode": "0644",
+      "sha256": "2d4e2593ea053291dec974167d9d79feda67084f64e4262167ded0fea863cfe5"
+    },
+    "etc/dconf/profile/gdm": {
+      "mode": "0644",
+      "sha256": "296f02e870f39e8122201695c669d52edf80208fd6fe955e32ce142ca960f959"
+    },
+    "etc/lightdm/lightdm-gtk-greeter.conf.d/90-opiarch.conf": {
+      "mode": "0644",
+      "sha256": "e687d16b3678e71c59141fde977a195c88abf847f7bcb9bee2558b2fa99e26b2"
+    },
+    "etc/profile.d/opiarch-branding.sh": {
+      "mode": "0644",
+      "sha256": "b15ff1dd902ac482cbc2c961f8b891e6d21338f2668d4ed0063a35a7f1bd9d81"
+    },
+    "etc/sddm.conf.d/20-opiarch.conf": {
+      "mode": "0644",
+      "sha256": "0279facbfd7a3f2a41dda87e5876cb53c0b422092bcc37c910e8b76dc895cee2"
+    },
+    "etc/skel/.opiarch-xfce-wallpaper-default": {
+      "mode": "0644",
+      "sha256": "ae31b61c339fe1986690b4d23a4ed8c5a29385cce1ba9b2a4fa8d32fd84249d7"
+    },
+    "etc/xdg/autostart/opiarch-wallpaper.desktop": {
+      "mode": "0644",
+      "sha256": "fcada3671879cd757418f1f5a42eb017fb0944fb7e8991ce66138f09f0818a32"
+    },
+    "usr/bin/opiarch-fastfetch": {
+      "mode": "0755",
+      "sha256": "fedc4105718e93ad41532e393bf65f34aed041c521f6e5d3e4c5575cec15f169"
+    },
+    "usr/lib/opiarch/build-splash-initramfs": {
+      "mode": "0755",
+      "sha256": "87287733fe80a92a5a3a78e2e2dfb51f39ffb8080347629fba632c997d3ba255"
+    },
+    "usr/lib/opiarch/enable-splash": {
+      "mode": "0755",
+      "sha256": "5a222239eb46eaf715588b5bc0353ab89fa51c6ea817e3a20c9a776d23790068"
+    },
+    "usr/lib/opiarch/os-identity": {
+      "mode": "0755",
+      "sha256": "b473a2457882b8488f38a9f3399a28ff3a1abaaf023af6b7fe5ea93e1ef2a640"
+    },
+    "usr/lib/opiarch/xfce-wallpaper-default": {
+      "mode": "0755",
+      "sha256": "522dd40bd99fda3543a32898519eba67159dae49da08843378847aa971385687"
+    },
+    "usr/lib/systemd/system/gdm.service.d/40-opiarch-plymouth.conf": {
+      "mode": "0644",
+      "sha256": "7b21a1c9d76d87168925e5054d49e1e5ad0a41aa085eb684d35a395821e5ee5e"
+    },
+    "usr/lib/systemd/system/getty@.service.d/40-opiarch-plymouth.conf": {
+      "mode": "0644",
+      "sha256": "7b21a1c9d76d87168925e5054d49e1e5ad0a41aa085eb684d35a395821e5ee5e"
+    },
+    "usr/lib/systemd/system/lightdm.service.d/40-opiarch-plymouth.conf": {
+      "mode": "0644",
+      "sha256": "7b21a1c9d76d87168925e5054d49e1e5ad0a41aa085eb684d35a395821e5ee5e"
+    },
+    "usr/lib/systemd/system/sddm.service.d/40-opiarch-plymouth.conf": {
+      "mode": "0644",
+      "sha256": "7b21a1c9d76d87168925e5054d49e1e5ad0a41aa085eb684d35a395821e5ee5e"
+    },
+    "usr/lib/systemd/system/serial-getty@.service.d/40-opiarch-plymouth.conf": {
+      "mode": "0644",
+      "sha256": "7b21a1c9d76d87168925e5054d49e1e5ad0a41aa085eb684d35a395821e5ee5e"
+    },
+    "usr/share/backgrounds/opiarch/desktop-dark.svg": {
+      "mode": "0644",
+      "sha256": "4f4f04cf7a4335e505aeb64651ba88d99231b1ddfaafdded304fe015e79fb724"
+    },
+    "usr/share/backgrounds/opiarch/desktop-light.svg": {
+      "mode": "0644",
+      "sha256": "706d0bc561dabf030c3e235cf754aad856b47e989339fb3e40aa043285a0ce1c"
+    },
+    "usr/share/backgrounds/opiarch/login.svg": {
+      "mode": "0644",
+      "sha256": "9b3344bfaf33d9364bb904446309d3003f26441f7014fe06473f555c69456ec4"
+    },
+    "usr/share/backgrounds/opiarch/touch-landscape.svg": {
+      "mode": "0644",
+      "sha256": "595fd48dc01cd6e0b55ea2b588952be850a8eebce9b11a5c731563b7683f789e"
+    },
+    "usr/share/backgrounds/opiarch/touch-portrait.svg": {
+      "mode": "0644",
+      "sha256": "1e745f7df9a8141578d0ab8ed3dd856fb7cbdc3d2380697395ecbf12fb59702d"
+    },
+    "usr/share/doc/opiarch-branding/README.md": {
+      "mode": "0644",
+      "sha256": "d869f8388bbc6b7dab44e58e99f6a4780abe5b3f281d7e7d42ddde25a93d8a00"
+    },
+    "usr/share/doc/opiarch-branding/README.ru.md": {
+      "mode": "0644",
+      "sha256": "97091008d413d130310e6efaeea6dd83ff193f352ec5cb77470985dcabf0af46"
+    },
+    "usr/share/fish/vendor_conf.d/opiarch-branding.fish": {
+      "mode": "0644",
+      "sha256": "c04226ee273050eaa49884203550fe89e916420d2b9911489a8fa9888cfda990"
+    },
+    "usr/share/glib-2.0/schemas/90_opiarch_background.gschema.override": {
+      "mode": "0644",
+      "sha256": "0a8e257e326f3f860c79337674304b8bf936a31a0f26ccbc58539853f5c2ee7f"
+    },
+    "usr/share/gnome-background-properties/opiarch.xml": {
+      "mode": "0644",
+      "sha256": "135dd8bbad34db9fa67bc555d3b69397553df43b943137162d4a3984991ba26a"
+    },
+    "usr/share/icons/hicolor/scalable/apps/opiarch-brand.svg": {
+      "mode": "0644",
+      "sha256": "31a751ac1a92698171a47eed1d19174beded4d825b01380e057c6427b46cf1de"
+    },
+    "usr/share/libalpm/hooks/05-opiarch-identity-remove.hook": {
+      "mode": "0644",
+      "sha256": "a15af4ed0109528d467bba8569ea0864edcd87292153e7c846c56488727cb8fb"
+    },
+    "usr/share/libalpm/hooks/95-opiarch-identity.hook": {
+      "mode": "0644",
+      "sha256": "7dd3b814043b7f057e54683ca0b148571f03f485968e335bbadac51a9bd2bca6"
+    },
+    "usr/share/opiarch/branding/fastfetch-logo.txt": {
+      "mode": "0644",
+      "sha256": "2097630e9e9d8259b43bbea1ba269eeae7627675a48964cd6fbf3b8001b362d6"
+    },
+    "usr/share/opiarch/branding/fastfetch.jsonc": {
+      "mode": "0644",
+      "sha256": "e626f853d5a707cc5b3ee667e0883a97c384d13c6564c3d65a76a5598c73c3c0"
+    },
+    "usr/share/opiarch/branding/greeter-logo.png": {
+      "mode": "0644",
+      "sha256": "0d82bbc78407846db4309162578035df6f4fce1418eb736acdb29de58a9b2f24"
+    },
+    "usr/share/opiarch/branding/logo.png": {
+      "mode": "0644",
+      "sha256": "ac5aa350990d94a6d2680297b4ea709de9a4c9f133a31e3c479f3a81d1a3ba0b"
+    },
+    "usr/share/opiarch/branding/logo.svg": {
+      "mode": "0644",
+      "sha256": "31a751ac1a92698171a47eed1d19174beded4d825b01380e057c6427b46cf1de"
+    },
+    "usr/share/opiarch/branding/opiarch-mkinitcpio.conf": {
+      "mode": "0644",
+      "sha256": "f445c4a863b1d9ecc3430f052305b993c2cb745a47338554217b49726926a545"
+    },
+    "usr/share/opiarch/branding/plymouthd.conf": {
+      "mode": "0644",
+      "sha256": "c43b5e202d229f7725c6233a5841339b0bd7d92850ed51eb67d234dff0356b1d"
+    },
+    "usr/share/plasma/shells/org.kde.plasma.desktop/contents/updates/opiarch-wallpaper.js": {
+      "mode": "0644",
+      "sha256": "87906b756252adfcdafd9dbfebd2fc1c98837977930cc172a74e43843e8ab41c"
+    },
+    "usr/share/plymouth/themes/opiarch/indicator.png": {
+      "mode": "0644",
+      "sha256": "95d24af8163632af589baa16a27583323946bb2abeb6b55f09a5160dfdfd5402"
+    },
+    "usr/share/plymouth/themes/opiarch/logo.png": {
+      "mode": "0644",
+      "sha256": "ac5aa350990d94a6d2680297b4ea709de9a4c9f133a31e3c479f3a81d1a3ba0b"
+    },
+    "usr/share/plymouth/themes/opiarch/opiarch.plymouth": {
+      "mode": "0644",
+      "sha256": "f3cd485067ca22fdf933e3485ee63aadf2f20c041b1d5fb1ffc40169644965cb"
+    },
+    "usr/share/plymouth/themes/opiarch/opiarch.script": {
+      "mode": "0644",
+      "sha256": "ca2ede2e8376cb13efbd709481e52902230d84039a7050381b2898f86753dfbb"
+    },
+    "usr/share/sddm/themes/breeze/theme.conf.user": {
+      "mode": "0644",
+      "sha256": "2c25814630ce5c5ba1de05f5a6bdfa64b8e703df4729aca97188c62997a6b855"
+    }
+  }
+}

@@ -2,24 +2,20 @@
 
 **English** · [Русский](RELEASE_NOTES.ru.md)
 
-**Feature freeze. Engineering candidates only.** OPI-019 closes feature development for this Alpha. Follow-up work is limited to confirmed regressions, security, integration, packaging and documentation. Public release approval remains closed.
+First Alpha candidate for **Orange Pi 3B v2.1 (RK3566, AArch64)**. Base starts at a console. Touch starts in OpiArch Phosh. XFCE is the recommended desktop profile. GNOME and Plasma are optional.
 
-OpiArch targets Orange Pi 3B v2.1 (RK3566). Base boots to a console, Touch uses OpiArch Phosh, and XFCE is the preferred desktop profile. GNOME and Plasma are optional. The candidate retains the OpiArch kernel, the Arch Linux ARM fallback kernel, U-Boot and existing recovery tools. Public SPI write gates remain closed.
+Both images include Linux `7.3.8-opiarch-pciefix`, an Arch Linux ARM fallback kernel, U-Boot 2026.01, first-boot setup, the EN/RU Control Center, full signed Pacman updates, Btrfs snapshots and recovery tools, and encrypted backup support. Use Restic 0.20.0 or later for backup restoration. The compact update is for an existing Touch installation. Updates use the OpiArch testing channel after its signed repository is published.
+The official candidate is built from a single `main` commit. The CI release kit records the exact build commit, run, artifact IDs and SHA256 in `release-inputs.json`. Base, Touch and testing use Branding 0.1.0-8.
 
-The frozen features include first-boot setup, the bilingual Control Center, full signed Pacman updates, Performance Manager, network and hardware settings, Btrfs snapshots and Recovery, offline NVMe/eMMC image preparation, signed testing/stable channel tooling, encrypted external backup and the independent Recovery Kit. The installed Touch can be upgraded with an owner-signed compact package bundle.
+## Acceptance
 
-| Priority | Release disposition |
-| --- | --- |
-| P0 | Affected Restic releases had an unsafe restore path. The candidate requires Restic 0.20.0 or later before using the repository. Any failed package signature, changed boot ABI, loss of a source/Recovery root, or applicable unresolved critical issue blocks acceptance. Verify the exact candidate before authorizing release. |
-| P1 | Current Touch still needs physical acceptance for GDM/Phosh keyboards at low logical resolutions, EDID/display, RTC and completion of staged Recovery. Verify backup and restore on independent storage. Public repository enrollment and updating await an actual owner-approved endpoint. |
-| P2 | PanVK and the Keenetic Wi-Fi association regression remain experimental or unresolved. Additional boot chains, physical NVMe/eMMC boot, and booting a restored microSD require separate tests. |
+The five jobs in [CI 49188639011](https://github.com/JstexKU/OpiArch/actions/runs/49188639011) passed for commit `cf7b8550cf5117be43762298e68b05bf4b403cab`. On an installed Touch system, the signed upgrade installed Management 0.1.0-15 and Control Center 0.1.0-13 and preserved Branding and the private AP6256 package. The RTC timer was enabled and active after reboot. NTP-to-UTC write and readback reported `verified=true` with zero measured drift. The OpiArch kernel booted with zero failed systemd units. Visual acceptance of the final OPI-022 interface changes was not separately recorded.
 
-Public candidates exclude the private AP6256 package while its redistribution rights are unresolved. Ethernet is the installation path. Wi-Fi and Bluetooth on AP6256 require the owner-provided package where its local use is permitted. Installing that package alone cannot establish that the Wi-Fi association regression is fixed.
+## Known limits
 
-See the [installation guide](docs/installation.md), [known hardware limits](docs/hardware-integration.md), [compact update](docs/touch-update.md), [recovery and backups](docs/backup.md), and [acceptance checklist](docs/alpha-acceptance.md).
+- Use Ethernet for initial setup. Public images omit the private AP6256 firmware package. Owners can install it locally where permitted. The Keenetic Wi-Fi association failure remains open.
+- PanVK and the independent Recovery Kit are experimental. Physical boot from a restored image, NVMe or eMMC is unqualified.
+- RTC retention through complete power loss is unconfirmed.
+- Public SPI writes are disabled. The release channel is testing. Stable remains unpublished.
 
-## OPI-022 acceptance
-
-Confirm that the RTC timer starts after a signed upgrade and that manual UTC synchronization succeeds after NTP. Cold-power retention still needs physical evidence. On MPI7002 verify 1024×600, a supported scale, keyboard access in GDM, unlock in Phosh and the display action on the monitor row. Clear EDID after applying it, then repeat clear after reboot if the old archive was still active. Any referenced boot files stay in place.
-
-Recovery Kit now accepts equivalent stock mount rows with reordered rows and options, spacing and comments. Unsupported mount sources, extra mounts and changed mount semantics still require review. The archived fstab difference is unconfirmed. Keep restored SD boot experimental and outside the Alpha gate. AP6256 is available through the existing [private package procedure](docs/touch-update.md).
+[Installation and integrity checks](docs/installation.md) · [Touch update and private firmware](docs/touch-update.md) · [Recovery and backup](docs/backup.md) · [Hardware limits](docs/hardware-integration.md)

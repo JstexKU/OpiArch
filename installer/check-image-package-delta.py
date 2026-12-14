@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """Require exact input package inventory, apart from the pinned local packages
 and the signed closure of missing image package dependencies."""
+import json
 import subprocess
 import sys
 from pathlib import Path
@@ -10,8 +11,9 @@ REQUIRED = {"kitty-terminfo", "ncurses", "kbd", "fastfetch", "pacman-contrib", "
 TOUCH = set((Path(__file__).resolve().parents[1] / "profiles/touch/packages.txt").read_text().split()) | {"plymouth"}
 BOOT = {"linux-opiarch": "7.3.8-2", "uboot-opiarch": "2026.01-3",
         "linux-aarch64": "7.3.8-1", "opiarch-kernel-hooks": "1-1"}
-LOCAL = {"opiarch-management": "0.1.0-15", "opiarch-branding": "0.1.0-7"}
-FRONTEND = {"opiarch-control-center": "0.1.0-13"}
+FROZEN = json.loads(Path(__file__).with_name("alpha-freeze.json").read_text())["packages"]
+LOCAL = {name: FROZEN[name] for name in ("opiarch-management", "opiarch-branding")}
+FRONTEND = {"opiarch-control-center": FROZEN["opiarch-control-center"]}
 PRIVATE_FIRMWARE = {"opiarch-firmware-ap6256": "0.1.d1d1061dc4275766-1"}
 
 

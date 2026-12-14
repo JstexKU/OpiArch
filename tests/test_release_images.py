@@ -19,6 +19,7 @@ class ReleaseImages(unittest.TestCase):
         with self.assertRaises(ValueError):
             m.asset_names("image",0)
     def test_sources(self):
+        m.INPUTS = root / "release/history/alpha-inputs-opi022.json"
         for v in ("base","touch"):
             release,row=m.source(v)
             self.assertEqual(release,"v0.1.0-alpha.1")

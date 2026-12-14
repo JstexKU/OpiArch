@@ -37,9 +37,9 @@ jobs:
             rm /tmp/repo-input.zip
             (cd "$dir"; sha256sum -c SHA256SUMS)
           }
-          read -r id digest < <(python3 -c 'import json; d=json.load(open("release/alpha-inputs.json"))["packages"][0]; print(d["artifact_id"],d["zip_sha256"])')
+          read -r id digest < <(python3 -c 'import json; d=json.load(open("release/history/alpha-inputs-opi008.json"))["packages"][0]; print(d["artifact_id"],d["zip_sha256"])')
           fetch "$id" "$digest" repo-input/kernel
-          read -r id digest < <(python3 -c 'import json; d=json.load(open("release/alpha-inputs.json"))["packages"][1]; print(d["artifact_id"],d["zip_sha256"])')
+          read -r id digest < <(python3 -c 'import json; d=json.load(open("release/history/alpha-inputs-opi008.json"))["packages"][1]; print(d["artifact_id"],d["zip_sha256"])')
           fetch "$id" "$digest" repo-input/uboot
           read -r id digest < <(python3 -c 'import json; d=json.load(open("installer/rootfs-inputs.json"))["variants"]["base"]; print(d["artifact_id"],d["zip_sha256"])')
           fetch "$id" "$digest" repo-input/base

@@ -23,6 +23,7 @@ TYPES = {
 BASE = "https://github.com/JstexKU/OpiArch/releases/download"
 PRIVATE = "opiarch-firmware-ap6256"
 PRIVATE_SHA = "9ce15c3f015a377d3e93ab139972166e1fb85a2399a4affac48690359593ce7c"
+ALPHA_BRANDING_RECEIPT = Path(__file__).parent / "history/alpha-branding-build-opi023-local.json"
 DB_FILES = {*DATABASES, *(name + ".sig" for name in DATABASES), *ALIASES}
 
 
@@ -68,7 +69,11 @@ def verify_package(name, row, package, channel):
         raise ValueError(f"Package dependencies differ from catalog: {name}")
     if not match(r"[0-9a-f]{40}", row.get("source_commit")):
         raise ValueError(f"Invalid source commit: {name}")
-    if channel != "private":
+    if row.get("provenance") == "local-alpha-branding-build":
+        receipt = json.loads(regular(ALPHA_BRANDING_RECEIPT).read_text())
+        if name != "opiarch-branding" or row != receipt["package"]:
+            raise ValueError("Local Branding differs from the pinned Alpha receipt")
+    elif channel != "private":
         if not match(r"[0-9a-f]{64}", row.get("artifact_sha256")):
             raise ValueError(f"Missing artifact digest: {name}")
         for key in ("ci_run_id", "artifact_id"):

@@ -16,3 +16,8 @@
 - Preserve supported display scaling and use an advertised fallback for a stale scale. Keep Phosh unlock controls scrollable and put display settings on the monitor row.
 - Retire a managed EDID initramfs only after its active and boot references are gone. Use OK for informational dialogs.
 - Accept formatting-equivalent stock fstab and use the proposed SD image capacity when validating the loader layout.
+
+### OPI-023
+
+- Pin the accepted Base, Touch and compact inputs to CI 49188639011. Record the signed Touch and RTC acceptance and prepare local signing for testing generation 1.
+- The official candidate is built from a single `main` commit. The CI release kit records the exact build commit, run, artifact IDs and SHA256 in `release-inputs.json`. Base, Touch and testing use Branding 0.1.0-8.

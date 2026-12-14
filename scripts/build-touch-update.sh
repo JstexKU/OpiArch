@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Public packages and migration tooling only. Signing is a separate owner action.
 set -euo pipefail
-test "$#" = 1
+[[ "$#" = 1 || "$#" = 2 ]]
 repo=$(cd -- "$(dirname -- "$0")/.." && pwd)
 out=$(realpath -m -- "$1")
 test ! -e "$out"
@@ -18,7 +18,16 @@ cat > "$work/pacman-query" <<'SH'
 exec /usr/bin/pacman --config "${0%/*}/pacman.conf" --dbpath "${0%/*}/pacman-db" "$@"
 SH
 chmod 700 "$work/pacman-query"
-PACMAN="$work/pacman-query" bash "$repo/scripts/package-management.sh" build "$out" "$work/makepkg.conf"
+if [[ $# = 2 ]]; then
+    inputs=$(realpath -e -- "$2")
+    for name in opiarch-management opiarch-control-center; do
+        packages=("$inputs/$name"-*.pkg.tar.zst)
+        test "${#packages[@]}" = 1 && test -f "${packages[0]}"
+        cp -- "${packages[0]}" "$out/"
+    done
+else
+    PACMAN="$work/pacman-query" bash "$repo/scripts/package-management.sh" build "$out" "$work/makepkg.conf"
+fi
 for path in scripts/migrate-management.py scripts/sign-touch-update.sh \
     packaging/management-alpha-overlays.json firmware/confirmed.sha256 \
     firmware/build-ap6256-package.sh firmware/prepare-local-package.py firmware/verify-ap6256-package.py \

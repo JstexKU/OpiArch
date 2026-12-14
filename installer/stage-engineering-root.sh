@@ -219,5 +219,8 @@ cp "$input/kernel-input-provenance.json" "$output/kernel-input-provenance.json"
 cp installer/engineering-refresh-inputs.json "$output/image-inputs.json"
 cp "$input/engineering-boot.sha256" "$output/engineering-boot.sha256"
 cp desktop-package-resolution/sync/SHA256SUMS "$output/repository-databases.sha256"
+if [[ "${OPIARCH_OFFICIAL_ALPHA:-}" == true ]]; then
+    tar -C "$root" -czf "$output/installed-license-notices.tar.gz" usr/share/licenses
+fi
 printf '%s\n' "$visibility" > "$output/firmware-mode.txt"
 echo "PASS: accepted kernel, DTBs, initramfs and U-Boot preserved; signed OpiArch management packages installed"

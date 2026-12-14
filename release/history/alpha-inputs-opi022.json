@@ -1,0 +1,64 @@
+{
+  "schema": 2,
+  "release": "v0.1.0-alpha.1",
+  "status": "Accepted candidate inputs; owner signing and publication approvals are separate",
+  "target_branch": "codex/opi-010-spi-final-qualification",
+  "feature_baseline": "e82695bf277a058e3c7850042c04626a792b882c",
+  "image_input_manifest": "installer/engineering-refresh-inputs.json",
+  "package_catalog": "release/alpha-catalog.json",
+  "previous_compact_update": {
+    "commit": "e82695bf277a058e3c7850042c04626a792b882c",
+    "ci_run": 49144369737,
+    "artifact_id": 16689315579,
+    "zip_sha256": "4715e5d2839c73a04f058e6eea758ac3cc0148e5dc6f5a62758c823f6a777bbc"
+  },
+  "current_receipts": {
+    "companion": "Actions artifact digest and ID; build.json binds package bytes",
+    "base_touch": "candidate-build.json and SHA256SUMS; source commit is git-commit.txt",
+    "delivery": "same target Management workflow run"
+  },
+  "images": [
+    {
+      "variant": "base",
+      "run_id": 49188639011,
+      "artifact_id": 16706789281,
+      "zip_sha256": "bca863961bfb83dfa29aa67bb8654a822bf8a70878eb60a5e601cf3553359b90",
+      "image_sha256": "06e84fe9abb0d290659c7b39822d92a4e712f7ed449e628eaac3bb0f943c5b0f",
+      "commit": "cf7b8550cf5117be43762298e68b05bf4b403cab"
+    },
+    {
+      "variant": "touch",
+      "run_id": 49188639011,
+      "artifact_id": 16707705886,
+      "zip_sha256": "f6859b8d94f1590b891de584288beb357226d244bc7cb2d67e47ecbbf7894e2a",
+      "image_sha256": "5bc0d53bdb808aea33f16cc59a2b73994992f966ff0c75c980ed02cda7a6e9d9",
+      "commit": "cf7b8550cf5117be43762298e68b05bf4b403cab"
+    }
+  ],
+  "gates": {
+    "physical_acceptance": false,
+    "public_release": false,
+    "production_signing": false,
+    "spi_write": false,
+    "ap6256_public_distribution": false
+  },
+  "history": "history/alpha-inputs-opi008.json",
+  "candidate": "OPI-022",
+  "accepted_predecessor": {
+    "commit": "428c8a38b2694de200a3951765dcaadfec4f114f",
+    "run": 49146414668
+  },
+  "accepted_candidate": {
+    "commit": "cf7b8550cf5117be43762298e68b05bf4b403cab",
+    "run": 49188639011
+  },
+  "owner_fingerprint": "A30BF37012B0B7661B338760BE1435946A58BC9B",
+  "compact_update": {
+    "artifact_id": 16707535713,
+    "zip_sha256": "10b9406a8293aea3ef752e1c3df9bec3f2e97cb0f13a5963082f315e2c14b3b5"
+  },
+  "engineering_kit": {
+    "artifact_id": 16707018888,
+    "zip_sha256": "c7c786b238bfb81b2551d594a8647adc8c4c34807b7111baa611b2983f54ecad"
+  }
+}

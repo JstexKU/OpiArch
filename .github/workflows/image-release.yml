@@ -1,13 +1,5 @@
 name: Release image signature acceptance
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'release/image-release.py'
-      - 'release/test-image-release.sh'
-      - 'release/alpha-inputs.json'
-      - 'release/channels.py'
-      - '.github/workflows/image-release.yml'
   workflow_dispatch:
 permissions:
   contents: read
@@ -32,7 +24,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p image-logs
-          read -r artifact digest < <(python3 -c 'import json,sys; d=next(x for x in json.load(open("release/alpha-inputs.json"))["images"] if x["variant"]==sys.argv[1]); print(d["artifact_id"],d["zip_sha256"])' "$VARIANT")
+          read -r artifact digest < <(python3 -c 'import json,sys; d=next(x for x in json.load(open("release/history/alpha-inputs-opi008.json"))["images"] if x["variant"]==sys.argv[1]); print(d["artifact_id"],d["zip_sha256"])' "$VARIANT")
           curl --fail --silent --show-error --location --connect-timeout 15 --retry 1 \
             --proto '=https' --proto-redir '=https' \
             -H "Authorization: Bearer $GH_TOKEN" \
