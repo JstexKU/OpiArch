@@ -1,0 +1,102 @@
+{
+  "artifacts": {
+    "review-6": {
+      "id": 16801895379,
+      "run": 49373707845,
+      "commit": "8f5877484ad443108cedec9cf05f8d3b3857191a",
+      "sha256": "82aad8461835772839fe8dd7fa1021fe8a8be573a87319103559e9b1a8ac44f3",
+      "size": 61645,
+      "name": "opi-025-source-provenance-6-8f5877484ad443108cedec9cf05f8d3b3857191a"
+    },
+    "review-7": {
+      "id": 16801636128,
+      "run": 49373707845,
+      "commit": "8f5877484ad443108cedec9cf05f8d3b3857191a",
+      "sha256": "af8d57004db8ee8ef049e6772a9993a7772761b3d1f65bba5cfb393cd9115e17",
+      "size": 58279,
+      "name": "opi-025-source-provenance-7-8f5877484ad443108cedec9cf05f8d3b3857191a"
+    },
+    "review-2": {
+      "id": 16801537506,
+      "run": 49373707845,
+      "commit": "8f5877484ad443108cedec9cf05f8d3b3857191a",
+      "sha256": "be6e432e4d5004f49826762c510fb9cef0852c37c3818e22d6cb444e998e7768",
+      "size": 24705,
+      "name": "opi-025-source-provenance-2-8f5877484ad443108cedec9cf05f8d3b3857191a"
+    },
+    "plan": {
+      "id": 16801256209,
+      "run": 49373707845,
+      "commit": "8f5877484ad443108cedec9cf05f8d3b3857191a",
+      "sha256": "e10318a58ee41694b71c0ba61c5bcc353533ee6c30d07e2d2c38cb38a3153fc5",
+      "size": 259588,
+      "name": "opi-025-source-acceptance-plan-8f5877484ad443108cedec9cf05f8d3b3857191a"
+    },
+    "review-4": {
+      "id": 16801026954,
+      "run": 49373707845,
+      "commit": "8f5877484ad443108cedec9cf05f8d3b3857191a",
+      "sha256": "72eaf372c0d75c1b9cc5a566159bc7b710e929080d274ec2dac01e8605389e97",
+      "size": 96467,
+      "name": "opi-025-source-provenance-4-8f5877484ad443108cedec9cf05f8d3b3857191a"
+    },
+    "review-0": {
+      "id": 16800912901,
+      "run": 49373707845,
+      "commit": "8f5877484ad443108cedec9cf05f8d3b3857191a",
+      "sha256": "9403a3f37f4362718df385bc51f6f4886b64111bce1996db5e0e171ce5cab9ef",
+      "size": 63687,
+      "name": "opi-025-source-provenance-0-8f5877484ad443108cedec9cf05f8d3b3857191a"
+    },
+    "review-8": {
+      "id": 16800508691,
+      "run": 49373707845,
+      "commit": "8f5877484ad443108cedec9cf05f8d3b3857191a",
+      "sha256": "9734dffb12765b41516c1ce1a4e7aa69b572ed1f7e59fb1656a5ded73e4becd7",
+      "size": 34342,
+      "name": "opi-025-source-provenance-8-8f5877484ad443108cedec9cf05f8d3b3857191a"
+    },
+    "review-5": {
+      "id": 16800348126,
+      "run": 49373707845,
+      "commit": "8f5877484ad443108cedec9cf05f8d3b3857191a",
+      "sha256": "95d467701c5871ccf3948a6649dc6f64eebb3632fceb211da1679eb952afac00",
+      "size": 44359,
+      "name": "opi-025-source-provenance-5-8f5877484ad443108cedec9cf05f8d3b3857191a"
+    },
+    "review-3": {
+      "id": 16800028044,
+      "run": 49373707845,
+      "commit": "8f5877484ad443108cedec9cf05f8d3b3857191a",
+      "sha256": "31455019b51af8c1a7aadcf18cc3cb377f828e32f165b438c2ea3ca0429cccc4",
+      "size": 16234,
+      "name": "opi-025-source-provenance-3-8f5877484ad443108cedec9cf05f8d3b3857191a"
+    },
+    "review-1": {
+      "id": 16799424936,
+      "run": 49373707845,
+      "commit": "8f5877484ad443108cedec9cf05f8d3b3857191a",
+      "sha256": "95759d5c319c738a7b0d0eead099546abf24966a6b4f0fb08fbd96aa703a2bde",
+      "size": 33470,
+      "name": "opi-025-source-provenance-1-8f5877484ad443108cedec9cf05f8d3b3857191a"
+    },
+    "review-9": {
+      "id": 16799129867,
+      "run": 49373707845,
+      "commit": "8f5877484ad443108cedec9cf05f8d3b3857191a",
+      "sha256": "f79fbfeef8833f0b60d5f68a12f82b872d27acdfc4cd9e761e4b764e26b2fcb3",
+      "size": 22697,
+      "name": "opi-025-source-provenance-9-8f5877484ad443108cedec9cf05f8d3b3857191a"
+    },
+    "base-source": {
+      "id": 16790510820,
+      "run": 49349797010,
+      "commit": "7f4b61d83e20dc79f7f54be3976c93c15cd969e3",
+      "sha256": "52254784012a7bd6b8929f0955bd11fa5669cbdd6a6eaf68f02d908f6a8a6ce5",
+      "size": 1628405,
+      "name": "opi-025-sourceballs-1-7f4b61d83e20dc79f7f54be3976c93c15cd969e3"
+    }
+  },
+  "arm_repository": "https://github.com/archlinuxarm/PKGBUILDs.git",
+  "arm_commit": "ee2be08f90d9796e4df99b4adae6fb5047dd1d94"
+}

@@ -1,4 +1,4 @@
-name: OPI-025 source and installed package provenance acceptance
+name: OPI-025 reconcile ARM recipe history and license obligations
 on:
   push:
     branches: [opi-025]
@@ -6,19 +6,20 @@ permissions:
   contents: read
   actions: read
 jobs:
-  plan:
+  reconcile:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - name: Reconcile exact staged inventories and accepted source catalogue
+      - name: Verify and retrieve previous review receipts
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           mkdir pinned
+          pins=release/license-review/source-receipts/arm-history-pins.json
           while IFS=$'\t' read -r label id run commit digest; do
             [[ "$digest" =~ ^[a-f0-9]{64}$ && "$commit" =~ ^[a-f0-9]{40}$ ]]
             gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id" |
@@ -26,67 +27,26 @@ jobs:
                 '.digest==$digest and .workflow_run.id==$run and .workflow_run.head_sha==$commit and (.expired|not)'
             gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "pinned/$label.zip"
             printf '%s  %s\n' "$digest" "pinned/$label.zip" | sha256sum -c -
-          done < <(jq -r 'to_entries[]|[.key,.value.id,.value.run,.value.commit,.value.sha256]|@tsv' release/license-review/source-receipts/acceptance-pins.json)
-          python3 release/license-review/plan-source-acceptance.py pinned review
-          (cd review; sha256sum -- *.json > SHA256SUMS)
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: opi-025-source-acceptance-plan-${{ github.sha }}
-          path: review/
-          retention-days: 90
-          if-no-files-found: error
-  review:
-    needs: plan
-    runs-on: ubuntu-latest
-    timeout-minutes: 150
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with:
-          persist-credentials: false
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
-        with:
-          name: opi-025-source-acceptance-plan-${{ github.sha }}
-          path: plan
-      - name: Fetch retained source archive bytes once per artifact
-        env:
-          GH_TOKEN: ${{ github.token }}
-          SHARD: ${{ matrix.shard }}
+          done < <(jq -r '.artifacts|to_entries[]|[.key,.value.id,.value.run,.value.commit,.value.sha256]|@tsv' "$pins")
+      - name: Inspect pinned public ARM recipe history
         run: |
           set -euo pipefail
-          (cd plan; sha256sum -c SHA256SUMS)
-          mkdir pinned
-          while IFS=$'\t' read -r id run commit digest; do
-            [[ "$digest" =~ ^[a-f0-9]{64}$ && "$commit" =~ ^[a-f0-9]{40}$ ]]
-            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id" |
-              jq -e --arg digest "sha256:$digest" --argjson run "$run" --arg commit "$commit" \
-                '.digest==$digest and .workflow_run.id==$run and .workflow_run.head_sha==$commit and (.expired|not)'
-            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "pinned/$id.zip"
-            printf '%s  %s\n' "$digest" "pinned/$id.zip" | sha256sum -c -
-          done < <(jq -r '.groups[].artifact|[.id,.run,.commit,.sha256]|@tsv' "plan/shard-$SHARD.json")
-      - name: Inspect source archives and signed original binary metadata
-        env:
-          SHARD: ${{ matrix.shard }}
-        run: |
-          set -euo pipefail
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq libarchive-tools
-          home=$(mktemp -d)
-          chmod 700 "$home"
-          trap 'gpgconf --homedir "$home" --kill all || true; rm -rf "$home"' EXIT
-          key=68B3537F39A313B3E574D06777193F152BDBE6A6
-          gpg --homedir "$home" --batch --keyserver hkps://keyserver.ubuntu.com --recv-keys "$key"
-          gpg --homedir "$home" --batch --with-colons --fingerprint "$key" | grep -F ":$key:"
-          python3 release/license-review/review-source-provenance.py "plan/shard-$SHARD.json" pinned "$home" review
-          (cd review; sha256sum -- *.json > SHA256SUMS)
-          jq '{shard,groups:(.results|length),archive_checks:([.results[].archive_sha256_verified]|group_by(.)|map({verified:.[0],count:length})),binary_checks:([.results[].binary_evidence[].status]|group_by(.)|map({status:.[0],count:length}))}' review/RESULTS.json >> "$GITHUB_STEP_SUMMARY"
+          pins=release/license-review/source-receipts/arm-history-pins.json
+          url=$(jq -er .arm_repository "$pins")
+          commit=$(jq -er .arm_commit "$pins")
+          test "$url" = https://github.com/archlinuxarm/PKGBUILDs.git
+          [[ "$commit" =~ ^[a-f0-9]{40}$ ]]
+          git clone --no-checkout --single-branch --branch master "$url" alarm
+          git -C alarm checkout --detach "$commit"
+          test "$(git -C alarm rev-parse HEAD)" = "$commit"
+          python3 -m py_compile release/license-review/reconcile-arm-history.py
+          python3 release/license-review/reconcile-arm-history.py pinned alarm review
+          (cd review; find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS; sha256sum -c SHA256SUMS)
+          cat review/STATUS.json >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: opi-025-source-provenance-${{ matrix.shard }}-${{ github.sha }}
+          name: opi-025-arm-history-reconciliation-${{ github.sha }}
           path: review/
           retention-days: 90
-          if-no-files-found: warn
+          if-no-files-found: error
