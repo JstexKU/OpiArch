@@ -1,4 +1,4 @@
-name: OPI-025 consolidate sources and build Newt replacement
+name: OPI-025 source and installed package provenance acceptance
 on:
   push:
     branches: [opi-025]
@@ -6,99 +6,87 @@ permissions:
   contents: read
   actions: read
 jobs:
-  catalog:
+  plan:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - name: Consolidate accepted archive evidence
+      - name: Reconcile exact staged inventories and accepted source catalogue
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           mkdir pinned
-          pins=release/license-review/source-receipts/exception-pins.json
-          gh api "repos/$GITHUB_REPOSITORY/actions/runs/49368809501/artifacts?per_page=100" > pinned/metadata.json
-          while IFS=$'\t' read -r label id commit digest; do
+          while IFS=$'\t' read -r label id run commit digest; do
             [[ "$digest" =~ ^[a-f0-9]{64}$ && "$commit" =~ ^[a-f0-9]{40}$ ]]
-            jq -e --argjson id "$id" --arg commit "$commit" --arg digest "sha256:$digest" \
-              '[.artifacts[]|select(.id==$id)]|length==1 and .[0].digest==$digest and .[0].workflow_run.id==49368809501 and .[0].workflow_run.head_sha==$commit and .[0].expired==false' pinned/metadata.json
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id" |
+              jq -e --arg digest "sha256:$digest" --argjson run "$run" --arg commit "$commit" \
+                '.digest==$digest and .workflow_run.id==$run and .workflow_run.head_sha==$commit and (.expired|not)'
             gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "pinned/$label.zip"
             printf '%s  %s\n' "$digest" "pinned/$label.zip" | sha256sum -c -
-          done < <(jq -r 'to_entries[]|[.key,.value.id,.value.commit,.value.sha256]|@tsv' "$pins")
-          python3 release/license-review/consolidate-exception-catalogue.py pinned catalogue
-          (cd catalogue; sha256sum -- *.json > SHA256SUMS)
+          done < <(jq -r 'to_entries[]|[.key,.value.id,.value.run,.value.commit,.value.sha256]|@tsv' release/license-review/source-receipts/acceptance-pins.json)
+          python3 release/license-review/plan-source-acceptance.py pinned review
+          (cd review; sha256sum -- *.json > SHA256SUMS)
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: opi-025-source-catalogue-${{ github.sha }}
-          path: catalogue/
+          name: opi-025-source-acceptance-plan-${{ github.sha }}
+          path: review/
           retention-days: 90
           if-no-files-found: error
-  newt:
-    runs-on: ubuntu-24.04-arm
-    timeout-minutes: 45
+  review:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - name: Fetch exact archived Newt input
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: opi-025-source-acceptance-plan-${{ github.sha }}
+          path: plan
+      - name: Fetch retained source archive bytes once per artifact
         env:
           GH_TOKEN: ${{ github.token }}
+          SHARD: ${{ matrix.shard }}
         run: |
           set -euo pipefail
+          (cd plan; sha256sum -c SHA256SUMS)
           mkdir pinned
-          id=16798794482
-          digest=4ff8b6bb4fda8c997f8966ec9ad06e543fd38897c8d17a934dd4c07efe1d4759
-          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id" |
-            jq -e --arg digest "sha256:$digest" '.digest==$digest and .workflow_run.id==49368809501 and .workflow_run.head_sha=="b94bb445db83f5ff8caecfacab1d5145939570b9" and (.expired|not)'
-          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > pinned/newt.zip
-          printf '%s  pinned/newt.zip\n' "$digest" | sha256sum -c -
-          unzip -q pinned/newt.zip -d pinned/newt
-          (cd pinned/newt; sha256sum -c SHA256SUMS)
-          bash -n packaging/alpha-final/build-newt-candidate.sh
-      - name: Import signature-verified Arch Linux ARM
+          while IFS=$'\t' read -r id run commit digest; do
+            [[ "$digest" =~ ^[a-f0-9]{64}$ && "$commit" =~ ^[a-f0-9]{40}$ ]]
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id" |
+              jq -e --arg digest "sha256:$digest" --argjson run "$run" --arg commit "$commit" \
+                '.digest==$digest and .workflow_run.id==$run and .workflow_run.head_sha==$commit and (.expired|not)'
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "pinned/$id.zip"
+            printf '%s  %s\n' "$digest" "pinned/$id.zip" | sha256sum -c -
+          done < <(jq -r '.groups[].artifact|[.id,.run,.commit,.sha256]|@tsv' "plan/shard-$SHARD.json")
+      - name: Inspect source archives and signed original binary metadata
+        env:
+          SHARD: ${{ matrix.shard }}
         run: |
           set -euo pipefail
-          export GNUPGHOME=$(mktemp -d)
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libarchive-tools
+          home=$(mktemp -d)
+          chmod 700 "$home"
+          trap 'gpgconf --homedir "$home" --kill all || true; rm -rf "$home"' EXIT
           key=68B3537F39A313B3E574D06777193F152BDBE6A6
-          gpg --batch --keyserver hkps://keyserver.ubuntu.com --recv-keys "$key"
-          bundle="$RUNNER_TEMP/ArchLinuxARM-aarch64-latest.tar.gz"
-          source=
-          for mirror in https://mirror.ufscar.br/archlinux-arm https://mirror.math.princeton.edu/pub/archlinuxarm; do
-            source="$mirror/os/${bundle##*/}"
-            if curl -fsSL --retry 2 --max-time 240 --proto '=https' --proto-redir '=https' "$source.sig" -o "$bundle.sig" &&
-               curl -fsSL --retry 2 --max-time 240 --proto '=https' --proto-redir '=https' "$source" -o "$bundle"; then break; fi
-            source=
-          done
-          test -n "$source"
-          gpg --batch --status-fd 1 --verify "$bundle.sig" "$bundle" > "$RUNNER_TEMP/rootfs-signature.txt"
-          awk -v fp="$key" '$1=="[GNUPG:]" && $2=="VALIDSIG" && ($3==fp || $NF==fp) {ok=1} END {exit !ok}' "$RUNNER_TEMP/rootfs-signature.txt"
-          docker import --platform linux/arm64 "$bundle" opiarch-source:ci
-      - name: Build and verify only libnewt 0.52.25-2.1
-        run: |
-          set -euo pipefail
-          mkdir result
-          docker run --rm --platform linux/arm64 \
-            -v "$PWD/pinned/newt:/input:ro" \
-            -v "$PWD/packaging/alpha-final/build-newt-candidate.sh:/build.sh:ro" \
-            -v "$PWD/result:/out" opiarch-source:ci bash -euc '
-              pacman-key --init
-              pacman-key --populate archlinuxarm
-              pacman -Syu --disable-sandbox-filesystem --noconfirm --needed --ignore linux-aarch64 base-devel git jq zstd python
-              printf "\nPKGEXT=.pkg.tar.zst\nSRCEXT=.src.tar.gz\n" >> /etc/makepkg.conf
-              useradd --create-home builder
-              bash /build.sh /input /out
-            ' 2>&1 | tee candidate.log
-          cat result/STATUS.json >> "$GITHUB_STEP_SUMMARY"
+          gpg --homedir "$home" --batch --keyserver hkps://keyserver.ubuntu.com --recv-keys "$key"
+          gpg --homedir "$home" --batch --with-colons --fingerprint "$key" | grep -F ":$key:"
+          python3 release/license-review/review-source-provenance.py "plan/shard-$SHARD.json" pinned "$home" review
+          (cd review; sha256sum -- *.json > SHA256SUMS)
+          jq '{shard,groups:(.results|length),archive_checks:([.results[].archive_sha256_verified]|group_by(.)|map({verified:.[0],count:length})),binary_checks:([.results[].binary_evidence[].status]|group_by(.)|map({status:.[0],count:length}))}' review/RESULTS.json >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: opi-025-libnewt-candidate-${{ github.sha }}
-          path: |
-            result/
-            candidate.log
+          name: opi-025-source-provenance-${{ matrix.shard }}-${{ github.sha }}
+          path: review/
           retention-days: 90
-          compression-level: 0
           if-no-files-found: warn

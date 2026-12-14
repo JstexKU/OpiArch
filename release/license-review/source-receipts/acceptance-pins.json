@@ -1,0 +1,26 @@
+{
+  "catalogue": {
+    "id": 16799711432,
+    "run": 49371320711,
+    "commit": "10415ac8cca312ea2e73190128acd91df99f9630",
+    "sha256": "7f0ed3bd9cddc47ea878a3dfe8e9bae40df0d24de8611320ca2ad14b4dd08027",
+    "size": 83342,
+    "name": "opi-025-source-catalogue-10415ac8cca312ea2e73190128acd91df99f9630"
+  },
+  "newt": {
+    "id": 16799208047,
+    "run": 49371320711,
+    "commit": "10415ac8cca312ea2e73190128acd91df99f9630",
+    "sha256": "07854fd09bd010ef64fcefa0ab3984afbe06321a163df98dd202beae6f9f5afb",
+    "size": 487263,
+    "name": "opi-025-libnewt-candidate-10415ac8cca312ea2e73190128acd91df99f9630"
+  },
+  "kit": {
+    "id": 16788604677,
+    "run": 49349797010,
+    "commit": "7f4b61d83e20dc79f7f54be3976c93c15cd969e3",
+    "sha256": "8330b3b94c92dca4a3b6f957d8465ec99d37710d643a457c64e55503cc4c987e",
+    "size": 146063598,
+    "name": "opi-025-accepted-source-kit-7f4b61d83e20dc79f7f54be3976c93c15cd969e3"
+  }
+}
