@@ -27,3 +27,9 @@ All five priority source archives were acquired (artifact 16779691366); none of 
 ## Русский
 
 CI 49332693947 получил пять архивов исходников, но ни один рецепт не совпал с хешем исходного ARM BUILDINFO. Новый CI проверяет полную историю libxml2, закреплённый HEAD MR 503, применимость патча, тесты upstream и ABI. Даже успешная сборка не подтверждает устранение всех CVE; кандидат не включается в образы и не публикуется.
+
+## CI 49334496083: narrow the backport
+
+The complete history was obtained but the aggregate merge-base diff included unrelated upstream changes and failed application to v2.15.4 before compilation. The archived commit log identifies MR 503 head 856a4c9c400540cb03aab8edfd5881090a0e700c as a single reader per-document cleanup commit referencing issue 1163. Use only its parent-to-head change; allow a clean Git cherry-pick to the pinned base, reject conflicts and changed file-set drift, and preserve both original and resulting patch for review. This is a candidate for CVE-2026-137067/137068/137069, not evidence of remediation of the other five CVEs. Existing ABI and upstream test gates remain unchanged.
+
+CI 49334496083 остановился до компиляции: общий diff содержал посторонние изменения. Новый вариант переносит только один коммит MR 503; конфликты и изменения набора файлов блокируют сборку. Остальные пять CVE остаются открытыми.

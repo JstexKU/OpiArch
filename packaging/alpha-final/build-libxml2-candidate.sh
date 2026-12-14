@@ -20,15 +20,30 @@ git -C "$work/upstream" fetch --no-tags "$origin" \
 test "$(git -C "$work/upstream" rev-parse 'v2.15.4^{}')" = "$base"
 test "$(git -C "$work/upstream" rev-parse refs/heads/review-503)" = "$mr"
 test "$(git -C "$work/upstream" rev-parse --is-shallow-repository)" = false
-ancestor=$(git -C "$work/upstream" merge-base "$base" "$mr")
+# MR 503 is one reader-cleanup commit on a divergent upstream branch.
+# Do not include unrelated changes inherited from the MR target branch.
+parent=$(git -C "$work/upstream" rev-parse "$mr^")
+test "$(git -C "$work/upstream" rev-list --parents -n 1 "$mr" | wc -w)" = 2
 printf '%s\n' "$base" > "$out/upstream-commit.txt"
 printf '%s\n' "$mr" > "$out/mr503-head.txt"
-printf '%s\n' "$ancestor" > "$out/merge-base.txt"
-git -C "$work/upstream" log --format=fuller "$ancestor..$mr" > "$out/mr503-commits.txt"
-git -C "$work/upstream" diff --stat "$ancestor" "$mr" > "$out/mr503-stat.txt"
-git -C "$work/upstream" diff --binary "$ancestor" "$mr" > "$out/mr503-candidate.patch"
-test -s "$out/mr503-candidate.patch"
+printf '%s\n' "$parent" > "$out/mr503-parent.txt"
+git -C "$work/upstream" show --no-patch --format=fuller "$mr" > "$out/mr503-commits.txt"
+grep -F 'xmlreader: Free per-document state when reusing a reader' "$out/mr503-commits.txt"
+grep -F 'issues/1163' "$out/mr503-commits.txt"
+git -C "$work/upstream" diff --stat "$parent" "$mr" > "$out/mr503-stat.txt"
+git -C "$work/upstream" diff --binary "$parent" "$mr" > "$out/mr503-original.patch"
+test -s "$out/mr503-original.patch"
 git -C "$work/upstream" checkout -q --detach "$base"
+# A clean three-way application is acceptable; unresolved conflicts stop CI.
+git -C "$work/upstream" -c user.name=OpiArch -c user.email=engineering@example.invalid \
+    cherry-pick --no-commit "$mr"
+git -C "$work/upstream" diff --cached --check
+git -C "$work/upstream" diff --cached --binary "$base" > "$out/mr503-candidate.patch"
+test -s "$out/mr503-candidate.patch"
+git -C "$work/upstream" diff --cached --name-only "$base" > "$out/backport-files.txt"
+git -C "$work/upstream" diff --name-only "$parent" "$mr" > "$out/original-files.txt"
+diff -u "$out/original-files.txt" "$out/backport-files.txt"
+git -C "$work/upstream" reset --hard "$base"
 git -C "$work/upstream" apply --check "$out/mr503-candidate.patch"
 # Start a new package from the pinned Arch recipe, not from an unverified
 # reconstructed historical ARM recipe.
