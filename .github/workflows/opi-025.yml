@@ -1,4 +1,4 @@
-name: OPI-025 isolated Alpha transaction
+name: OPI-025 corresponding source collection
 on:
   push:
     branches: [opi-025]
@@ -6,92 +6,98 @@ permissions:
   contents: read
   actions: read
 jobs:
-  prepare:
+  collect:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-          fetch-depth: 0
-      - name: Prepare the exact accepted package inputs
+      - name: Download pinned successful staging and license evidence
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends makepkg pacman-package-manager fakeroot zstd libarchive-tools librsvg2-bin unzip
-          sudo install -d -m755 /var/lib/pacman/local
-          bash -n installer/check-alpha-stage.sh
-          bash -n installer/stage-engineering-root.sh
-          python3 tests/test_alpha_kernel_policy.py
-          id=16766504815
-          run=49319180191
-          commit=db07550a33062e2e09c0df93f73735ec2d0f722d
-          digest=b68c9f49a758bf38bbca1ea51370aeed9bc0d8e17ebfc6deed833e6a6c7ac448
-          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id" |
-            jq -e --arg digest "sha256:$digest" --argjson run "$run" --arg commit "$commit" \
-              '.digest == $digest and .workflow_run.id == $run and .workflow_run.head_sha == $commit and (.expired|not)'
-          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$RUNNER_TEMP/verified.zip"
-          printf '%s  %s\n' "$digest" "$RUNNER_TEMP/verified.zip" | sha256sum -c -
-          mkdir verified
-          unzip -q "$RUNNER_TEMP/verified.zip" -d verified
-          (cd verified; sha256sum -c SHA256SUMS)
-          bash release/check-pinned-management.sh pinned-management
-          bash scripts/package-engineering-refresh.sh engineering-packages "" verified pinned-management/opiarch-management-0.1.0-17-any.pkg.tar.zst
-          (cd engineering-packages; sha256sum -c SHA256SUMS)
-          bash installer/check-desktop-packages.sh --sync-only desktop-package-resolution
+          mkdir evidence
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16775193747/zip" > evidence/base.zip
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16776377056/zip" > evidence/touch.zip
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16196646573/zip" > evidence/prior.zip
+          python3 release/license-review/collect-alpha-sources.py evidence source-candidates
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: opi-025-stage-inputs-${{ github.sha }}
-          path: |
-            engineering-packages/
-            desktop-package-resolution/
-          retention-days: 7
+          name: opi-025-source-candidates-${{ github.sha }}
+          path: source-candidates/
+          retention-days: 90
           if-no-files-found: error
-  stage:
-    needs: prepare
-    runs-on: ubuntu-24.04-arm
-    timeout-minutes: 50
-    strategy:
-      fail-fast: false
-      matrix:
-        variant: [base, touch]
+  upstream:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - name: Install staging tools
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends btrfs-progs rsync zstd libcap2-bin unzip makepkg pacman-package-manager libarchive-tools
+      - run: |
+          bash -n release/license-review/fetch-libxml2-upstream.sh
+          bash release/license-review/fetch-libxml2-upstream.sh libxml2-upstream
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: opi-025-libxml2-upstream-${{ github.sha }}
+          path: libxml2-upstream/
+          retention-days: 90
+          if-no-files-found: error
+  sourceballs:
+    needs: collect
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
-          name: opi-025-stage-inputs-${{ github.sha }}
-      - name: Fetch the accepted read-only image input
-        env:
-          GH_TOKEN: ${{ github.token }}
-          VARIANT: ${{ matrix.variant }}
+          name: opi-025-source-candidates-${{ github.sha }}
+          path: source-candidates
+      - name: Import signature-verified Arch Linux ARM
         run: |
           set -euo pipefail
-          id=$(jq -er --arg variant "$VARIANT" '.variants[$variant].artifact_id' installer/engineering-refresh-inputs.json)
-          [[ "$id" =~ ^[0-9]+$ ]]
-          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$RUNNER_TEMP/source.zip"
-          bash installer/unpack-engineering-input.sh "$VARIANT" "$RUNNER_TEMP/source.zip" sd-input
-          rm "$RUNNER_TEMP/source.zip"
-      - name: Run isolated package transaction; do not build an SD image
-        env:
-          VARIANT: ${{ matrix.variant }}
+          export GNUPGHOME=$(mktemp -d)
+          key=68B3537F39A313B3E574D06777193F152BDBE6A6
+          gpg --batch --keyserver hkps://keyserver.ubuntu.com --recv-keys "$key"
+          bundle="$RUNNER_TEMP/ArchLinuxARM-aarch64-latest.tar.gz"
+          source=
+          for mirror in https://mirror.ufscar.br/archlinux-arm https://mirror.math.princeton.edu/pub/archlinuxarm; do
+            source="$mirror/os/${bundle##*/}"
+            if curl -fsSL --retry 2 --max-time 240 --proto '=https' --proto-redir '=https' "$source.sig" -o "$bundle.sig" &&
+               curl -fsSL --retry 2 --max-time 240 --proto '=https' --proto-redir '=https' "$source" -o "$bundle"; then break; fi
+            source=
+          done
+          test -n "$source"
+          gpg --batch --status-fd 1 --verify "$bundle.sig" "$bundle" > "$RUNNER_TEMP/rootfs-signature.txt"
+          awk -v fp="$key" '$1=="[GNUPG:]" && $2=="VALIDSIG" && ($3==fp || $NF==fp) {ok=1} END {exit !ok}' "$RUNNER_TEMP/rootfs-signature.txt"
+          docker import --platform linux/arm64 "$bundle" opiarch-source:ci
+      - name: Acquire corresponding-source candidates without building packages
         run: |
-          set -o pipefail
-          sudo env GITHUB_ACTIONS=true bash installer/check-alpha-stage.sh "$VARIANT" 2>&1 | tee stage.log
-          test ! -d sd-output
-          jq -e '.release_approved == false' stage-output/source-review-inventory.json
+          set -euo pipefail
+          mkdir sourceballs
+          docker run --rm --platform linux/arm64 \
+            -v "$PWD/source-candidates:/inputs:ro" \
+            -v "$PWD/release/license-review/collect-priority-sourceballs.sh:/collect.sh:ro" \
+            -v "$PWD/sourceballs:/out" opiarch-source:ci bash -euc '
+              pacman-key --init
+              pacman-key --populate archlinuxarm
+              pacman -Syu --disable-sandbox-filesystem --noconfirm --needed --ignore linux-aarch64 base-devel git jq zstd
+              useradd --create-home builder
+              chown builder:builder /out
+              runuser -u builder -- bash /collect.sh /inputs /out
+              chmod -R a+rX /out
+            '
+          cp "$RUNNER_TEMP/rootfs-signature.txt" sourceballs/
+          find sourceballs -name status.txt -print -exec cat {} \;
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: opi-025-stage-${{ matrix.variant }}-${{ github.sha }}
-          path: |
-            stage-output/
-            stage.log
-          retention-days: 30
+          name: opi-025-priority-sourceballs-${{ github.sha }}
+          path: sourceballs/
+          retention-days: 90
+          compression-level: 0
           if-no-files-found: warn
