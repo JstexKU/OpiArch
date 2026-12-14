@@ -25,7 +25,7 @@
 
 ---
 
-Официальный кандидат собирается из одного коммита `main`. Точный SHA коммита, CI и артефакты указаны в `release-inputs.json` из release kit. Branding 0.1.0-8 включён в Base, Touch и testing.
+[Testing generation 1](https://github.com/JstexKU/OpiArch/releases/tag/opiarch-testing-000000001) опубликован и неизменяем. Публичный выпуск Base и Touch ждёт подтверждённых исправлений безопасности ARM64 и комплекта соответствующих сторонних исходников. [Статус OPI-024](release/opi-024.ru.md)
 
 ## Что такое OpiArch?
 

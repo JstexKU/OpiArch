@@ -8,6 +8,7 @@ on:
       - codex/opi-013
       - codex/opi-014
       - codex/opi-010-spi-final-qualification
+      - opi-024-alpha-images
       - main
     paths:
       - '.github/workflows/management.yml'
@@ -88,7 +89,7 @@ jobs:
           fi
   management:
     needs: adoption
-    if: always() && needs.adoption.outputs.validated != 'true'
+    if: always() && github.ref_name != 'opi-024-alpha-images' && needs.adoption.outputs.validated != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     outputs:
@@ -270,6 +271,53 @@ jobs:
           name: desktop-package-resolution-${{ github.sha }}
           path: desktop-package-resolution/
           retention-days: 30
+          if-no-files-found: error
+  testing-2-package:
+    if: github.repository == 'JstexKU/OpiArch' && github.ref_name == 'opi-024-alpha-images'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verify the RTC fix and release gates
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends makepkg pacman-package-manager libarchive-tools fakeroot zstd
+          python3 tests/test_management_hardware_lifecycle.py
+          python3 tests/test_touch_update.py
+          python3 tests/test_image_refresh.py
+          python3 security/audit-source.py
+          jq -e '.gates | all(. == false)' installer/alpha-freeze.json
+      - name: Build OPI-024 Management and corresponding source
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/opiarch-management-testing-2"
+          config="$RUNNER_TEMP/opiarch-management-makepkg.conf"
+          cp /etc/makepkg.conf "$config"
+          printf '\nPKGEXT=.pkg.tar.zst\n' >> "$config"
+          export SOURCE_DATE_EPOCH=$(git show -s --format=%ct HEAD)
+          bash scripts/package-management.sh build "$out" "$config" opiarch-management
+          name=opiarch-management-0.1.0-16-any.pkg.tar.zst
+          bsdtar -xOf "$out/$name" .PKGINFO > "$out/PKGINFO"
+          grep -Fx 'pkgver = 0.1.0-16' "$out/PKGINFO"
+          grep -Fx 'arch = any' "$out/PKGINFO"
+          bsdtar -xOf "$out/$name" usr/lib/opiarch/management/rtc.py | cmp - desktop/management/rtc.py
+          bsdtar -xOf "$out/$name" .BUILDINFO > "$out/BUILDINFO"
+          git archive --format=tar --prefix="opiarch-$GITHUB_SHA/" "$GITHUB_SHA" |
+            zstd -q -o "$out/opiarch-management-source-$GITHUB_SHA.tar.zst"
+          git rev-parse HEAD > "$out/git-commit.txt"
+          cp "$config" "$out/makepkg.conf"
+          (cd "$out"; sha256sum -- * > SHA256SUMS; sha256sum -c SHA256SUMS)
+          cat "$out/SHA256SUMS" >> "$GITHUB_STEP_SUMMARY"
+      - name: Preserve Management package and source for owner signing
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: opiarch-management-testing-2-${{ github.sha }}
+          path: ${{ runner.temp }}/opiarch-management-testing-2/
+          retention-days: 90
+          compression-level: 0
           if-no-files-found: error
   engineering:
     needs: management

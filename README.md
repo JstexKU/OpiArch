@@ -25,7 +25,7 @@
 
 ---
 
-The official candidate is built from a single `main` commit. The CI release kit records the exact build commit, run, artifact IDs and SHA256 in `release-inputs.json`. Base, Touch and testing use Branding 0.1.0-8.
+[Testing generation 1](https://github.com/JstexKU/OpiArch/releases/tag/opiarch-testing-000000001) is published and immutable. Public Base and Touch images are pending verified ARM64 security updates and corresponding third-party sources. [OPI-024 status](release/opi-024.md)
 
 ## What is OpiArch?
 

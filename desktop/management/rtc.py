@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """Gate RK808 RTC writes on a synchronized, non-regressing UTC clock."""
+from contextlib import ExitStack
 from datetime import datetime, timezone
 import os
 import re
@@ -83,7 +84,13 @@ def sync(*, automatic=False):
     if os.geteuid() != 0:
         raise Error("NOT_AUTHORIZED")
     from . import snapshots
-    with snapshots.lock():
+    with ExitStack() as locks:
+        try:
+            locks.enter_context(snapshots.lock())
+        except Error as error:
+            if automatic and error.code == "BUSY":
+                return {"verified": False, "reason": error.code}
+            raise
         try:
             hardware = find_rtc()
             if hardware is None:

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-only
-# Stage or build only the two management packages from the current source.
+# Stage or build management packages from the current source.
 set -euo pipefail
 repo=$(cd -- "$(dirname -- "$0")/.." && pwd)
 mode=$1
@@ -8,10 +8,16 @@ case "$mode" in stage|build) ;; *) exit 2 ;; esac
 out=$(realpath -m -- "$2")
 mkdir -p "$out"
 config=()
-if [[ $# == 3 ]]; then config=(--config "$(realpath -e -- "$3")"); fi
+if [[ -n ${3:-} ]]; then config=(--config "$(realpath -e -- "$3")"); fi
+packages=(opiarch-management opiarch-control-center)
+case ${4:-both} in
+    both) ;;
+    opiarch-management) packages=(opiarch-management) ;;
+    *) exit 2 ;;
+esac
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
-for name in opiarch-management opiarch-control-center; do
+for name in "${packages[@]}"; do
     target="$work/$name"
     mkdir "$target"
     cp "$repo/packaging/$name/PKGBUILD" "$target/"

@@ -6,9 +6,13 @@
 
 Adopted planning direction, 2026-12-11. Version numbers and milestones are planning targets, not published tags or release approvals. The scope of Stable 1.0 is Orange Pi 3B v2.1 (RK3566, AArch64). Arch Linux ARM remains rolling release; stability refers to OpiArch integration, installation, hardware support, updates and recovery. The existing OPI-000–OPI-011 roadmap and evidence below remain authoritative for individual implementation tasks.
 
-### OPI-023 — accepted Alpha candidate
+### OPI-024 — public installation images
 
-The official candidate is built from a single `main` commit. The CI release kit records the exact build commit, run, artifact IDs and SHA256 in `release-inputs.json`. Base, Touch and testing use Branding 0.1.0-8.
+Feature freeze remains in effect. Management 0.1.0-16 addresses RTC timer lock contention and is prepared separately for testing generation 2. Both images still require fixed ARM64 packages and verified third-party release materials. Touch also requires a resolved FDK AAC distribution path. [Release status](release/opi-024.md)
+
+### OPI-023 — testing generation 1
+
+Testing generation 1 is published, immutable and physically accepted on Orange Pi 3B v2.1. It contains Branding 0.1.0-8. The image candidate and its CI receipt remain engineering evidence.
 
 ### Historical engineering checkpoint — Alpha RC1
 

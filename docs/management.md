@@ -290,6 +290,11 @@ RTC after a write. Regional settings offers the same checked operation via
 administrator authorization. Without NTP, boot proceeds using the existing
 systemd clock handling.
 
+Since Management 0.1.0-16, an automatic RTC run skips the current cycle
+when another operation holds the shared management lock. The journal
+reports `verified: false` with `reason: BUSY`. The timer retries on its
+normal schedule. A manual request still reports the lock error.
+
 Display preview supports advertised modes, refresh rates, scaling, rotation and
 the primary output in a compatible local session. An unconfirmed preview is
 rolled back by a user timer. An EDID can be checked or exported, with boot-time

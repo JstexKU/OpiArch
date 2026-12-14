@@ -16,6 +16,27 @@ from management.core import Error
 
 
 class HardwareLifecycle(unittest.TestCase):
+    def test_rtc_skips_only_automatic_lock_contention(self):
+        with tempfile.TemporaryDirectory() as work, \
+                patch.object(snapshots, "STATE", Path(work)), \
+                patch.object(snapshots, "trusted"), \
+                patch.object(rtc.os, "geteuid", return_value=0), \
+                patch.object(rtc, "find_rtc") as hardware, \
+                patch.object(rtc, "tool") as command, snapshots.lock():
+            self.assertEqual(rtc.sync(automatic=True), {"verified": False, "reason": "BUSY"})
+            with self.assertRaises(Error) as error:
+                rtc.sync()
+            self.assertEqual(error.exception.code, "BUSY")
+            hardware.assert_not_called()
+            command.assert_not_called()
+
+    def test_rtc_automatic_propagates_lock_authorization_failure(self):
+        with patch.object(rtc.os, "geteuid", return_value=0), \
+                patch.object(snapshots, "lock", side_effect=Error("NOT_AUTHORIZED")):
+            with self.assertRaises(Error) as error:
+                rtc.sync(automatic=True)
+            self.assertEqual(error.exception.code, "NOT_AUTHORIZED")
+
     def test_rtc_identifies_platform_driver_and_bound_character_device(self):
         for kernel_name, driver, devnum, expected in (
                 ("rk808-rtc rk808-rtc.5.auto", rtc.DRIVER, "254:7", True),
