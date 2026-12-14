@@ -171,7 +171,21 @@ chroot "$root" /usr/bin/python -I -B /run/opiarch-source/installer/check-enginee
 (cd "$root"; sha256sum -c "$output/reused-boot.sha256")
 if [[ "$official" == true ]]; then
     test "$visibility" = public
+    # Management installs its boot-mount guard during the preceding transaction.
+    # The disposable staged root intentionally has no separate /boot filesystem.
+    # Override only this hook in the private Pacman HookDir for stock removal;
+    # the installed guard remains intact and active on every deployed system.
+    guard="$root/usr/share/libalpm/hooks/97-opiarch-mkinitcpio-guard.hook"
+    override="$root/run/opiarch-build-hooks/97-opiarch-mkinitcpio-guard.hook"
+    test -f "$guard" && test ! -L "$guard"
+    guard_hash=$(sha256sum "$guard")
+    grep -Fx 'HookDir = /run/opiarch-build-hooks' "$root/run/opiarch-build-pacman.conf"
+    ln -sfn /dev/null "$override"
+    test "$(readlink "$override")" = /dev/null
     chroot "$root" /usr/bin/python -I -B /run/opiarch-source/installer/finalize-alpha-packages.py "$variant"
+    rm -- "$override"
+    printf '%s\n' "$guard_hash" | sha256sum -c -
+    test ! -e "$override" && test ! -L "$override"
     cp "$root/run/opiarch-final-before.txt" "$output/packages-pre-final.txt"
     cp "$root/run/opiarch-final-after.txt" "$output/packages-after-final.txt"
     cp "$root/run/opiarch-stock-boot-removed.txt" "$output/stock-boot-removed.txt"
