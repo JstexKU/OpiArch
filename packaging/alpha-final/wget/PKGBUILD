@@ -1,0 +1,48 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Dependency and configuration choices follow the Arch Linux 1.25.0-6 recipe.
+pkgname=wget
+pkgver=1.25.0
+pkgrel=6.1
+pkgdesc='Network utility to retrieve files from the web'
+url='https://www.gnu.org/software/wget/wget.html'
+arch=('aarch64')
+license=('GPL-3.0-or-later')
+depends=('glibc' 'zlib' 'gnutls' 'libidn2' 'libidn2.so' 'util-linux-libs' 'libuuid.so'
+         'libpsl' 'libpsl.so' 'pcre2' 'nettle' 'libnettle.so')
+makedepends=('lzip')
+checkdepends=('perl-http-daemon' 'perl-io-socket-ssl' 'python')
+optdepends=('ca-certificates: HTTPS downloads')
+backup=('etc/wgetrc')
+source=("https://ftp.gnu.org/gnu/wget/wget-${pkgver}.tar.lz" nettle-4.patch
+        CVE-2026-58470.patch CVE-2026-58471.patch CVE-2026-58472.patch)
+sha256sums=('19225cc756b0a088fc81148dc6a40a0c8f329af7fd8483f1c7b2fe50f4e08a1f'
+            'NETTLE_PATCH_SHA256'
+            'f4ade3445a9c1426271f3ae5ca4bc893b07ec27bba9af856dbfcda89602f4788'
+            '1cf705d8020435be06fe8daca1ab3dfa8cd2bc93937b613dfb1c49d56135878e'
+            '0162d60cfe9ad46e47bf1dca59a25b88f26d34546030c0380ae213cb982bf30c')
+
+prepare() {
+    cd "wget-$pkgver"
+    for patch in nettle-4.patch CVE-2026-58470.patch CVE-2026-58471.patch CVE-2026-58472.patch; do
+        patch --batch --forward --fuzz=0 -Np1 -i "$srcdir/$patch"
+    done
+    printf '\nca_certificate=/etc/ssl/certs/ca-certificates.crt\n' >> doc/sample.wgetrc
+}
+
+build() {
+    cd "wget-$pkgver"
+    ./configure --prefix=/usr --sysconfdir=/etc --disable-rpath --enable-nls \
+        --with-ssl=gnutls --without-metalink
+    make
+}
+
+check() {
+    cd "wget-$pkgver"
+    make check
+    src/wget --version | grep -F -- -metalink
+}
+
+package() {
+    cd "wget-$pkgver"
+    make DESTDIR="$pkgdir" install
+}

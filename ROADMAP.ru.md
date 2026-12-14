@@ -1,4 +1,6 @@
 # План разработки — v0.1.0-alpha.1
+[Подготовка пакетов OPI-024-FINAL](release/opi-024-final.ru.md)
+
 
 [English](ROADMAP.md) | **Русский** · [README](README.ru.md)
 

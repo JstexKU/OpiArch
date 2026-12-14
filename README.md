@@ -1,4 +1,6 @@
 <div align="center">
+[OPI-024-FINAL package preparation](release/opi-024-final.md)
+
 
 <img src="branding/logo.svg" alt="OpiArch" width="112" />
 

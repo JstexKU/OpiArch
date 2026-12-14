@@ -1,0 +1,11 @@
+# OPI-024-FINAL
+
+[Русский](opi-024-final.ru.md)
+
+The [accepted OPI-024 commit](https://github.com/JstexKU/OpiArch/commit/55afe1cb98f3a089c23927e675d6af497059aec8) supplies the Management payload. Targeted CI builds it with native Arch Linux ARM package tools and checks the installed-package inventory recorded by makepkg. Testing generation 2 needs the new Management package and its corresponding source; sign and stage them through the existing [owner workflow](opi-024.md#testing-generation-2).
+
+Wget uses the GNU release tarball, the upstream Nettle compatibility change and the three fixes identified in [the binary review](https://github.com/JstexKU/OpiArch/blob/5fe3f36c898f5e4d036e4c0f64b37b7170b8e7a4/release/publication-review/arm64-binary-followup.md). The build checks the Nettle SONAME and keeps Metalink disabled. The PipeWire candidate disables the optional Bluetooth AAC codec. Check the five installed PipeWire split packages together in the Touch transaction. SBC and the remaining codecs use their existing build options. The optional x86 ONNX split is absent from the accepted ARM64 Touch inventory and is excluded from the ARM64 build. Confirm PulseAudio compatibility and Bluetooth playback before accepting the replacement.
+
+The stock kernel is an independent fallback entry in extlinux. RAM Recovery boots its accepted U-Boot over USB, then scans the SD boot configuration. OpiArch is the default entry, and the OpiArch text diagnostics entry uses its own kernel, DTB and initramfs. Recommend omitting the stock kernel from new public images once the stock entry, installer migration validation and package inventory are updated together. Keep the separately qualified recovery medium available for rollback.
+
+Libxml2 still requires a verified upstream fix set and an ARM64 build preserving libxml2.so.16. Reuse the accepted image receipt's notification archives and update them for the actual package delta. Supply the selected replacements' exact recipes, patches and sources. The remaining corresponding-source items in the [third-party register](https://github.com/JstexKU/OpiArch/blob/2a6093f3d92413a485b5f5ef5a2935e49414b656/release/publication-review/sources-and-licenses.md) still need matching build inputs.

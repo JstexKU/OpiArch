@@ -1,4 +1,6 @@
 # Roadmap — v0.1.0-alpha.1
+[OPI-024-FINAL package preparation](release/opi-024-final.md)
+
 
 **English** | [Русский](ROADMAP.ru.md) · [README](README.md)
 
