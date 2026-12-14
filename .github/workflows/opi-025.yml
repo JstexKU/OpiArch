@@ -12,6 +12,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+          fetch-depth: 0
       - run: |
           set -euo pipefail
           sudo apt-get update
@@ -38,75 +39,20 @@ jobs:
           name: opi-025-verified-inputs-${{ github.sha }}
           path: evidence/
           if-no-files-found: error
-  management:
-    if: github.repository == 'JstexKU/OpiArch'
-    runs-on: ubuntu-24.04-arm
-    timeout-minutes: 50
-    env:
-      COMPONENT: management
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with:
-          persist-credentials: false
-      - name: Import signature-verified Arch Linux ARM
+      - name: Verify pinned Management package without rebuilding
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          set -euo pipefail
-          export GNUPGHOME=$(mktemp -d)
-          key=68B3537F39A313B3E574D06777193F152BDBE6A6
-          gpg --batch --keyserver hkps://keyserver.ubuntu.com --recv-keys "$key"
-          mkdir result
-          bundle="$RUNNER_TEMP/ArchLinuxARM-aarch64-latest.tar.gz"
-          source=
-          for mirror in https://mirror.ufscar.br/archlinux-arm https://mirror.math.princeton.edu/pub/archlinuxarm; do
-            source="$mirror/os/${bundle##*/}"
-            if curl -fsSL --retry 2 --max-time 240 --proto '=https' --proto-redir '=https' "$source.sig" -o "$bundle.sig" &&
-               curl -fsSL --retry 2 --max-time 240 --proto '=https' --proto-redir '=https' "$source" -o "$bundle"; then break; fi
-            source=
-          done
-          test -n "$source"
-          gpg --batch --status-fd 1 --verify "$bundle.sig" "$bundle" > result/rootfs-signature.txt
-          awk -v fp="$key" '$1=="[GNUPG:]" && $2=="VALIDSIG" && ($3==fp || $NF==fp) {ok=1} END {exit !ok}' result/rootfs-signature.txt
-          sha256sum "$bundle" > result/rootfs.sha256
-          printf '%s\n' "$source" > result/rootfs-source.txt
-          docker import --platform linux/arm64 "$bundle" opiarch-build:ci
-      - name: Build exact package and preserve build inputs
+          bash -n release/check-pinned-management.sh
+          bash release/check-pinned-management.sh pinned-management
+      - name: Recover exact libxml2 recipe and advisory evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          set -euo pipefail
-          export SOURCE_DATE_EPOCH=$(git show -s --format=%ct HEAD)
-          docker run --rm --platform linux/arm64 -e COMPONENT -e SOURCE_DATE_EPOCH \
-            -v "$PWD:/src:ro" -v "$PWD/result:/out" opiarch-build:ci bash -euc '
-            pacman-key --init
-            pacman-key --populate archlinuxarm
-            pacman -Syu --disable-sandbox-filesystem --noconfirm --needed --ignore linux-aarch64 base-devel git zstd python
-            printf "\nPKGEXT=.pkg.tar.zst\n" >> /etc/makepkg.conf
-            useradd --create-home builder
-            install -d -o builder -g builder /build-output
-            case "$COMPONENT" in
-              management)
-                runuser -u builder -- bash /src/scripts/package-management.sh build /build-output /etc/makepkg.conf opiarch-management
-                name=opiarch-management-0.1.0-17-any.pkg.tar.zst
-                bsdtar -xOf "/build-output/$name" .BUILDINFO > /build-output/BUILDINFO
-                grep -Eq "^installed = pacman-.+-aarch64$" /build-output/BUILDINFO
-                grep -Eq "^installed = fakeroot-.+-aarch64$" /build-output/BUILDINFO
-                bsdtar -xOf "/build-output/$name" usr/lib/opiarch/management/rtc.py | cmp - /src/desktop/management/rtc.py
-                for file in migration-target.py image-layout.py migrate-offline-image.sh rebuild-migrated-initramfs.sh; do
-                    bsdtar -xOf "/build-output/$name" "usr/lib/opiarch/installer/$file" | cmp - "/src/installer/$file"
-                done
-                cp /etc/makepkg.conf /build-output/
-                ;;
-            esac
-            cp -a /build-output/. /out/
-            chmod -R a+rX /out
-          '
-          printf '%s\n' "$GITHUB_SHA" > result/git-commit.txt
-          source=opiarch-$COMPONENT-source-$GITHUB_SHA.tar.zst
-          git archive --format=tar --prefix="opiarch-$GITHUB_SHA/" "$GITHUB_SHA" | zstd -qo "result/$source"
-          (cd result; sha256sum -- * > SHA256SUMS; sha256sum -c SHA256SUMS; cat SHA256SUMS) | tee -a "$GITHUB_STEP_SUMMARY"
-          mv -- result "$COMPONENT-result"
+          bash -n release/check-libxml2-evidence.sh
+          bash release/check-libxml2-evidence.sh libxml2-evidence
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: opiarch-025-management-${{ github.sha }}
-          path: management-result/
-          retention-days: 90
-          compression-level: 0
+          name: opi-025-libxml2-evidence-${{ github.sha }}
+          path: libxml2-evidence/
           if-no-files-found: error

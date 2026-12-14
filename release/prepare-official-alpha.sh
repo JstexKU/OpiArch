@@ -24,27 +24,10 @@ fetch() {
 }
 mkdir "$work/verified-opi-025"
 bash release/check-opi-025-inputs.sh "$work/verified-opi-025"
-fetch management
+bash release/check-pinned-management.sh "$work/management"
 management_commit=$(jq -er .management.commit "$inputs")
-# The accepted Management binary may be reused only with identical payload sources.
-git diff --exit-code "$management_commit" HEAD -- desktop config profiles docs branding \
-    packaging/opiarch-management installer/backup-recovery.py installer/migrate-offline-image.sh \
-    installer/copy-system.py installer/migration-target.py installer/image-layout.py installer/rebuild-migrated-initramfs.sh
-mkdir "$work/management"
-while IFS=$'\t' read -r file sum; do
-    unzip -p "$work/management.zip" "$file" > "$work/management/$file"
-    printf '%s  %s\n' "$sum" "$work/management/$file" | sha256sum -c -
-done < <(jq -er '.management.packages|to_entries[]|[.key,.value]|@tsv' "$inputs")
 management_package="$work/management/opiarch-management-0.1.0-17-any.pkg.tar.zst"
 management_source="opiarch-management-source-$management_commit.tar.zst"
-unzip -p "$work/management.zip" "$management_source" > "$work/management/$management_source"
-printf '%s  %s\n' "$(jq -er .management.source_sha256 "$inputs")" "$work/management/$management_source" | sha256sum -c -
-bsdtar -xOf "$management_package" .BUILDINFO > "$work/management/BUILDINFO"
-grep -Eq '^installed = pacman-.+-aarch64$' "$work/management/BUILDINFO"
-grep -Eq '^installed = fakeroot-.+-aarch64$' "$work/management/BUILDINFO"
-for file in migration-target.py image-layout.py migrate-offline-image.sh rebuild-migrated-initramfs.sh; do
-    bsdtar -xOf "$management_package" "usr/lib/opiarch/installer/$file" | cmp - "installer/$file"
-done
 bash scripts/package-engineering-refresh.sh "$out/engineering" "" "$work/verified-opi-025" "$management_package"
 (cd "$out/engineering"; sha256sum -c SHA256SUMS)
 test -z "$(find "$out/engineering" -name 'opiarch-firmware*' -print -quit)"
