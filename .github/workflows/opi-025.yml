@@ -1,4 +1,4 @@
-name: OPI-025 recover final 16 source candidates
+name: OPI-025 resolve last two upstream source exceptions
 on:
   push:
     branches: [opi-025]
@@ -19,18 +19,18 @@ jobs:
         run: |
           set -euo pipefail
           mkdir pinned
-          pins=release/license-review/source-receipts/recovery-pins.json
-          gh api "repos/$GITHUB_REPOSITORY/actions/runs/49360041402/artifacts?per_page=100" > pinned/metadata.json
+          pins=release/license-review/source-receipts/final-pins.json
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/49364715978/artifacts?per_page=100" > pinned/metadata.json
           while IFS=$'\t' read -r label id commit digest; do
             [[ "$digest" =~ ^[a-f0-9]{64}$ && "$commit" =~ ^[a-f0-9]{40}$ ]]
             jq -e --argjson id "$id" --arg commit "$commit" --arg digest "sha256:$digest" \
-              '[.artifacts[]|select(.id==$id)]|length==1 and .[0].digest==$digest and .[0].workflow_run.id==49360041402 and .[0].workflow_run.head_sha==$commit and .[0].expired==false' pinned/metadata.json
+              '[.artifacts[]|select(.id==$id)]|length==1 and .[0].digest==$digest and .[0].workflow_run.id==49364715978 and .[0].workflow_run.head_sha==$commit and .[0].expired==false' pinned/metadata.json
             if [[ "$label" == catalogue ]]; then
               gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > pinned/catalogue.zip
               printf '%s  pinned/catalogue.zip\n' "$digest" | sha256sum -c -
             fi
           done < <(jq -r 'to_entries[]|[.key,.value.id,.value.commit,.value.sha256]|@tsv' "$pins")
-          python3 release/license-review/extend-source-catalogue.py pinned/catalogue.zip plan
+          python3 release/license-review/extend-final-source-catalogue.py pinned/catalogue.zip plan
           (cd plan; sha256sum -- *.json > SHA256SUMS)
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
@@ -45,7 +45,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [0, 1, 2, 3, 4, 5, 6, 7]
+        shard: [0, 1]
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -58,7 +58,8 @@ jobs:
         run: |
           set -euo pipefail
           (cd plan; sha256sum -c SHA256SUMS)
-          test "$(jq length plan/missing.json)" = 16
+          test "$(jq length plan/missing.json)" = 2
+          bash -n release/license-review/acquire-final-exceptions.sh
           bash -n release/license-review/acquire-versioned-worker.sh
           python3 -m py_compile release/license-review/{acquire-versioned-sources,acquire-sourceballs,plan-missing-sources}.py
       - name: Import signature-verified Arch Linux ARM
@@ -150,13 +151,13 @@ jobs:
         run: |
           set -euo pipefail
           python3 release/license-review/acquire-versioned-sources.py \
-            plan/missing.json sources release/license-review/acquire-versioned-worker.sh "$SHARD" 8
+            plan/missing.json sources release/license-review/acquire-final-exceptions.sh "$SHARD" 2
           (cd sources; find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS; sha256sum -c SHA256SUMS)
           jq '{shard,groups,processed,downloaded_bytes,counts:([.results[].status]|group_by(.)|map({status:.[0],count:length}))}' sources/RESULTS.json >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: opi-025-final-source-candidates-${{ matrix.shard }}-${{ github.sha }}
+          name: opi-025-last-source-exceptions-${{ matrix.shard }}-${{ github.sha }}
           path: sources/
           compression-level: 0
           retention-days: 90

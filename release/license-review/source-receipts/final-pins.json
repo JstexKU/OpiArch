@@ -1,0 +1,74 @@
+{
+  "final-6": {
+    "id": 16798685990,
+    "run": 49364715978,
+    "commit": "afaee0dd1394ca56b22ff6f08acfde2d8232743b",
+    "sha256": "7d3fa82def31accd53920525be40c3bf8b33711a1c8f602aa1a18480057d7a6b",
+    "size": 516263809,
+    "name": "opi-025-final-source-candidates-6-afaee0dd1394ca56b22ff6f08acfde2d8232743b"
+  },
+  "catalogue": {
+    "id": 16798585136,
+    "run": 49364715978,
+    "commit": "afaee0dd1394ca56b22ff6f08acfde2d8232743b",
+    "sha256": "4ddb45f74b75820d055cd1148d12840dda8b7dcc895f73a4858c0b5e88234295",
+    "size": 80211,
+    "name": "opi-025-source-catalogue-afaee0dd1394ca56b22ff6f08acfde2d8232743b"
+  },
+  "final-5": {
+    "id": 16798325404,
+    "run": 49364715978,
+    "commit": "afaee0dd1394ca56b22ff6f08acfde2d8232743b",
+    "sha256": "9a508dcccf5fdcba334fbedd6f9b5610dc3cc6303b631f476d6779473354be94",
+    "size": 3309304,
+    "name": "opi-025-final-source-candidates-5-afaee0dd1394ca56b22ff6f08acfde2d8232743b"
+  },
+  "final-3": {
+    "id": 16798232886,
+    "run": 49364715978,
+    "commit": "afaee0dd1394ca56b22ff6f08acfde2d8232743b",
+    "sha256": "c0e1b0a094781b2a90ce7b825e8ccfe550b12cfaede8dda6a3ae82b0e9781c22",
+    "size": 1019199120,
+    "name": "opi-025-final-source-candidates-3-afaee0dd1394ca56b22ff6f08acfde2d8232743b"
+  },
+  "final-2": {
+    "id": 16798082217,
+    "run": 49364715978,
+    "commit": "afaee0dd1394ca56b22ff6f08acfde2d8232743b",
+    "sha256": "1294cb5ff3b0480557e2977ff8975ec3fe1fb0aec1c957ea865b11b006780cad",
+    "size": 646431136,
+    "name": "opi-025-final-source-candidates-2-afaee0dd1394ca56b22ff6f08acfde2d8232743b"
+  },
+  "final-0": {
+    "id": 16797336166,
+    "run": 49364715978,
+    "commit": "afaee0dd1394ca56b22ff6f08acfde2d8232743b",
+    "sha256": "e86c8b60ec74d38321f177ff4eb25350cb78cf1381432fc0c62dc07c04445819",
+    "size": 207046977,
+    "name": "opi-025-final-source-candidates-0-afaee0dd1394ca56b22ff6f08acfde2d8232743b"
+  },
+  "final-1": {
+    "id": 16797296130,
+    "run": 49364715978,
+    "commit": "afaee0dd1394ca56b22ff6f08acfde2d8232743b",
+    "sha256": "29a36c2e5c6d712e84dea10835d4ef773d1ab5883630d035ea7c815d088fffd9",
+    "size": 970726708,
+    "name": "opi-025-final-source-candidates-1-afaee0dd1394ca56b22ff6f08acfde2d8232743b"
+  },
+  "final-4": {
+    "id": 16797226836,
+    "run": 49364715978,
+    "commit": "afaee0dd1394ca56b22ff6f08acfde2d8232743b",
+    "sha256": "52166423cf2a342da927165735445376439a29e386f244063d87b604ad0c5970",
+    "size": 515932055,
+    "name": "opi-025-final-source-candidates-4-afaee0dd1394ca56b22ff6f08acfde2d8232743b"
+  },
+  "final-7": {
+    "id": 16796497057,
+    "run": 49364715978,
+    "commit": "afaee0dd1394ca56b22ff6f08acfde2d8232743b",
+    "sha256": "0641228d4944f34afe1856a113e618d2f115b03637a5d23b3dcbd478428c8995",
+    "size": 513425179,
+    "name": "opi-025-final-source-candidates-7-afaee0dd1394ca56b22ff6f08acfde2d8232743b"
+  }
+}

@@ -1,0 +1,470 @@
+[
+  {
+    "shard": 0,
+    "job": 151921253579,
+    "results": [
+      {
+        "base": "gcc",
+        "base_priority": true,
+        "bytes": 206981078,
+        "corresponding_arm_source_proven": false,
+        "filename": "gcc-16.1.1+r12+g301eb08fa2c5-1.src.tar.gz",
+        "metadata": "SRCINFO_MATCH",
+        "original_filename": "gcc-16.1.1+r12+g301eb08fa2c5-1.src.tar.gz",
+        "packages": [
+          "gcc-libs",
+          "libasan",
+          "libatomic",
+          "libgcc",
+          "libgfortran",
+          "libgomp",
+          "liblsan",
+          "libobjc",
+          "libquadmath",
+          "libstdc++",
+          "libtsan",
+          "libubsan"
+        ],
+        "prior_recipe_commit": "e48ba9ed1b2875a2d550b84e85df9628b1439e6f",
+        "prior_recipe_sha256": "ace98b00114958f7efeef0d4167c48a9e77d61a74fd02bc845c604c76269e91f",
+        "prior_recipe_tag": "16.1.1+r12+g301eb08fa2c5-1",
+        "prior_status": "SOURCE_ACQUISITION_FAILED",
+        "recipe_archive_sha256": "981413c46af6b36e13a9793b439780d39684a52952acfa37a708a966256daa37",
+        "recipe_commit": "e48ba9ed1b2875a2d550b84e85df9628b1439e6f",
+        "recipe_sha256": "ace98b00114958f7efeef0d4167c48a9e77d61a74fd02bc845c604c76269e91f",
+        "recipe_tag": "16.1.1+r12+g301eb08fa2c5-1",
+        "recipe_url": "https://gitlab.archlinux.org/archlinux/packaging/packages/gcc.git",
+        "regular_payload_members": 32,
+        "sha256": "010f1aa302749ae86eee84a8e4071a9b966d5b2e7b949d7135d59bdb1ec9242a",
+        "source_command_exit": 0,
+        "status": "VERSIONED_SOURCE_ARCHIVE_OBTAINED_REVIEW_REQUIRED",
+        "version": "16.1.1+r12+g301eb08fa2c5-1"
+      },
+      {
+        "base": "libgcrypt",
+        "base_priority": true,
+        "corresponding_arm_source_proven": false,
+        "diagnostic_tail": "From https://gitlab.archlinux.org/archlinux/packaging/packages/libgcrypt\n * branch            94246ab4c4886ecb47438bab5151f02b8c95ff75 -> FETCH_HEAD\n[http]\n\tversion = HTTP/1.1\n[pack]\n\tthreads = 1\n\twindowMemory = 128m\n[protocol \"file\"]\n\tallow = never\n  % Total    % Received % Xferd  Average Speed  Time    Time    Time   Current\n                                 Dload  Upload  Total   Spent   Left   Speed\n\r  0      0   0      0   0      0      0      0                              0\r100   6466 100   6466   0      0   7702      0                              0\r100   6466 100   6466   0      0   7702      0                              0\r100   6466 100   6466   0      0   7702      0                              0\ngpg: keybox '/tmp/gnupg/pubring.kbx' created\ngpg: key 528897B826403ADA: 4 signatures not checked due to missing keys\ngpg: /tmp/gnupg/trustdb.gpg: trustdb created\ngpg: key 528897B826403ADA: public key \"Werner Koch (dist signing 2020)\" imported\ngpg: key E98E9B2D19C6C8BD: 2 signatures not checked due to missing keys\ngpg: key E98E9B2D19C6C8BD: public key \"Niibe Yutaka (GnuPG Release Key)\" imported\ngpg: key ECB664CBE1332EEF: 1 signature not checked due to a missing key\ngpg: key ECB664CBE1332EEF: public key \"Alexander Kulbartsch (GnuPG Release Key)\" imported\ngpg: key 707E56D3DEF4115C: 1 signature not checked due to a missing key\ngpg: key 707E56D3DEF4115C: public key \"Ingo Kl�cker (Release Signing Key 2026)\" imported\ngpg: key 549E695E905BA208: 1 signature not checked due to a missing key\ngpg: key 549E695E905BA208: public key \"GnuPG.com (Release Signing Key 2021)\" imported\ngpg: key 3ADF34EBDBB200A4: public key \"GnuPG.com (Release Signing Key 2026)\" imported\ngpg: Total number processed: 6\ngpg:               imported: 6\ngpg: no ultimately trusted keys found\ngpg: key E98E9B2D19C6C8BD: \"Niibe Yutaka (GnuPG Release Key)\" not changed\ngpg: Total number processed: 1\ngpg:              unchanged: 1\ngpg: key 528897B826403ADA: \"Werner Koch (dist signing 2020)\" not changed\ngpg: Total number processed: 1\ngpg:              unchanged: 1\n==> Making package: libgcrypt 1.12.4-1 (Mon Dec 14 18:53:37 2026)\n==> Retrieving sources...\n  -> Downloading libgcrypt-1.12.4.tar.bz2...\n  % Total    % Received % Xferd  Average Speed  Time    Time    Time   Current\n                                 Dload  Upload  Total   Spent   Left   Speed\n\r  0      0   0      0   0      0      0      0                              0\r 72  4.26M  72  3.07M   0      0  1.63M      0   00:02   00:01   00:01  2.90M\r100  4.26M 100  4.26M   0      0  2.26M      0   00:01   00:01          2.90M\r100  4.26M 100  4.26M   0      0  2.26M      0   00:01   00:01          2.90M\r100  4.26M 100  4.26M   0      0  2.26M      0   00:01   00:01          2.90M\n  -> Downloading libgcrypt-1.12.4.tar.bz2.sig...\n  % Total    % Received % Xferd  Average Speed  Time    Time    Time   Current\n                                 Dload  Upload  Total   Spent   Left   Speed\n\r  0      0   0      0   0      0      0      0                              0\r100    294 100    294   0      0    337      0                              0\r100    294 100    294   0      0    337      0                              0\r100    294 100    294   0      0    337      0                              0\n==> Validating source files with sha256sums...\n    libgcrypt-1.12.4.tar.bz2 ... Passed\n    libgcrypt-1.12.4.tar.bz2.sig ... Skipped\n==> Verifying source file signatures with gpg...\n    libgcrypt-1.12.4.tar.bz2 ... FAILED (invalid public key AC8E115BF73E2D8D47FA9908E98E9B2D19C6C8BD)\n==> ERROR: One or more PGP signatures could not be verified!\n",
+        "packages": [
+          "libgcrypt"
+        ],
+        "prior_recipe_commit": "94246ab4c4886ecb47438bab5151f02b8c95ff75",
+        "prior_recipe_sha256": "9d1a968ca182af4b0c4e4e1f12ed602c21d78d001a4ccf0a1314d11d516dea04",
+        "prior_recipe_tag": "1.12.4-1",
+        "prior_status": "SOURCE_ACQUISITION_FAILED",
+        "recipe_archive_sha256": "b80b83cfc9467768c5444d1f503163b181f978738c6e3b99b1dabbee8155e0f6",
+        "recipe_commit": "94246ab4c4886ecb47438bab5151f02b8c95ff75",
+        "recipe_sha256": "9d1a968ca182af4b0c4e4e1f12ed602c21d78d001a4ccf0a1314d11d516dea04",
+        "recipe_tag": "1.12.4-1",
+        "recipe_url": "https://gitlab.archlinux.org/archlinux/packaging/packages/libgcrypt.git",
+        "source_command_exit": 1,
+        "status": "SOURCE_ACQUISITION_FAILED",
+        "version": "1.12.4-1"
+      }
+    ]
+  },
+  {
+    "shard": 1,
+    "job": 151921253576,
+    "results": [
+      {
+        "base": "systemd",
+        "base_priority": true,
+        "bytes": 970641670,
+        "corresponding_arm_source_proven": false,
+        "filename": "systemd-262.2-1.src.tar.gz",
+        "metadata": "SRCINFO_MATCH",
+        "original_filename": "systemd-262.2-1.src.tar.gz",
+        "packages": [
+          "systemd",
+          "systemd-libs",
+          "systemd-resolvconf",
+          "systemd-sysvcompat"
+        ],
+        "prior_recipe_commit": "9bf08f852e3fb165b385c9bc07de161c24530945",
+        "prior_recipe_sha256": "5866a4ba79ed3f7c4086b01c8be387d66df1eef667b2d265e5ae2029a7132b17",
+        "prior_recipe_tag": "262.2-1",
+        "prior_status": "SOURCE_ACQUISITION_FAILED",
+        "recipe_archive_sha256": "bd1c9b5a4c17d02a8f245e3daa4dad907b7b755b34318ee3202b3df073561006",
+        "recipe_commit": "9bf08f852e3fb165b385c9bc07de161c24530945",
+        "recipe_sha256": "5866a4ba79ed3f7c4086b01c8be387d66df1eef667b2d265e5ae2029a7132b17",
+        "recipe_tag": "262.2-1",
+        "recipe_url": "https://gitlab.archlinux.org/archlinux/packaging/packages/systemd.git",
+        "regular_payload_members": 46,
+        "sha256": "c96cce5fb530b4958c6c9b436fb0ddee80ca5fdc45853c5e37b4d147e79c5a82",
+        "source_command_exit": 0,
+        "status": "VERSIONED_SOURCE_ARCHIVE_OBTAINED_REVIEW_REQUIRED",
+        "version": "262.2-1"
+      },
+      {
+        "base": "libnewt",
+        "base_priority": true,
+        "corresponding_arm_source_proven": false,
+        "diagnostic_tail": "From https://gitlab.archlinux.org/archlinux/packaging/packages/libnewt\n * branch            19c1d0a83131b77c9d8fa543ee3b53179f5d7fd3 -> FETCH_HEAD\n  % Total    % Received % Xferd  Average Speed  Time    Time    Time   Current\n                                 Dload  Upload  Total   Spent   Left   Speed\n\r  0      0   0      0   0      0      0      0                              0\ncurl: (22) The requested URL returned error: 404\n  % Total    % Received % Xferd  Average Speed  Time    Time    Time   Current\n                                 Dload  Upload  Total   Spent   Left   Speed\n\r  0      0   0      0   0      0      0      0                              0\ncurl: (22) The requested URL returned error: 404\n[http]\n\tversion = HTTP/1.1\n[pack]\n\tthreads = 1\n\twindowMemory = 128m\n[protocol \"file\"]\n\tallow = never\n==> Making package: libnewt 0.52.25-2 (Mon Dec 14 18:54:11 2026)\n==> Retrieving sources...\n  -> Downloading newt-r0-52-25.tar.gz...\n  % Total    % Received % Xferd  Average Speed  Time    Time    Time   Current\n                                 Dload  Upload  Total   Spent   Left   Speed\n\r  0      0   0      0   0      0      0      0                              0\ncurl: (22) The requested URL returned error: 404\n==> ERROR: Failure while downloading https://pagure.io/newt/archive/r0-52-25/newt-r0-52-25.tar.gz\n    Aborting...\n",
+        "packages": [
+          "libnewt"
+        ],
+        "prior_recipe_commit": "19c1d0a83131b77c9d8fa543ee3b53179f5d7fd3",
+        "prior_recipe_sha256": "df8e87b4e5b0753c6a25bad86d4783173090fda8598ee58fd9f264c3ae72a0a5",
+        "prior_recipe_tag": "0.52.25-2",
+        "prior_status": "SOURCE_ACQUISITION_FAILED",
+        "recipe_archive_sha256": "2d9b43bc5e6c1bb4b6fa3af43acd122e568161682fecb69300abbb2ccf4cc752",
+        "recipe_commit": "19c1d0a83131b77c9d8fa543ee3b53179f5d7fd3",
+        "recipe_sha256": "df8e87b4e5b0753c6a25bad86d4783173090fda8598ee58fd9f264c3ae72a0a5",
+        "recipe_tag": "0.52.25-2",
+        "recipe_url": "https://gitlab.archlinux.org/archlinux/packaging/packages/libnewt.git",
+        "source_command_exit": 1,
+        "status": "SOURCE_ACQUISITION_FAILED",
+        "version": "0.52.25-2"
+      }
+    ]
+  },
+  {
+    "shard": 2,
+    "job": 151921253439,
+    "results": [
+      {
+        "base": "texlive-bin",
+        "base_priority": false,
+        "bytes": 135360524,
+        "corresponding_arm_source_proven": false,
+        "filename": "texlive-bin-2026.0-4.src.tar.gz",
+        "metadata": "SRCINFO_MATCH",
+        "original_filename": "texlive-bin-2026.0-4.src.tar.gz",
+        "packages": [
+          "libsynctex"
+        ],
+        "prior_recipe_commit": "108dc542f4e46fe3adb0b8b36b62ba6d8508cd5b",
+        "prior_recipe_sha256": "dca9d94a854fb538417d8cc0860e56eeb1f1b5d046ac0316ea195206826bdac7",
+        "prior_recipe_tag": "2026.0-4",
+        "prior_status": "SOURCE_ACQUISITION_FAILED",
+        "recipe_archive_sha256": "f427375ba8e8af9318e1caf2645d09e58c450cc838a6ef8d4b3f1713ee1eb859",
+        "recipe_commit": "108dc542f4e46fe3adb0b8b36b62ba6d8508cd5b",
+        "recipe_sha256": "dca9d94a854fb538417d8cc0860e56eeb1f1b5d046ac0316ea195206826bdac7",
+        "recipe_tag": "2026.0-4",
+        "recipe_url": "https://gitlab.archlinux.org/archlinux/packaging/packages/texlive-bin.git",
+        "regular_payload_members": 28,
+        "sha256": "85e174530ab6abc91dfb2d3fcecb0949e90eb2e42e270a73bb3d08922d5e2025",
+        "source_command_exit": 0,
+        "status": "VERSIONED_SOURCE_ARCHIVE_OBTAINED_REVIEW_REQUIRED",
+        "version": "2026.0-4"
+      },
+      {
+        "base": "tar",
+        "base_priority": true,
+        "bytes": 511013527,
+        "corresponding_arm_source_proven": false,
+        "filename": "tar-1.35-5.src.tar.gz",
+        "metadata": "SRCINFO_MATCH",
+        "original_filename": "tar-1.35-5.src.tar.gz",
+        "packages": [
+          "tar"
+        ],
+        "prior_recipe_commit": "8568de2d02c735a0675ddee110628f039614731a",
+        "prior_recipe_sha256": "26658daada16d1cc5991cd1e73e101105ac80f6df2f683bfbb17fe9182f3cd10",
+        "prior_recipe_tag": "1.35-5",
+        "prior_status": "SOURCE_ACQUISITION_FAILED",
+        "recipe_archive_sha256": "e3159b4a0a45ce64b408be7f099116c2afb3f7959bc1c67b63849e427148a487",
+        "recipe_commit": "8568de2d02c735a0675ddee110628f039614731a",
+        "recipe_sha256": "26658daada16d1cc5991cd1e73e101105ac80f6df2f683bfbb17fe9182f3cd10",
+        "recipe_tag": "1.35-5",
+        "recipe_url": "https://gitlab.archlinux.org/archlinux/packaging/packages/tar.git",
+        "regular_payload_members": 74,
+        "sha256": "e815dc357432db1550da53dc6ab7038b887f2c6eeefe40545530a3fbe34eb60d",
+        "source_command_exit": 0,
+        "status": "VERSIONED_SOURCE_ARCHIVE_OBTAINED_REVIEW_REQUIRED",
+        "version": "1.35-5"
+      }
+    ]
+  },
+  {
+    "shard": 3,
+    "job": 151921253660,
+    "results": [
+      {
+        "base": "diffutils",
+        "base_priority": true,
+        "bytes": 505892078,
+        "corresponding_arm_source_proven": false,
+        "filename": "diffutils-3.12-2.src.tar.gz",
+        "metadata": "SRCINFO_MATCH",
+        "original_filename": "diffutils-3.12-2.src.tar.gz",
+        "packages": [
+          "diffutils"
+        ],
+        "prior_recipe_commit": "25a31aab0f422de97aa70a759ae4f09190bb7225",
+        "prior_recipe_sha256": "fc18cbacb0e3e98e8c50ee7ca8b187c8c930dfdde6a7afa04b4a80d082bdc9c5",
+        "prior_recipe_tag": "3.12-2",
+        "prior_status": "SOURCE_TIMEOUT",
+        "recipe_archive_sha256": "2079025d0618123b192223039126bb8088988d15ef2912e48c3dac67e45abdf7",
+        "recipe_commit": "25a31aab0f422de97aa70a759ae4f09190bb7225",
+        "recipe_sha256": "fc18cbacb0e3e98e8c50ee7ca8b187c8c930dfdde6a7afa04b4a80d082bdc9c5",
+        "recipe_tag": "3.12-2",
+        "recipe_url": "https://gitlab.archlinux.org/archlinux/packaging/packages/diffutils.git",
+        "regular_payload_members": 47,
+        "sha256": "7a8b61dd9000b04cb88aed38081b40e528e2081aefbacc128b92bc4dd7de33dd",
+        "source_command_exit": 0,
+        "status": "VERSIONED_SOURCE_ARCHIVE_OBTAINED_REVIEW_REQUIRED",
+        "version": "3.12-2"
+      },
+      {
+        "base": "enchant",
+        "base_priority": false,
+        "bytes": 513288131,
+        "corresponding_arm_source_proven": false,
+        "filename": "enchant-2.8.21-1.src.tar.gz",
+        "metadata": "SRCINFO_MATCH",
+        "original_filename": "enchant-2.8.21-1.src.tar.gz",
+        "packages": [
+          "enchant"
+        ],
+        "prior_recipe_commit": "1b2dabd5d1ad81e3753b21336828848a1060957e",
+        "prior_recipe_sha256": "d6c4c788f9f85b18c973b754c7622a2d658ac94a78e181e50e3876c0d66fc85a",
+        "prior_recipe_tag": "2.8.21-1",
+        "prior_status": "SOURCE_TIMEOUT",
+        "recipe_archive_sha256": "7b2447a4d9155c171b551bdb3f0731099e8f94599980d17af0f4f7f4a8681da5",
+        "recipe_commit": "1b2dabd5d1ad81e3753b21336828848a1060957e",
+        "recipe_sha256": "d6c4c788f9f85b18c973b754c7622a2d658ac94a78e181e50e3876c0d66fc85a",
+        "recipe_tag": "2.8.21-1",
+        "recipe_url": "https://gitlab.archlinux.org/archlinux/packaging/packages/enchant.git",
+        "regular_payload_members": 69,
+        "sha256": "515ba1b0a866092d824c76cf2e5f738f8104c39158edd8bafb3fa60bcc2a4fbe",
+        "source_command_exit": 0,
+        "status": "VERSIONED_SOURCE_ARCHIVE_OBTAINED_REVIEW_REQUIRED",
+        "version": "2.8.21-1"
+      }
+    ]
+  },
+  {
+    "shard": 4,
+    "job": 151921253683,
+    "results": [
+      {
+        "base": "findutils",
+        "base_priority": true,
+        "bytes": 515179394,
+        "corresponding_arm_source_proven": false,
+        "filename": "findutils-4.11.0-1.src.tar.gz",
+        "metadata": "SRCINFO_MATCH",
+        "original_filename": "findutils-4.11.0-1.src.tar.gz",
+        "packages": [
+          "findutils"
+        ],
+        "prior_recipe_commit": "ba133ab22ff7e31094dd167693c6dc897b387182",
+        "prior_recipe_sha256": "fadd10516e159f5e74be240971ad79a51cc14a58357dfb9f17df86d3f2a22f01",
+        "prior_recipe_tag": "4.11.0-1",
+        "prior_status": "SOURCE_TIMEOUT",
+        "recipe_archive_sha256": "a65c1c6085ffaf99c3749e39b470a19cc7c3650c11dd800a127d89eb0dc8ebb4",
+        "recipe_commit": "ba133ab22ff7e31094dd167693c6dc897b387182",
+        "recipe_sha256": "fadd10516e159f5e74be240971ad79a51cc14a58357dfb9f17df86d3f2a22f01",
+        "recipe_tag": "4.11.0-1",
+        "recipe_url": "https://gitlab.archlinux.org/archlinux/packaging/packages/findutils.git",
+        "regular_payload_members": 48,
+        "sha256": "40e4abd607511cfb85fbfd436b08f81275bdffdaf87d4b03e9660db256f6b6dc",
+        "source_command_exit": 0,
+        "status": "VERSIONED_SOURCE_ARCHIVE_OBTAINED_REVIEW_REQUIRED",
+        "version": "4.11.0-1"
+      },
+      {
+        "base": "libcanberra",
+        "base_priority": false,
+        "bytes": 721888,
+        "corresponding_arm_source_proven": false,
+        "filename": "libcanberra-1_epoch_0.30+r2+gc0620e4-6.src.tar.gz",
+        "metadata": "SRCINFO_MATCH",
+        "original_filename": "libcanberra-1:0.30+r2+gc0620e4-6.src.tar.gz",
+        "packages": [
+          "libcanberra"
+        ],
+        "prior_recipe_commit": "be7723d344bf0dc7150f031807ff28bf300d2ffa",
+        "prior_recipe_sha256": "51974ca0e4f08d09fcf4f6a61816ee1fbcf07313dc0f55b5c2d8ce3f6426eb90",
+        "prior_recipe_tag": "1-0.30+r2+gc0620e4-6",
+        "prior_status": "SOURCE_ACQUISITION_FAILED",
+        "recipe_archive_sha256": "07954c32ddfc4d61f63663374ce21abeaf23fab567d41fe9ba22ed746338503a",
+        "recipe_commit": "be7723d344bf0dc7150f031807ff28bf300d2ffa",
+        "recipe_sha256": "51974ca0e4f08d09fcf4f6a61816ee1fbcf07313dc0f55b5c2d8ce3f6426eb90",
+        "recipe_tag": "1-0.30+r2+gc0620e4-6",
+        "recipe_url": "https://gitlab.archlinux.org/archlinux/packaging/packages/libcanberra.git",
+        "regular_payload_members": 25,
+        "sha256": "f697e06710339cdfb22b2d18661cdd942ee316cd63e45354f7a7b0b08a8937e7",
+        "source_command_exit": 0,
+        "status": "VERSIONED_SOURCE_ARCHIVE_OBTAINED_REVIEW_REQUIRED",
+        "version": "1:0.30+r2+gc0620e4-6"
+      }
+    ]
+  },
+  {
+    "shard": 5,
+    "job": 151921253687,
+    "results": [
+      {
+        "base": "gdbm",
+        "base_priority": true,
+        "bytes": 2876923,
+        "corresponding_arm_source_proven": false,
+        "filename": "gdbm-1.26-2.src.tar.gz",
+        "metadata": "SRCINFO_MATCH",
+        "original_filename": "gdbm-1.26-2.src.tar.gz",
+        "packages": [
+          "gdbm"
+        ],
+        "prior_recipe_commit": "6ef1719fa6a07eda8a64de8c1cfa943670736857",
+        "prior_recipe_sha256": "4879817affc5c7898d22290fac218002c38dfe33c4fa1e0d93c5531b2867076c",
+        "prior_recipe_tag": "1.26-2",
+        "prior_status": "SOURCE_ACQUISITION_FAILED",
+        "recipe_archive_sha256": "e63119bbfe00706b3ada61eb7d600f5a4587a997f8c1ed624b250f1a16732841",
+        "recipe_commit": "6ef1719fa6a07eda8a64de8c1cfa943670736857",
+        "recipe_sha256": "4879817affc5c7898d22290fac218002c38dfe33c4fa1e0d93c5531b2867076c",
+        "recipe_tag": "1.26-2",
+        "recipe_url": "https://gitlab.archlinux.org/archlinux/packaging/packages/gdbm.git",
+        "regular_payload_members": 26,
+        "sha256": "e390d26889a8a8d8c3051c765c3a42d43875db4ff04c6161a759591eeb3d15b9",
+        "source_command_exit": 0,
+        "status": "VERSIONED_SOURCE_ARCHIVE_OBTAINED_REVIEW_REQUIRED",
+        "version": "1.26-2"
+      },
+      {
+        "base": "libcloudproviders",
+        "base_priority": false,
+        "bytes": 406673,
+        "corresponding_arm_source_proven": false,
+        "filename": "libcloudproviders-0.4.2-1.src.tar.gz",
+        "metadata": "SRCINFO_MATCH",
+        "original_filename": "libcloudproviders-0.4.2-1.src.tar.gz",
+        "packages": [
+          "libcloudproviders"
+        ],
+        "prior_recipe_commit": "c4f5d77ef45bf9cb41eb2d0d5eff9ad79c506660",
+        "prior_recipe_sha256": "e518665d1f68bf3a458b8dc4084e3487265965abe81bf940a825071dcbcdb98e",
+        "prior_recipe_tag": "0.4.2-1",
+        "prior_status": "SOURCE_ACQUISITION_FAILED",
+        "recipe_archive_sha256": "3f29ddd366b0aa2a3367754428bb4663b8767bbd50368426c4171f9ad22d51de",
+        "recipe_commit": "c4f5d77ef45bf9cb41eb2d0d5eff9ad79c506660",
+        "recipe_sha256": "e518665d1f68bf3a458b8dc4084e3487265965abe81bf940a825071dcbcdb98e",
+        "recipe_tag": "0.4.2-1",
+        "recipe_url": "https://gitlab.archlinux.org/archlinux/packaging/packages/libcloudproviders.git",
+        "regular_payload_members": 24,
+        "sha256": "56ef470518a4b203f9afc89e297b1b1d891de6c070c2bf370f3c8ac5fe8e3f2f",
+        "source_command_exit": 0,
+        "status": "VERSIONED_SOURCE_ARCHIVE_OBTAINED_REVIEW_REQUIRED",
+        "version": "0.4.2-1"
+      }
+    ]
+  },
+  {
+    "shard": 6,
+    "job": 151921253659,
+    "results": [
+      {
+        "base": "gmp",
+        "base_priority": true,
+        "bytes": 2091380,
+        "corresponding_arm_source_proven": false,
+        "filename": "gmp-6.3.0-3.src.tar.gz",
+        "metadata": "SRCINFO_MATCH",
+        "original_filename": "gmp-6.3.0-3.src.tar.gz",
+        "packages": [
+          "gmp"
+        ],
+        "prior_recipe_commit": "edbb271e660845ac77d6421237fcffb50e101389",
+        "prior_recipe_sha256": "266efdfcb179b1ba4d91b4fbee252b04da3e45a3ace8fd9f80fe55cfcfdc9ebe",
+        "prior_recipe_tag": "6.3.0-3",
+        "prior_status": "SOURCE_TIMEOUT",
+        "recipe_archive_sha256": "a59f03a29c69763f5257f496f001ff6a09fee5edbc6c9f18aac46aba3cd2a6dd",
+        "recipe_commit": "edbb271e660845ac77d6421237fcffb50e101389",
+        "recipe_sha256": "266efdfcb179b1ba4d91b4fbee252b04da3e45a3ace8fd9f80fe55cfcfdc9ebe",
+        "recipe_tag": "6.3.0-3",
+        "recipe_url": "https://gitlab.archlinux.org/archlinux/packaging/packages/gmp.git",
+        "regular_payload_members": 4,
+        "sha256": "2a3d4ea277f5e6219325d784426055bf49813350baa656f5995b679c55caf391",
+        "source_command_exit": 0,
+        "status": "VERSIONED_SOURCE_ARCHIVE_OBTAINED_REVIEW_REQUIRED",
+        "version": "6.3.0-3"
+      },
+      {
+        "base": "libtool",
+        "base_priority": false,
+        "bytes": 514133859,
+        "corresponding_arm_source_proven": false,
+        "filename": "libtool-2.6.0+r23+gb08cb0a0-1.src.tar.gz",
+        "metadata": "SRCINFO_MATCH",
+        "original_filename": "libtool-2.6.0+r23+gb08cb0a0-1.src.tar.gz",
+        "packages": [
+          "libtool"
+        ],
+        "prior_recipe_commit": "76c495dd2c1edd9ad6f2441ea609425a960fbe1f",
+        "prior_recipe_sha256": "fa1f4cf4f577f0939173e6ada14905117fbd6878fd0492f27fdbad498f5ecbac",
+        "prior_recipe_tag": "2.6.0+r23+gb08cb0a0-1",
+        "prior_status": "SOURCE_TIMEOUT",
+        "recipe_archive_sha256": "0eb8cdb310cd90e7aa1b14f9f58a19318c9843d31ba4d94b24824892a0f0377a",
+        "recipe_commit": "76c495dd2c1edd9ad6f2441ea609425a960fbe1f",
+        "recipe_sha256": "fa1f4cf4f577f0939173e6ada14905117fbd6878fd0492f27fdbad498f5ecbac",
+        "recipe_tag": "2.6.0+r23+gb08cb0a0-1",
+        "recipe_url": "https://gitlab.archlinux.org/archlinux/packaging/packages/libtool.git",
+        "regular_payload_members": 69,
+        "sha256": "202808adcc77e306e84c8d6bcc85d40eab57afb4c775ab3b22257036bf761102",
+        "source_command_exit": 0,
+        "status": "VERSIONED_SOURCE_ARCHIVE_OBTAINED_REVIEW_REQUIRED",
+        "version": "2.6.0+r23+gb08cb0a0-1"
+      }
+    ]
+  },
+  {
+    "shard": 7,
+    "job": 151921253702,
+    "results": [
+      {
+        "base": "gzip",
+        "base_priority": true,
+        "bytes": 502274535,
+        "corresponding_arm_source_proven": false,
+        "filename": "gzip-1.15-1.src.tar.gz",
+        "metadata": "SRCINFO_MATCH",
+        "original_filename": "gzip-1.15-1.src.tar.gz",
+        "packages": [
+          "gzip"
+        ],
+        "prior_recipe_commit": "acb751dd441d9c25ffe039657aff25548edc0688",
+        "prior_recipe_sha256": "9ec5c0b395d3af2eccc651b5dd2a1d6b366e909138f220b34506dd12a38cf5fc",
+        "prior_recipe_tag": "1.15-1",
+        "prior_status": "SOURCE_TIMEOUT",
+        "recipe_archive_sha256": "a846822a4b99f8ea4bed931d815ed8a3add98872c1afc0c437cd33612c892d20",
+        "recipe_commit": "acb751dd441d9c25ffe039657aff25548edc0688",
+        "recipe_sha256": "9ec5c0b395d3af2eccc651b5dd2a1d6b366e909138f220b34506dd12a38cf5fc",
+        "recipe_tag": "1.15-1",
+        "recipe_url": "https://gitlab.archlinux.org/archlinux/packaging/packages/gzip.git",
+        "regular_payload_members": 47,
+        "sha256": "89a6a96ded52f603bc6522f65fb9f82bb0305b436ba9295c151d786fb9e8fa20",
+        "source_command_exit": 0,
+        "status": "VERSIONED_SOURCE_ARCHIVE_OBTAINED_REVIEW_REQUIRED",
+        "version": "1.15-1"
+      },
+      {
+        "base": "pygobject",
+        "base_priority": false,
+        "bytes": 11127717,
+        "corresponding_arm_source_proven": false,
+        "filename": "pygobject-3.58.1-1.src.tar.gz",
+        "metadata": "SRCINFO_MATCH",
+        "original_filename": "pygobject-3.58.1-1.src.tar.gz",
+        "packages": [
+          "python-gobject"
+        ],
+        "prior_recipe_commit": "8dc87a0874c0921f57a6671c719aa15d6d008a4f",
+        "prior_recipe_sha256": "3ebd840274d0d960b01abef294a8c9a8fe988b85d3d64f12693f7633134e4c3a",
+        "prior_recipe_tag": "3.58.1-1",
+        "prior_status": "SOURCE_ACQUISITION_FAILED",
+        "recipe_archive_sha256": "e1a015575cd434e46a8e9b8bf7f3a800618ddd2b0946eaa6140d7976b052153c",
+        "recipe_commit": "8dc87a0874c0921f57a6671c719aa15d6d008a4f",
+        "recipe_sha256": "3ebd840274d0d960b01abef294a8c9a8fe988b85d3d64f12693f7633134e4c3a",
+        "recipe_tag": "3.58.1-1",
+        "recipe_url": "https://gitlab.archlinux.org/archlinux/packaging/packages/pygobject.git",
+        "regular_payload_members": 71,
+        "sha256": "42ae4f80d5be66cbed1191448ff0203a34fe32d007a7c5df8a582115e7fa8ffb",
+        "source_command_exit": 0,
+        "status": "VERSIONED_SOURCE_ARCHIVE_OBTAINED_REVIEW_REQUIRED",
+        "version": "3.58.1-1"
+      }
+    ]
+  }
+]

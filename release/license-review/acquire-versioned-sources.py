@@ -151,13 +151,24 @@ def collect(row, dest, worker, budget, deadline):
         if info.exists() and info.stat().st_size <= 1048576:
             shutil.copyfile(info, dest / "SRCINFO")
         if rc:
+            # Preserve the alternate upstream release archive and its provenance
+            # only as evidence when the historical recipe checksum is unresolved.
+            if base == "libnewt":
+                alternate = payload / "alternate-upstream.tar.gz"
+                report = payload / "alternate-source.json"
+                if alternate.is_file() and report.is_file() and alternate.stat().st_size <= 16 * 1024**2 and report.stat().st_size <= 32768:
+                    shutil.copyfile(alternate, dest / alternate.name)
+                    shutil.copyfile(report, dest / report.name)
+                    result["alternate_upstream_candidate_sha256"] = sha(dest / alternate.name)
+                    result["alternate_upstream_candidate_only"] = True
             with log.open("rb") as f:
                 f.seek(max(0, log.stat().st_size - 8192))
                 result["diagnostic_tail"] = f.read().decode(errors="replace")[-4000:]
             result["status"] = {41: "RECIPE_IDENTITY_MISMATCH", 124: "SOURCE_TIMEOUT"}.get(rc, "SOURCE_ACQUISITION_FAILED")
             return result
         sources = [p for p in entries if p.name.endswith(".src.tar.gz")]
-        if len(sources) != 1 or len(entries) != 2 or not info.is_file():
+        expected_count = 4 if base == "libgcrypt" else 2
+        if len(sources) != 1 or len(entries) != expected_count or not info.is_file():
             result["status"] = "UNEXPECTED_SOURCE_ARCHIVE"
             return result
         source, = sources
@@ -169,6 +180,17 @@ def collect(row, dest, worker, budget, deadline):
             detail = acquire.inspect(source, base, version)
             if detail["recipe_sha256"] != digest or detail["metadata"] != "SRCINFO_MATCH":
                 raise ValueError("source archive recipe or version differs")
+            if base == "libgcrypt":
+                proof = payload / "upstream-verification.json"
+                keyfile = payload / "upstream-signing-key.asc"
+                assert proof.is_file() and keyfile.is_file()
+                evidence = json.loads(proof.read_text())
+                assert evidence["sha256"] == "d77f68f48879510e79a2f65977ccc68981781ea0923e5bdffac2a193ea3d660e"
+                assert evidence["signer"] == "AC8E115BF73E2D8D47FA9908E98E9B2D19C6C8BD"
+                assert evidence["original_recipe_key_allowlist_passed"] is False
+                shutil.copyfile(proof, dest / proof.name)
+                shutil.copyfile(keyfile, dest / keyfile.name)
+                result.update(upstream_verification=evidence, verification_mode="INDEPENDENT_OFFICIAL_UPSTREAM_SIGNATURE_AND_ORIGINAL_SHA256")
             name = f"{base}-{version.replace(':', '_epoch_')}.src.tar.gz"
             shutil.copyfile(source, dest / name)
             result.update(detail, status="VERSIONED_SOURCE_ARCHIVE_OBTAINED_REVIEW_REQUIRED",
@@ -181,7 +203,7 @@ def collect(row, dest, worker, budget, deadline):
 def main():
     plan, out, worker = map(Path, sys.argv[1:4])
     shard, count = map(int, sys.argv[4:])
-    assert count == 8 and 0 <= shard < count
+    assert count == 2 and 0 <= shard < count
     rows = json.loads(plan.read_text())[shard::count]
     out = out.resolve()
     out.mkdir()
