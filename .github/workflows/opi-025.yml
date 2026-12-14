@@ -29,6 +29,9 @@ jobs:
           set -euo pipefail
           mkdir pinned integration-output
           while read -r name id run commit digest; do
+            [[ "$id" =~ ^[0-9]+$ && "$run" =~ ^[0-9]+$ && "$commit" =~ ^[0-9a-f]{40}$ && "$digest" =~ ^[0-9a-f]{64}$ ]] || {
+              echo "Invalid pin format: $name" >&2; exit 1;
+            }
             echo "Checking pinned artifact: $name ($id), run $run"
             # Resolve provenance from the workflow run and its artifact listing.
             # The single-artifact endpoint returned false for the first pin.
@@ -42,7 +45,7 @@ jobs:
             printf '%s  %s\n' "$digest" "pinned/$name.zip" | sha256sum -c -
             unzip -q "pinned/$name.zip" -d "pinned/$name"
           done <<'PINS'
-          stage-inputs 16776056793 49329240759 c6183f2ed1e1df7a863d3985e593b06790910754 e42896f2724854469cacb9729938b6ff272369218256ddc1fd4a0299b9a7ff
+          stage-inputs 16776056793 49329240759 c6183f2ed1e1df7a863d3985e593b06790910754 e42896f2724854469cacb9729938b6ff272369218256ddc1fd4a0299b9b9a7ff
           touch 16776377056 49329240759 c6183f2ed1e1df7a863d3985e593b06790910754 9e776a6cd9fab8072c19c6afb5adf5ce1dcadc032dede3035c22d5a5f12f5d3c
           base 16775193747 49329240759 c6183f2ed1e1df7a863d3985e593b06790910754 25a9cd476a323b84c8f3dd5d9da95609213310bc982d7c5a059d6dcece4c378c
           review 16789095310 49344378355 00bd657fbe45858583029b6bc04f94638cf84443 c0549af57588ea331e0fd4237e315776da992ecc6fa22d01d7b83971dc3241ea
