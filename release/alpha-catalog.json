@@ -13,7 +13,9 @@
     "linux-aarch64": {
       "version": "7.3.8-1",
       "source": "historical-image-reuse",
-      "variants": [
+      "variants": [],
+      "historical_input": true,
+      "engineering_variants": [
         "base",
         "touch"
       ]
@@ -43,7 +45,7 @@
       ]
     },
     "opiarch-management": {
-      "version": "0.1.0-16",
+      "version": "0.1.0-17",
       "source": "candidate-build",
       "variants": [
         "base",

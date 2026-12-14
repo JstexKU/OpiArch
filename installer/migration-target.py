@@ -14,11 +14,10 @@ import uuid
 
 GIB = 1024**3
 MIB = 1024**2
-REQUIRED_BOOT = (
-    "Image-opiarch-pciefix", "initramfs-opiarch-pciefix.img",
-    "dtbs/rockchip/rk3566-orangepi-3b-v2.1-pciefix.dtb",
-    "Image", "initramfs-linux.img", "dtbs/rockchip/rk3566-orangepi-3b-v2.1.dtb",
-)
+KERNEL_RELEASES = {
+    "Image-opiarch-pciefix": "7.3.8-opiarch-pciefix",
+    "Image": "7.3.8-1-aarch64-ARCH",
+}
 POLICY = {
     "sd": {"embed_loader": True, "boot_path": "SD loader in user area; actual boot path unverified"},
     "nvme": {"embed_loader": False, "boot_path": "compatible SPI U-Boot required"},
@@ -206,18 +205,24 @@ def finalize(top, boot, medium, source_root_uuid, source_boot_uuid, *, configure
     kernel_path = None
     for key, name in re.findall(r"(?m)^  (LINUX|INITRD|FDT) /([a-zA-Z0-9./_-]+)$", new_extlinux):
         path = boot / name
-        if not path.is_file() or path.is_symlink() or not path.stat().st_size:
+        if (not path.resolve().is_relative_to(boot) or not path.is_file()
+                or path.is_symlink() or not path.stat().st_size):
             raise ValueError("missing boot file: " + name)
         if key == "LINUX":
             kernel_path = path
         elif key == "INITRD":
             archives.add((path, kernel_path))
-    if verify_initramfs:
-        for path, kernel in archives:
+    # Derive required module trees from the validated, retained boot entries.
+    # Older images still require both trees; OpiArch-only images require one.
+    for path, kernel in archives:
+        if kernel is None or kernel.name not in KERNEL_RELEASES:
+            raise ValueError("unexpected kernel in retained boot entry")
+        modules = root / "usr/lib/modules" / KERNEL_RELEASES[kernel.name]
+        if (not modules.resolve().is_relative_to(root) or
+                not (modules / "modules.dep").is_file()):
+            raise ValueError("missing matching module tree")
+        if verify_initramfs:
             boot_release(path, root, kernel)
-    elif not all((root / "usr/lib/modules" / version / "modules.dep").is_file()
-                 for version in ("7.3.8-opiarch-pciefix", "7.3.8-1-aarch64-ARCH")):
-        raise ValueError("missing matching module tree")
     for directory in ("etc/systemd/system/multi-user.target.wants", "usr/share/opiarch"):
         parent = root / directory
         if parent.resolve() != parent:

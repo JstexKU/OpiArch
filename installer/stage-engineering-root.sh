@@ -73,7 +73,7 @@ cmp "$input/packages.txt" "$output/packages-before.txt"
 python3 firmware/check-pacman-paths.py --root "$root" --fresh
 bash installer/resolve-image-inputs.sh "$root" "$PWD/desktop-package-resolution/sync" "$work/signed-inputs" "$variant"
 
-unshare --mount --propagation private --pid --fork --net bash -se -- "$root" "$packages" "$output" "$work/signed-inputs" "$variant" "$visibility" <<'CHROOT'
+unshare --mount --propagation private --pid --fork --net bash -se -- "$root" "$packages" "$output" "$work/signed-inputs" "$variant" "$visibility" "${OPIARCH_OFFICIAL_ALPHA:-false}" <<'CHROOT'
 set -euo pipefail
 root=$1
 packages=$2
@@ -81,6 +81,7 @@ output=$3
 signed=$4
 variant=$5
 visibility=$6
+official=$7
 mount -t proc -o ro,nosuid,nodev,noexec proc "$root/proc"
 mount -t sysfs -o ro,nosuid,nodev,noexec sysfs "$root/sys"
 mount -t tmpfs -o mode=755,nosuid,noexec tmpfs "$root/dev"
@@ -159,6 +160,27 @@ fi
 TARGET
 chroot "$root" /usr/bin/python -I -B /run/opiarch-source/installer/check-engineering-management.py "$variant" \
     > "$output/management-integration.json"
+# First prove that the historical boot payload survived the regular refresh.
+(cd "$root"; sha256sum -c "$output/reused-boot.sha256")
+if [[ "$official" == true ]]; then
+    test "$visibility" = public
+    chroot "$root" /usr/bin/python -I -B /run/opiarch-source/installer/finalize-alpha-packages.py "$variant"
+    cp "$root/run/opiarch-final-before.txt" "$output/packages-pre-final.txt"
+    cp "$root/run/opiarch-final-after.txt" "$output/packages-after-final.txt"
+    cp "$root/run/opiarch-stock-boot-removed.txt" "$output/stock-boot-removed.txt"
+    cp "$output/reused-boot.sha256" "$output/historical-boot.sha256"
+    python3 - "$output" <<'PY'
+from pathlib import Path
+import sys
+out = Path(sys.argv[1])
+removed = set((out / "stock-boot-removed.txt").read_text().splitlines())
+rows = (out / "historical-boot.sha256").read_text().splitlines()
+if not removed <= {line.split(maxsplit=1)[1] for line in rows}:
+    raise ValueError("Unexpected removed boot payload")
+(out / "reused-boot.sha256").write_text("".join(
+    line + "\n" for line in rows if line.split(maxsplit=1)[1] not in removed))
+PY
+fi
 CHROOT
 (cd "$root"; sha256sum -c "$output/reused-boot.sha256")
 # The builder supplies the fresh partition UUIDs after installation.
@@ -210,8 +232,13 @@ install -m644 docs/{engineering-sd,engineering-sd.ru,spi-physical-qualification,
 install -Dm644 "$input/git-commit.txt" "$root/usr/share/opiarch/engineering-build.txt"
 install -Dm644 "$packages/package-build-commit.txt" "$root/usr/share/opiarch/engineering-validation.txt"
 chroot "$root" /usr/bin/pacman -Q > "$output/packages.txt"
+delta_inventory="$output/packages.txt"
+if [[ "${OPIARCH_OFFICIAL_ALPHA:-}" == true ]]; then
+    cmp "$output/packages.txt" "$output/packages-after-final.txt"
+    delta_inventory="$output/packages-pre-final.txt"
+fi
 python3 installer/check-image-package-delta.py "$output/packages-before.txt" \
-    "$output/packages.txt" "$output/console-installed.txt" "$variant" "$work/signed-inputs/selection.txt" "$visibility"
+    "$delta_inventory" "$output/console-installed.txt" "$variant" "$work/signed-inputs/selection.txt" "$visibility"
 cp "$work/signed-inputs/SHA256SUMS" "$output/signed-inputs.sha256"
 cp "$work/signed-inputs/sources.tsv" "$output/signed-sources.tsv"
 cp "$packages/SHA256SUMS" "$output/engineering-packages.sha256"
@@ -220,10 +247,6 @@ cp installer/engineering-refresh-inputs.json "$output/image-inputs.json"
 cp "$input/engineering-boot.sha256" "$output/engineering-boot.sha256"
 cp desktop-package-resolution/sync/SHA256SUMS "$output/repository-databases.sha256"
 if [[ "${OPIARCH_OFFICIAL_ALPHA:-}" == true ]]; then
-    chroot "$root" /usr/bin/pacman -R --noconfirm linux-aarch64
-    chroot "$root" /usr/bin/pacman -Q > "$output/packages-after-stock-removal.txt"
-    cmp <(awk '$1 != "linux-aarch64"' "$output/packages.txt") "$output/packages-after-stock-removal.txt"
-    mv "$output/packages-after-stock-removal.txt" "$output/packages.txt"
     tar -C "$root" -czf "$output/installed-license-notices.tar.gz" usr/share/licenses
 fi
 printf '%s\n' "$visibility" > "$output/firmware-mode.txt"

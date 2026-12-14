@@ -4,6 +4,7 @@
 set -euo pipefail
 out=$(realpath -m -- "$1")
 private=${2:-}
+verified=${3:-}
 if [[ -n "$private" ]]; then
     test "${GITHUB_ACTIONS:-}" != true
     private=$(realpath -e -- "$private")
@@ -27,11 +28,26 @@ rsvg-convert "$work/branding/plymouth/indicator.svg" -o "$work/branding/plymouth
 if [[ -n "$private" ]]; then
     install -m600 -- "$private" "$out/${private##*/}"
 fi
+if [[ -n "$verified" ]]; then
+    test -z "$private"
+    verified=$(realpath -e -- "$verified")
+    (cd "$verified"; sha256sum -c SHA256SUMS)
+    mkdir "$out/third-party"
+    for package in wget-1.25.0-6.1-aarch64.pkg.tar.zst \
+        {alsa-card-profiles,libpipewire,pipewire,pipewire-audio,pipewire-pulse}-1-1.6.12-1.1-aarch64.pkg.tar.zst; do
+        install -m644 -- "$verified/$package" "$out/third-party/$package"
+    done
+fi
 gpg --batch --pinentry-mode loopback --passphrase '' --quick-generate-key \
     'OpiArch disposable engineering image inputs <engineering@example.invalid>' ed25519 sign 1d
 gpg --batch --export > "$out/engineering-pubkey.gpg"
 for package in "$out"/*.pkg.tar.zst; do
     gpg --batch --detach-sign "$package"
 done
+if [[ -n "$verified" ]]; then
+    for package in "$out/third-party/"*.pkg.tar.zst; do
+        gpg --batch --detach-sign "$package"
+    done
+fi
 git rev-parse HEAD > "$out/package-build-commit.txt"
-(cd "$out"; sha256sum -- * > SHA256SUMS)
+(cd "$out"; find . -type f ! -name SHA256SUMS -printf '%P\0' | sort -z | xargs -0 sha256sum > SHA256SUMS)

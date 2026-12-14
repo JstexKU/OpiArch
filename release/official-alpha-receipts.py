@@ -93,6 +93,10 @@ def prepare(evidence, testing, compact, sources, output):
             raise ValueError(f"Compact archive bytes differ: {name}")
     images = []
     package_hashes = {package_files[name]: rows[name]["sha256"] for name in newer}
+    third_party_hashes = None
+    third_party_names = {"third-party/wget-1.25.0-6.1-aarch64.pkg.tar.zst"} | {
+        f"third-party/{name}-1-1.6.12-1.1-aarch64.pkg.tar.zst" for name in
+        ("alsa-card-profiles", "libpipewire", "pipewire", "pipewire-audio", "pipewire-pulse")}
     for variant in ("base", "touch"):
         folder = evidence / f"official-image-receipt-{variant}"
         receipt = read(folder / "receipt.json")
@@ -102,8 +106,22 @@ def prepare(evidence, testing, compact, sources, output):
         if (image["variant"], image["source_commit"], image["visibility"]) != (variant, commit, "public"):
             raise ValueError(f"Unexpected image build: {variant}")
         supplied = manifest(folder / "engineering-packages.sha256")
-        if {name: value for name, value in supplied.items() if name.endswith(".pkg.tar.zst")} != package_hashes:
+        if {name: value for name, value in supplied.items() if name.endswith(".pkg.tar.zst") and "/" not in name} != package_hashes:
             raise ValueError(f"Image package inputs differ from testing: {variant}")
+        third = {name: value for name, value in supplied.items() if "/" in name and name.endswith(".pkg.tar.zst")}
+        if set(third) != third_party_names or (third_party_hashes is not None and third != third_party_hashes):
+            raise ValueError(f"Image third-party package inputs differ: {variant}")
+        third_party_hashes = third
+        if image.get("kernel_policy") != "official-alpha":
+            raise ValueError(f"Image kernel policy differs: {variant}")
+        inventory = {row["name"]: row["version"] for row in read(folder / "inventory-audit.json")["packages"]}
+        if {"linux-aarch64", "libfdk-aac"} & inventory.keys():
+            raise ValueError(f"Forbidden package in image: {variant}")
+        if inventory.get("wget") != "1.25.0-6.1":
+            raise ValueError(f"Incorrect Wget version: {variant}")
+        for name in ("alsa-card-profiles", "libpipewire", "pipewire", "pipewire-audio", "pipewire-pulse"):
+            if (variant == "touch" or name in inventory) and inventory.get(name) != "1:1.6.12-1.1":
+                raise ValueError(f"Incorrect PipeWire version: {variant}: {name}")
         receipt["image_sha256"] = digest(receipt["image_sha256"])
         receipt["zip_sha256"] = digest(receipt["zip_sha256"])
         images.append(receipt)

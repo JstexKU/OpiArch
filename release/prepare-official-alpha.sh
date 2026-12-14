@@ -22,7 +22,9 @@ fetch() {
     gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$work/$section.zip"
     printf '%s  %s\n' "$digest" "$work/$section.zip" | sha256sum -c -
 }
-bash scripts/package-engineering-refresh.sh "$out/engineering"
+mkdir "$work/verified-opi-025"
+bash release/check-opi-025-inputs.sh "$work/verified-opi-025"
+bash scripts/package-engineering-refresh.sh "$out/engineering" "" "$work/verified-opi-025"
 (cd "$out/engineering"; sha256sum -c SHA256SUMS)
 test -z "$(find "$out/engineering" -name 'opiarch-firmware*' -print -quit)"
 mkdir "$out/testing"
@@ -35,7 +37,9 @@ for section in boot hooks; do
     done < <(jq -er --arg section "$section" '.[$section].packages|to_entries[]|[.key,.value]|@tsv' "$inputs")
 done
 bash scripts/build-touch-update.sh "$out/compact" "$out/testing"
-mkdir -p "$out/sources/"{opiarch,kernel,uboot,notices}
+mkdir -p "$out/sources/"{opiarch,kernel,uboot,notices,third-party}
+cp "$work/verified-opi-025/"*.src.tar.gz "$out/sources/third-party/"
+cp "$work/verified-opi-025/SHA256SUMS" "$out/sources/third-party/accepted-inputs.sha256"
 source_archive() {
     local commit=$1 name=$2
     git archive --format=tar --prefix="opiarch-$commit/" "$commit" | gzip -n > "$out/sources/opiarch/$name.tar.gz"

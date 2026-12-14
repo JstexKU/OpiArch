@@ -184,12 +184,14 @@ systemctl --root="$root" enable opiarch-expand.service
 test ! -e "$root/var/lib/opiarch/sd-expanded"
 if [[ "$mode" == engineering ]]; then
     root_commit=$(git -c safe.directory="$repo" rev-parse HEAD)
-    /usr/bin/python3 security/audit-image.py "$root" "$variant" "$output/inventory-audit.json"
+    kernel_policy=engineering
+    if [[ "${OPIARCH_OFFICIAL_ALPHA:-}" == true ]]; then kernel_policy=official-alpha; fi
+    /usr/bin/python3 security/audit-image.py "$root" "$variant" "$output/inventory-audit.json" --kernel-policy "$kernel_policy"
     if [[ -s desktop-package-resolution/advisories.json ]]; then
         python3 security/audit-advisories.py "$output/inventory-audit.json" \
             desktop-package-resolution/advisories.json "$output/advisory-screen.json"
     fi
-    python3 installer/alpha-evidence.py "$variant" "$root_commit" "$output"
+    python3 installer/alpha-evidence.py "$variant" "$root_commit" "$output" "$kernel_policy"
 fi
 sync
 df -B1 "$root" "$root/boot" | tee "$output/usage.txt"

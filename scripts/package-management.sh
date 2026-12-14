@@ -24,7 +24,7 @@ for name in "${packages[@]}"; do
     cp -a --no-preserve=ownership "$repo"/{desktop,config,profiles,docs,branding} "$target/"
     if [[ "$name" == opiarch-management ]]; then
         mkdir "$target/installer"
-        for file in backup-recovery.py migrate-offline-image.sh copy-system.py migration-target.py image-layout.py; do
+        for file in backup-recovery.py migrate-offline-image.sh copy-system.py migration-target.py image-layout.py rebuild-migrated-initramfs.sh; do
             cp "$repo/installer/$file" "$target/installer/$file"
         done
     fi

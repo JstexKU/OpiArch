@@ -57,7 +57,18 @@ def desktop_policy(pkg, variant):
     return findings,evidence
 
 
-def audit(root, variant):
+def kernel_package_findings(names, policy):
+    if policy not in {"engineering", "official-alpha"}:
+        raise ValueError("unsupported image kernel policy")
+    required = {"linux-opiarch", "opiarch-kernel-hooks", "uboot-opiarch",
+                "openssh", "networkmanager"}
+    findings = [] if required <= names else ["MANDATORY_PACKAGE_MISSING"]
+    if policy == "official-alpha" and "linux-aarch64" in names:
+        findings.append("FORBIDDEN_STOCK_KERNEL")
+    return findings
+
+
+def audit(root, variant, kernel_policy="engineering"):
     findings=[]
     def check(ok, code):
         if not ok:
@@ -65,8 +76,7 @@ def audit(root, variant):
     check(root.is_dir(), "ROOT_MISSING")
     pkg=packages(root)
     names={p["name"] for p in pkg}
-    check({"linux-opiarch","linux-aarch64","opiarch-kernel-hooks","uboot-opiarch","openssh","networkmanager"} <= names,
-          "MANDATORY_PACKAGE_MISSING")
+    findings.extend(kernel_package_findings(names, kernel_policy))
     check(variant!="touch" or {"phosh","phoc"} <= names,"TOUCH_PACKAGE_MISSING")
     desktop_findings, desktop_dependencies=desktop_policy(pkg,variant)
     findings.extend(desktop_findings)
@@ -137,7 +147,7 @@ def audit(root, variant):
                     raise
     logs=[p for p in (root/"var/log").rglob("*") if not p.is_symlink() and p.is_file()]
     # Only counts, never read/log credentials or personal contents.
-    return {"schema":1,"variant":variant,"package_count":len(pkg),"packages":pkg,
+    return {"schema":1,"variant":variant,"kernel_policy":kernel_policy,"package_count":len(pkg),"packages":pkg,
             "license_metadata_missing":[p["name"] for p in pkg if not p["licenses"]],
             "default_desktop":default,"desktop_dependencies":desktop_dependencies,"available_session_descriptors":sessions,
             "license_directories":sorted(p.name for p in (root/"usr/share/licenses").iterdir()) if (root/"usr/share/licenses").is_dir() else [],
@@ -152,8 +162,9 @@ def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("root",type=Path);p.add_argument("variant",choices=("base","touch"))
     p.add_argument("output",type=Path)
+    p.add_argument("--kernel-policy", choices=("engineering", "official-alpha"), default="engineering")
     a=p.parse_args()
-    result=audit(a.root,a.variant)
+    result=audit(a.root,a.variant,a.kernel_policy)
     a.output.write_text(json.dumps(result,indent=2,sort_keys=True)+"\n")
     print(json.dumps({k:result[k] for k in ("variant","package_count","license_metadata_missing","nonempty_log_count","default_desktop","desktop_dependencies","available_session_descriptors","blocking_findings")},indent=2))
     print("Inventory produced; release not authorized.")

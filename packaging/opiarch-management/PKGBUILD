@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 pkgname=opiarch-management
 pkgver=0.1.0
-pkgrel=16
+pkgrel=17
 pkgdesc='OpiArch modular management backend and terminal tools'
 arch=('any')
 url='https://github.com/JstexKU/OpiArch'
@@ -27,7 +27,7 @@ package() {
     install -Dm644 desktop/dialogrc "$pkgdir/usr/share/opiarch/dialogrc"
     install -Dm644 profiles/base/packages.json "$pkgdir/usr/share/opiarch/packages.json"
     install -Dm755 desktop/manage-install "$pkgdir/usr/lib/opiarch/manage-install"
-    for file in backup-recovery.py migrate-offline-image.sh copy-system.py migration-target.py image-layout.py; do
+    for file in backup-recovery.py migrate-offline-image.sh copy-system.py migration-target.py image-layout.py rebuild-migrated-initramfs.sh; do
         install -Dm644 "installer/$file" "$pkgdir/usr/lib/opiarch/installer/$file"
     done
     install -Dm644 docs/management.md "$pkgdir/usr/share/doc/opiarch-management/management.md"
