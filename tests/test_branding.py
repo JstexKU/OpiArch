@@ -85,7 +85,9 @@ class Branding(unittest.TestCase):
                     root / "etc/fstab": fstab, boot / "extlinux/extlinux.conf": menu,
                     root / "var/lib/opiarch/setup-complete": "ready",
                     boot / "initramfs-opiarch-splash.img": "splash",
-                    **{boot / name: "boot data" for name in migration.REQUIRED_BOOT},
+                    **{boot / line.split()[1].lstrip("/"): "boot data"
+                       for line in menu.splitlines()
+                       if line.strip().startswith(("LINUX ", "INITRD ", "FDT "))},
                     **{root / "usr/lib/modules" / version / "modules.dep": "modules" for version in
                        ("7.3.8-opiarch-pciefix", "7.3.8-1-aarch64-ARCH")},
                 }
