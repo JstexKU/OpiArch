@@ -1,4 +1,4 @@
-name: OPI-025 recover failed source archive uploads
+name: OPI-025 acquire remaining exact-version upstream source candidates
 on:
   push:
     branches: [opi-025]
@@ -6,41 +6,113 @@ permissions:
   contents: read
   actions: read
 jobs:
-  recover:
+  plan:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [4, 5]
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - name: Fetch accepted source plan
+      - name: Recover missing groups from accepted source archive receipts
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          id=16788009902
-          digest=aefca7ad4d936627d062575d3b9cac6c7b83956af20a0b05ffadeecae2b0ba43
-          gh api "repos/$GITHUB_REPOSITORY/actions/runs/49349797010/artifacts?per_page=100" |
-            jq -e --argjson id "$id" --arg digest "sha256:$digest" '[.artifacts[] | select(.id == $id)] | length == 1 and .[0].digest == $digest and .[0].workflow_run.id == 49349797010 and .[0].workflow_run.head_sha == "7f4b61d83e20dc79f7f54be3976c93c15cd969e3" and .[0].expired == false'
-          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > plan.zip
-          printf '%s  plan.zip\n' "$digest" | sha256sum -c -
-          unzip -q plan.zip -d plan
-      - name: Recover previously downloaded exact source archives
+          mkdir pinned
+          while read -r name id run commit digest; do
+            [[ "$id" =~ ^[0-9]+$ && "$run" =~ ^[0-9]+$ && "$commit" =~ ^[0-9a-f]{40}$ && "$digest" =~ ^[0-9a-f]{64}$ ]]
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/artifacts?per_page=100" |
+              jq -e --argjson id "$id" --argjson run "$run" --arg commit "$commit" --arg digest "sha256:$digest" \
+                '[.artifacts[] | select(.id == $id)] | length == 1 and .[0].digest == $digest and .[0].workflow_run.id == $run and .[0].workflow_run.head_sha == $commit and .[0].expired == false'
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "pinned/$name.zip"
+            printf '%s  %s\n' "$digest" "pinned/$name.zip" | sha256sum -c -
+          done <<'PINS'
+          shard-0 16790725729 49349797010 7f4b61d83e20dc79f7f54be3976c93c15cd969e3 177c7f4c203896754bcb4a5e52fe54d265314a9c4d5922b5c92ed7107c970728
+          shard-2 16790525286 49349797010 7f4b61d83e20dc79f7f54be3976c93c15cd969e3 a361e75e4000403e0a13f4bf7e8e88adcf6c6a4d81ae461a3566bbe715571dec
+          shard-1 16790510820 49349797010 7f4b61d83e20dc79f7f54be3976c93c15cd969e3 52254784012a7bd6b8929f0955bd11fa5669cbdd6a6eaf68f02d908f6a8a6ce5
+          shard-3 16790315932 49349797010 7f4b61d83e20dc79f7f54be3976c93c15cd969e3 1c61bf4e84b045d3fd869e949d93d63c9b9c1474ea31597bdb9d1d7783470bf6
+          plan 16788009902 49349797010 7f4b61d83e20dc79f7f54be3976c93c15cd969e3 aefca7ad4d936627d062575d3b9cac6c7b83956af20a0b05ffadeecae2b0ba43
+          shard-4 16789991496 49350406613 87bacc86acd21f79dc56051bd6daa01ff9ae43e1 eb635a19ec1047e033a899153d7e6a553712417815fc79ce0d89bb85ca44f887
+          shard-5 16789795898 49350406613 87bacc86acd21f79dc56051bd6daa01ff9ae43e1 45bfcc541798faec0216c66f9c106924f7cfba374daab6b588316ef05637a0c4
+          PINS
+          python3 release/license-review/plan-missing-sources.py pinned plan
+          (cd plan; sha256sum -- *.json > SHA256SUMS)
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: opi-025-missing-source-plan-${{ github.sha }}
+          path: plan/
+          retention-days: 90
+          if-no-files-found: error
+  acquire:
+    needs: plan
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 85
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: opi-025-missing-source-plan-${{ github.sha }}
+          path: plan
+      - name: Validate acquisition plan and scripts
+        run: |
+          set -euo pipefail
+          (cd plan; sha256sum -c SHA256SUMS)
+          test "$(jq length plan/missing.json)" = 306
+          bash -n release/license-review/acquire-versioned-worker.sh
+          python3 -m py_compile release/license-review/{acquire-versioned-sources,acquire-sourceballs,plan-missing-sources}.py
+      - name: Import signature-verified Arch Linux ARM
+        run: |
+          set -euo pipefail
+          export GNUPGHOME=$(mktemp -d)
+          key=68B3537F39A313B3E574D06777193F152BDBE6A6
+          gpg --batch --keyserver hkps://keyserver.ubuntu.com --recv-keys "$key"
+          bundle="$RUNNER_TEMP/ArchLinuxARM-aarch64-latest.tar.gz"
+          source=
+          for mirror in https://mirror.ufscar.br/archlinux-arm https://mirror.math.princeton.edu/pub/archlinuxarm; do
+            source="$mirror/os/${bundle##*/}"
+            if curl -fsSL --retry 2 --max-time 240 --proto '=https' --proto-redir '=https' "$source.sig" -o "$bundle.sig" &&
+               curl -fsSL --retry 2 --max-time 240 --proto '=https' --proto-redir '=https' "$source" -o "$bundle"; then break; fi
+            source=
+          done
+          test -n "$source"
+          gpg --batch --status-fd 1 --verify "$bundle.sig" "$bundle" > "$RUNNER_TEMP/rootfs-signature.txt"
+          awk -v fp="$key" '$1=="[GNUPG:]" && $2=="VALIDSIG" && ($3==fp || $NF==fp) {ok=1} END {exit !ok}' "$RUNNER_TEMP/rootfs-signature.txt"
+          docker import --platform linux/arm64 "$bundle" opiarch-source:ci
+      - name: Prepare disposable native ARM64 source acquisition tools
+        run: |
+          set -euo pipefail
+          # Only trusted distribution tools are installed; no project packages
+          # are rebuilt or accepted binaries modified.
+          docker run --name opiarch-source-tools --platform linux/arm64 opiarch-source:ci bash -euc '
+            pacman-key --init
+            pacman-key --populate archlinuxarm
+            pacman -Syu --disable-sandbox-filesystem --noconfirm --needed --ignore linux-aarch64 base-devel git python libarchive
+            printf "\nSRCEXT=.src.tar.gz\n" >> /etc/makepkg.conf
+            useradd --uid 1000 --create-home builder
+            mkdir -p /input /output
+          '
+          docker commit opiarch-source-tools opiarch-source-acquire:ci >/dev/null
+          docker rm opiarch-source-tools
+      - name: Acquire only missing versioned sources in isolated containers
         env:
           SHARD: ${{ matrix.shard }}
         run: |
           set -euo pipefail
-          python3 release/license-review/recover-source-uploads.py plan/source-acquisition-plan.json release/license-review/source-upload-evidence.json sources "$SHARD"
+          python3 release/license-review/acquire-versioned-sources.py \
+            plan/missing.json sources release/license-review/acquire-versioned-worker.sh "$SHARD" 12
           (cd sources; find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS; sha256sum -c SHA256SUMS)
-          jq '{shard,groups,downloaded_bytes,counts:([.results[].status]|group_by(.)|map({status:.[0],count:length}))}' sources/RESULTS.json >> "$GITHUB_STEP_SUMMARY"
+          jq '{shard,groups,processed,downloaded_bytes,counts:([.results[].status]|group_by(.)|map({status:.[0],count:length}))}' sources/RESULTS.json >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
         with:
-          name: opi-025-sourceballs-${{ matrix.shard }}-${{ github.sha }}
+          name: opi-025-versioned-sources-${{ matrix.shard }}-${{ github.sha }}
           path: sources/
           compression-level: 0
           retention-days: 90
-          if-no-files-found: error
+          if-no-files-found: warn

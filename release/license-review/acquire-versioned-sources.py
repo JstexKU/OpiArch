@@ -1,0 +1,182 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-only
+"""Acquire exact-version Arch source candidates for still-unindexed source groups."""
+import hashlib
+import importlib.util
+import json
+import os
+from pathlib import Path, PurePosixPath
+import re
+import shutil
+import stat
+import subprocess
+import sys
+import tarfile
+import tempfile
+import time
+import uuid
+
+SPEC = importlib.util.spec_from_file_location("acquire", Path(__file__).with_name("acquire-sourceballs.py"))
+acquire = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(acquire)
+MAX_SHARD = 1024 * 1024**2
+MAX_RECIPE = 32 * 1024**2
+IMAGE = "opiarch-source-acquire:ci"
+
+def sha(path):
+    with path.open("rb") as f:
+        return hashlib.file_digest(f, "sha256").hexdigest()
+
+def write(path, value):
+    path.write_text(json.dumps(value, indent=2, sort_keys=True) + "\n")
+
+def run(args, log, timeout, **kwargs):
+    try:
+        with log.open("ab") as f:
+            result = subprocess.run(args, stdout=f, stderr=subprocess.STDOUT,
+                                    timeout=timeout, **kwargs)
+        return result.returncode
+    except subprocess.TimeoutExpired:
+        return 124
+
+def recipe_hash(path):
+    with tarfile.open(path, "r:gz") as tf:
+        members = [m for m in tf if m.isfile() and PurePosixPath(m.name).name == "PKGBUILD"
+                   and len(PurePosixPath(m.name).parts) <= 2]
+        if len(members) != 1 or members[0].size > 1048576:
+            raise ValueError("ambiguous source recipe")
+        return hashlib.sha256(tf.extractfile(members[0]).read()).hexdigest()
+
+def regular(path):
+    return stat.S_ISREG(path.lstat().st_mode)
+
+def collect(row, dest, worker, budget, deadline):
+    base, version = row["base"], row["version"]
+    assert acquire.SAFE.fullmatch(base) and acquire.SAFE.fullmatch(version)
+    assert all(acquire.SAFE.fullmatch(p) for p in row["packages"])
+    result = {**row, "status": "RECIPE_TAG_UNAVAILABLE",
+              "corresponding_arm_source_proven": False}
+    dest.mkdir()
+    log = dest / "acquisition.log"
+    if budget <= 0 or time.monotonic() >= deadline:
+        result["status"] = "SHARD_LIMIT"
+        return result
+    origin = f"https://gitlab.archlinux.org/archlinux/packaging/packages/{base}.git"
+    env = {**os.environ, "GIT_TERMINAL_PROMPT": "0", "GIT_CONFIG_NOSYSTEM": "1",
+           "GIT_CONFIG_GLOBAL": "/dev/null"}
+    with tempfile.TemporaryDirectory(prefix="opiarch-source-") as temp:
+        tmp = Path(temp)
+        tree = tmp / "tree"
+        archive = dest / "recipe.tar.gz"
+        tag = None
+        for candidate in dict.fromkeys((version.replace(":", "-"), version.split(":", 1)[-1])):
+            # Tags, not arbitrary default-branch recipes.
+            rc = run(["git", "-c", "protocol.file.allow=never", "clone", "--quiet",
+                      "--no-checkout", "--depth=1", "--single-branch", "--branch", candidate,
+                      origin, str(tree)], log, 45, env=env)
+            if rc == 0:
+                try:
+                    commit = subprocess.check_output(
+                        ["git", "-C", str(tree), "rev-parse", f"refs/tags/{candidate}^{{commit}}"],
+                        stderr=subprocess.DEVNULL, text=True, timeout=10).strip()
+                    head = subprocess.check_output(
+                        ["git", "-C", str(tree), "rev-parse", "HEAD"], text=True, timeout=10).strip()
+                    if commit == head and re.fullmatch(r"[0-9a-f]{40}", commit):
+                        tag = candidate
+                        break
+                except (subprocess.SubprocessError, OSError):
+                    pass
+            shutil.rmtree(tree, ignore_errors=True)
+        if tag is None:
+            return result
+        rc = run(["git", "-C", str(tree), "archive", "--format=tar.gz", "-o", str(archive), commit],
+                 log, 30, env=env)
+        if rc or not archive.is_file() or archive.stat().st_size > MAX_RECIPE:
+            archive.unlink(missing_ok=True)
+            result["status"] = "RECIPE_ARCHIVE_ERROR"
+            return result
+        try:
+            digest = recipe_hash(archive)
+        except (ValueError, tarfile.TarError, OSError) as exc:
+            result.update(status="RECIPE_ARCHIVE_ERROR", error=str(exc))
+            return result
+        result.update(recipe_url=origin, recipe_tag=tag, recipe_commit=commit,
+                      recipe_sha256=digest, recipe_archive_sha256=sha(archive))
+        # The container sees a single read-only recipe and disposable output only.
+        # No token, checkout, Docker socket, host devices, or accepted source kit.
+        payload = tmp / "output"
+        payload.mkdir(mode=0o777)
+        payload.chmod(0o777)
+        container = "opiarch-src-" + uuid.uuid4().hex
+        timeout = min(210, max(1, int(deadline - time.monotonic())))
+        try:
+            rc = run(["docker", "run", "--rm", "--name", container, "--platform", "linux/arm64",
+                      "--user", "1000:1000", "--cap-drop", "ALL",
+                      "--security-opt", "no-new-privileges", "--read-only",
+                      "--memory", "4g", "--cpus", "2", "--pids-limit", "192",
+                      "--tmpfs", "/tmp:rw,nosuid,nodev,mode=1777,size=3g",
+                      "--mount", f"type=bind,source={archive.resolve()},target=/input/recipe.tar.gz,readonly",
+                      "--mount", f"type=bind,source={worker},target=/worker.sh,readonly",
+                      "--mount", f"type=bind,source={payload},target=/output",
+                      IMAGE, "/usr/bin/bash", "/worker.sh", base, version, ",".join(row["packages"])],
+                     log, timeout)
+        finally:
+            subprocess.run(["docker", "rm", "-f", container],
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False, timeout=15)
+        result["source_command_exit"] = rc
+        entries = list(payload.iterdir())
+        if any(not regular(p) for p in entries):
+            result["status"] = "UNEXPECTED_OUTPUT"
+            return result
+        info = payload / "SRCINFO"
+        if info.exists() and info.stat().st_size <= 1048576:
+            shutil.copyfile(info, dest / "SRCINFO")
+        if rc:
+            result["status"] = {41: "RECIPE_IDENTITY_MISMATCH", 124: "SOURCE_TIMEOUT"}.get(rc, "SOURCE_ACQUISITION_FAILED")
+            return result
+        sources = [p for p in entries if p.name.endswith(".src.tar.gz")]
+        if len(sources) != 1 or len(entries) != 2 or not info.is_file():
+            result["status"] = "UNEXPECTED_SOURCE_ARCHIVE"
+            return result
+        source, = sources
+        size = source.stat().st_size
+        if not 0 < size <= min(acquire.MAX_ONE, budget):
+            result["status"] = "SOURCE_SIZE_LIMIT"
+            return result
+        try:
+            detail = acquire.inspect(source, base, version)
+            if detail["recipe_sha256"] != digest or detail["metadata"] != "SRCINFO_MATCH":
+                raise ValueError("source archive recipe or version differs")
+            name = f"{base}-{version.replace(':', '_epoch_')}.src.tar.gz"
+            shutil.copyfile(source, dest / name)
+            result.update(detail, status="VERSIONED_SOURCE_ARCHIVE_OBTAINED_REVIEW_REQUIRED",
+                          filename=name, original_filename=source.name, bytes=size,
+                          sha256=sha(dest / name))
+        except (ValueError, OSError, tarfile.TarError, UnicodeError) as exc:
+            result.update(status="SOURCE_ARCHIVE_REVIEW_ERROR", error=str(exc))
+        return result
+
+def main():
+    plan, out, worker = map(Path, sys.argv[1:4])
+    shard, count = map(int, sys.argv[4:])
+    assert count == 12 and 0 <= shard < count
+    rows = json.loads(plan.read_text())[shard::count]
+    out = out.resolve()
+    out.mkdir()
+    worker = worker.resolve()
+    used, results = 0, []
+    deadline = time.monotonic() + 65 * 60
+    for i, row in enumerate(rows):
+        dest = out / f"{i:03d}-{row['base']}"
+        result = collect(row, dest, worker, MAX_SHARD - used, deadline)
+        used += result.get("bytes", 0)
+        write(dest / "result.json", result)
+        results.append(result)
+        print(json.dumps(result, sort_keys=True), flush=True)
+        write(out / "RESULTS.json", {"shard": shard, "shards": count, "groups": len(rows),
+              "processed": len(results), "downloaded_bytes": used, "results": results,
+              "source_review_complete": False, "release_approved": False})
+    assert len(results) == len(rows)
+
+if __name__ == "__main__":
+    main()
