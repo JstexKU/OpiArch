@@ -42,7 +42,7 @@ def evidence(variant, commit, output):
              "repository-databases.sha256", "kernel-input-provenance.json", "inventory-audit.json")
     if (output / "advisory-screen.json").is_file():
         files += ("advisory-screen.json",)
-    return {"schema": 1, "version": freeze["version"], "variant": variant, "source_commit": commit,
+    return {"schema": 1, "version": freeze["version"], "candidate": freeze["candidate"], "variant": variant, "source_commit": commit,
             "freeze_sha256": sha(freeze_path), "visibility": visibility, "gates": freeze["gates"],
             "restic": restic, "evidence": {name: sha(output / name) for name in files}}
 

@@ -57,7 +57,11 @@ echo test-only > "$root/etc/machine-id"
 ru=$(blkid -s UUID -o value "${loop}p2")
 bu=$(blkid -s UUID -o value "${loop}p1")
 python3 installer/image-layout.py configs "$ru" "$bu" "$work/config" --splash
-install -m 644 "$work/config/fstab" "$root/etc/fstab"
+# Exercise an equivalent fstab from a configured user installation.
+{
+    printf '%s\n' '# Edited stock mount table'
+    grep '^UUID=' "$work/config/fstab" | tac | sed -e 's/subvol=@/subvol=\/@/' -e 's/umask=0077/umask=77/'
+} > "$root/etc/fstab"
 install -Dm 644 "$work/config/extlinux.conf" "$boot/extlinux/extlinux.conf"
 printf 'LABEL recovery-%s\n  APPEND root=UUID=%s rootflags=subvol=@opiarch-restore-%s rw\n' \
     "$id" "$ru" "$id" >> "$boot/extlinux/extlinux.conf"

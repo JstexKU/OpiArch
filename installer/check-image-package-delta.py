@@ -10,8 +10,8 @@ REQUIRED = {"kitty-terminfo", "ncurses", "kbd", "fastfetch", "pacman-contrib", "
 TOUCH = set((Path(__file__).resolve().parents[1] / "profiles/touch/packages.txt").read_text().split()) | {"plymouth"}
 BOOT = {"linux-opiarch": "7.3.8-2", "uboot-opiarch": "2026.01-3",
         "linux-aarch64": "7.3.8-1", "opiarch-kernel-hooks": "1-1"}
-LOCAL = {"opiarch-management": "0.1.0-14", "opiarch-branding": "0.1.0-7"}
-FRONTEND = {"opiarch-control-center": "0.1.0-12"}
+LOCAL = {"opiarch-management": "0.1.0-15", "opiarch-branding": "0.1.0-7"}
+FRONTEND = {"opiarch-control-center": "0.1.0-13"}
 PRIVATE_FIRMWARE = {"opiarch-firmware-ap6256": "0.1.d1d1061dc4275766-1"}
 
 

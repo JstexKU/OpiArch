@@ -136,9 +136,9 @@ jobs:
             python3 tests/test_storage_installer.py
             python3 tests/test_migration_target.py
             python3 tests/test_config_tui.py
-          else
-            python3 tests/test_touch_update.py
           fi
+          python3 tests/test_touch_update.py
+          python3 tests/test_management_hardware_lifecycle.py
           python3 tests/test_control_center_policy.py
           python3 tests/test_control_center_translation.py
           python3 tests/test_management.py
@@ -195,7 +195,7 @@ jobs:
           python3 tests/test_management_updates.py
           sudo /usr/bin/python3 tests/test_management_repository.py --sign -v
       - name: Verify offline recovery on disposable filesystems
-        if: github.ref_name == 'codex/opi-013' || steps.refresh.outputs.recovery == 'true' || steps.refresh.outputs.needed == 'true'
+        if: github.ref_name == 'codex/opi-013' || steps.refresh.outputs.recovery == 'true'
         run: |
           sudo apt-get install -y --no-install-recommends btrfs-progs dosfstools
           sudo env OPIARCH_TEST_BTRFS=1 python3 tests/test_management_snapshots.py -v

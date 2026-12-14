@@ -175,3 +175,7 @@ OPI-019 adds encrypted Restic repositories and prepares new offline images from 
 ## Alpha 0.1.0-alpha.1
 
 OPI-020 freezes the feature set. See the [release notes](RELEASE_NOTES.md) and [acceptance checklist](docs/alpha-acceptance.md) for current status. Older engineering images are historical results or reuse inputs.
+
+### OPI-022 final Alpha fixes
+
+Only the accepted RTC, display, dialog and offline recovery defects are in scope. OPI-023 is the separate publication step. Recovery Kit remains experimental.

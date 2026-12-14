@@ -159,7 +159,7 @@ sgdisk --verify "$dst"
 uboot="$st/@/usr/share/opiarch/uboot/u-boot-rockchip.bin"
 test -f "$uboot"
 uboot_bytes=$(stat -c %s "$uboot")
-python3 installer/image-layout.py layout 5 "$uboot_bytes"
+python3 installer/image-layout.py layout "$size" "$uboot_bytes" --boot-mib "$boot_mib"
 if [[ "$medium" == emmc || "$medium" == sd ]]; then
     if [[ -f bootloader/opiarch-boot.py ]]; then
         python3 -I bootloader/opiarch-boot.py check "$st/@/usr/share/opiarch/uboot" --medium sd-emmc

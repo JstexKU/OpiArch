@@ -17,16 +17,24 @@ PATCH_DTB = "/dtbs/rockchip/rk3566-orangepi-3b-v2.1-pciefix.dtb"
 STOCK_DTB = "/dtbs/rockchip/rk3566-orangepi-3b-v2.1.dtb"
 
 
-def layout(size_gib, uboot_size):
-    if size_gib not in (5, 8, 12):
-        raise ValueError("unsupported candidate image size")
+def layout(size_gib, uboot_size, *, boot_mib=None):
+    if boot_mib is None:
+        if size_gib not in (5, 8, 12):
+            raise ValueError("unsupported candidate image size")
+        boot_bytes = BOOT_SIZE
+    else:
+        if not (1 <= size_gib <= 999 and 512 <= boot_mib <= 4096
+                and size_gib * 1024 > boot_mib + 16 + 1024):
+            raise ValueError("unsupported offline image geometry")
+        boot_bytes = boot_mib * MIB
     if not 0 < uboot_size <= BOOT_START - UBOOT_OFFSET:
         raise ValueError("U-Boot overlaps boot partition")
+    root_start = (BOOT_START + boot_bytes) // SECTOR
     return {"bytes": size_gib * 1024**3, "sector_bytes": SECTOR,
             "uboot_offset": UBOOT_OFFSET, "uboot_bytes": uboot_size,
             "boot_start": BOOT_START // SECTOR,
-            "boot_end": (BOOT_START + BOOT_SIZE) // SECTOR - 1,
-            "root_start": (BOOT_START + BOOT_SIZE) // SECTOR}
+            "boot_end": root_start - 1,
+            "root_start": root_start}
 
 
 def configs(root_uuid, boot_uuid, splash=False):
@@ -64,6 +72,7 @@ def main():
     p = sub.add_parser("layout")
     p.add_argument("gib", type=int)
     p.add_argument("uboot_bytes", type=int)
+    p.add_argument("--boot-mib", type=int, help="FAT32 size for offline recovery images")
     c = sub.add_parser("configs")
     c.add_argument("root_uuid")
     c.add_argument("boot_uuid")
@@ -71,7 +80,7 @@ def main():
     c.add_argument("--splash", action="store_true")
     args = parser.parse_args()
     if args.command == "layout":
-        print(json.dumps(layout(args.gib, args.uboot_bytes)))
+        print(json.dumps(layout(args.gib, args.uboot_bytes, boot_mib=args.boot_mib)))
     else:
         fstab, extlinux = configs(args.root_uuid, args.boot_uuid, args.splash)
         args.output.mkdir(exist_ok=True, parents=True)

@@ -56,6 +56,9 @@ RU = {
     "Main display": "Основной дисплей",
     "Import EDID profile": "Импортировать профиль EDID", "EDID profile saved.": "Профиль EDID сохранён.",
     "Use EDID at startup": "Использовать EDID при загрузке",
+    "OK": "ОК",
+    "Restart, then remove the startup EDID again to free its unused boot files.": "Перезагрузите систему, затем повторите удаление EDID, чтобы освободить место на загрузочном разделе.",
+    "Startup EDID removed.": "Подмена EDID удалена.",
     "Remove startup EDID": "Отменить подмену EDID при загрузке",
     "Apply reviewed startup EDID change?": "Применить проверенное изменение EDID при загрузке?",
     "Restart to use the selected startup EDID.": "Перезапустите устройство, чтобы применить настройку EDID.",
@@ -983,6 +986,11 @@ class App(Adw.Application):
 
     def dialog(self, heading=None, body=None, content=None):
         dialog = Adw.MessageDialog(transient_for=self.window, heading=heading, heading_use_markup=False)
+        # Style only the outer window; focused buttons and editors keep their native indicators.
+        frame = Gtk.CssProvider()
+        frame.load_from_data(b"window.opiarch-dialog:focus { outline-style: none; }")
+        dialog.add_css_class("opiarch-dialog")
+        dialog.get_style_context().add_provider(frame, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
         if body or content is not None:
             box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
             if body:
@@ -999,7 +1007,8 @@ class App(Adw.Application):
 
     def notice(self, text):
         dialog = self.dialog(body=text)
-        dialog.add_response("close", self.tr("Back"))
+        dialog.add_response("close", self.tr("OK"))
+        dialog.set_default_response("close")
         dialog.set_close_response("close")
         dialog.present()
 
@@ -1035,9 +1044,9 @@ class App(Adw.Application):
                 row.add_row(Adw.ActionRow(title=resolution,
                                           subtitle=tr("Current mode") if mode["current"] else ""))
             if monitor["active"] and monitor["modes"]:
-                change = Gtk.Button(label=tr("Configure display"))
+                change = Gtk.Button(label=tr("Configure display"), valign=Gtk.Align.CENTER)
                 change.connect("clicked", lambda _, m=monitor: self.configure_monitor(m))
-                row.add_row(change)
+                row.add_suffix(change)
             download = Gtk.Button(label=tr("Export current EDID"))
             download.connect("clicked", lambda _, m=monitor: self.select_file(True, lambda path: self.query(
                 ["appearance", "export-edid", "--device", m["connector"], "--output", path],
@@ -1082,7 +1091,14 @@ class App(Adw.Application):
             self.prompt("Apply reviewed startup EDID change?", self.format_data(details), apply)
         def finished(data, error):
             self.set_busy(False)
-            self.notice(self.tr("Restart to use the selected startup EDID.") if data else error)
+            if not data:
+                self.notice(error)
+            elif data.get("cleanup_pending"):
+                self.notice(self.tr("Restart, then remove the startup EDID again to free its unused boot files."))
+            elif data.get("requires_reboot"):
+                self.notice(self.tr("Restart to use the selected startup EDID."))
+            else:
+                self.notice(self.tr("Startup EDID removed."))
         self.query(["appearance", "plan-boot-edid", *args], reviewed)
 
     def configure_monitor(self, monitor):
@@ -1093,12 +1109,16 @@ class App(Adw.Application):
             f'{item["width"]} × {item["height"]} · {item["refresh_hz"]:.2f} Hz' for item in modes])
         mode.set_selected(next((index for index, item in enumerate(modes) if item["current"]), 0))
         scale = Gtk.DropDown()
+        previous_scales = []
         def scales(*_):
             item = modes[mode.get_selected()]
             values = item["scales"]
+            index = scale.get_selected()
+            selected = previous_scales[index] if index < len(previous_scales) else monitor["scale"]
             scale.set_model(Gtk.StringList.new([f"{value:g}×" for value in values]))
-            selected = monitor["scale"] if monitor["scale"] in values else item["preferred_scale"]
-            scale.set_selected(values.index(selected) if selected in values else 0)
+            if values:
+                scale.set_selected(values.index(selected) if selected in values else values.index(min(values)))
+            previous_scales[:] = values
         mode.connect("notify::selected", scales)
         scales()
         directions = ["Normal", "Rotated right", "Upside down", "Rotated left"]

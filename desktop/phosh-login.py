@@ -66,10 +66,39 @@ def handoff(action):
         consumed.unlink(missing_ok=True)
 
 
+def normalize_display():
+    # Phosh registers DisplayConfig after its shell starts. Repair a stale
+    # scale in this session only, leaving the user's saved configuration intact.
+    sys.path.insert(0, "/usr/lib/opiarch")
+    from management import display, monitor_config
+    from management.core import Error
+
+    deadline = time.monotonic() + 8
+    while time.monotonic() < deadline:
+        try:
+            gio, state = display.display_state()
+        except Error:
+            time.sleep(0.25)
+            continue
+        try:
+            monitor_config.normalize_current(gio, state)
+        except (Error, StopIteration, KeyError, ValueError):
+            pass
+        return
+
+
 if __name__ == "__main__":
     if sys.argv[1:] == ["record"]:
         handoff("record")
+    elif sys.argv[1:] == ["normalize-display"] and os.getuid() != 0:
+        normalize_display()
     elif sys.argv[1:] == ["shell"]:
+        if os.getuid() != 0:
+            try:
+                subprocess.Popen([sys.executable, "-I", __file__, "normalize-display"],
+                                 stdin=subprocess.DEVNULL)
+            except OSError:
+                pass
         os.execv(SHELL, [SHELL, *(["--unlocked"] if handoff("shell") else [])])
     else:
         sys.exit(2)

@@ -112,6 +112,45 @@ def menu_for(config, old_root, old_boot, new_root, new_boot):
     return old_fstab, new_fstab, new_menu
 
 
+def validate_fstab(data, template):
+    """Match only the stock mount roles and mount semantics."""
+    def rows(content):
+        result = {}
+        for raw in content.splitlines():
+            line = re.split(r"\s+#", raw, maxsplit=1)[0].strip()
+            if not line or line.startswith("#"):
+                continue
+            fields = line.split()
+            if not 4 <= len(fields) <= 6:
+                raise ValueError("invalid fstab row")
+            device, target, filesystem, options, *checks = fields
+            if target in result or not re.fullmatch(r"UUID=[A-Fa-f0-9-]+", device):
+                raise ValueError("unexpected fstab mount source or duplicate mount point")
+            modes = options.split(",")
+            keys = [mode.split("=", 1)[0] for mode in modes]
+            if len(keys) != len(set(keys)) or not all(keys):
+                raise ValueError("duplicate or empty fstab option")
+            modes = [("subvol=" + mode.removeprefix("subvol=/") if mode.startswith("subvol=/@") else
+                      "umask=" + mode[6:].zfill(4) if re.fullmatch(r"umask=[0-7]{1,4}", mode) else mode)
+                     for mode in modes]
+            if "defaults" in modes:
+                modes.remove("defaults")
+            if "rw" not in modes and "ro" not in modes:
+                modes.append("rw")
+            for index in range(len(checks), 2):
+                checks.append("0")
+            if any(not match.isascii() or not match.isdecimal() for match in checks):
+                raise ValueError("invalid fstab check fields")
+            result[target] = (device.lower(), filesystem, frozenset(modes), tuple(map(int, checks)))
+        return result
+
+    try:
+        if len(data) > 32768 or "\x00" in data or rows(data) != rows(template):
+            raise ValueError("mounts differ from the stock layout")
+    except ValueError as exc:
+        raise ValueError(f"custom source fstab requires manual review ({exc})") from None
+
+
 def boot_release(archive, root, kernel):
     listing = run("lsinitcpio", "-l", str(archive))
     releases = set(re.findall(r"(?:^|\s)(?:usr/)?lib/modules/([a-zA-Z0-9_.+-]+)(?:/|\s|$)", listing, re.M))
@@ -162,8 +201,7 @@ def finalize(top, boot, medium, source_root_uuid, source_boot_uuid, *, configure
         raise ValueError("unsafe boot configuration")
     old_fstab, new_fstab, new_extlinux = menu_for(extlinux.read_text(), source_root_uuid, source_boot_uuid,
                                                 root_uuid, boot_uuid)
-    if fstab.read_text() != old_fstab:
-        raise ValueError("custom source fstab requires manual review")
+    validate_fstab(fstab.read_text(), old_fstab)
     archives = set()
     kernel_path = None
     for key, name in re.findall(r"(?m)^  (LINUX|INITRD|FDT) /([a-zA-Z0-9./_-]+)$", new_extlinux):

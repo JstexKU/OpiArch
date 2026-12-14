@@ -25,5 +25,10 @@
     "spi_write": false,
     "ap6256_public_distribution": false
   },
-  "history": "history/alpha-inputs-opi008.json"
+  "history": "history/alpha-inputs-opi008.json",
+  "candidate": "OPI-022",
+  "accepted_predecessor": {
+    "commit": "428c8a38b2694de200a3951765dcaadfec4f114f",
+    "run": 49146414668
+  }
 }

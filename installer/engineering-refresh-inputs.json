@@ -16,5 +16,10 @@
   "source_run": 48981522411,
   "refresh_public_ci": true,
   "purpose": "reuse inputs only; OPI-015 images are not the Alpha candidate",
-  "feature_freeze": "OPI-020"
+  "feature_freeze": "OPI-020",
+  "candidate": "OPI-022",
+  "accepted_predecessor": {
+    "commit": "428c8a38b2694de200a3951765dcaadfec4f114f",
+    "run": 49146414668
+  }
 }

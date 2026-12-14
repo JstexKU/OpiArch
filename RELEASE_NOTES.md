@@ -17,3 +17,9 @@ The frozen features include first-boot setup, the bilingual Control Center, full
 Public candidates exclude the private AP6256 package while its redistribution rights are unresolved. Ethernet is the installation path. Wi-Fi and Bluetooth on AP6256 require the owner-provided package where its local use is permitted. Installing that package alone cannot establish that the Wi-Fi association regression is fixed.
 
 See the [installation guide](docs/installation.md), [known hardware limits](docs/hardware-integration.md), [compact update](docs/touch-update.md), [recovery and backups](docs/backup.md), and [acceptance checklist](docs/alpha-acceptance.md).
+
+## OPI-022 acceptance
+
+Confirm that the RTC timer starts after a signed upgrade and that manual UTC synchronization succeeds after NTP. Cold-power retention still needs physical evidence. On MPI7002 verify 1024×600, a supported scale, keyboard access in GDM, unlock in Phosh and the display action on the monitor row. Clear EDID after applying it, then repeat clear after reboot if the old archive was still active. Any referenced boot files stay in place.
+
+Recovery Kit now accepts equivalent stock mount rows with reordered rows and options, spacing and comments. Unsupported mount sources, extra mounts and changed mount semantics still require review. The archived fstab difference is unconfirmed. Keep restored SD boot experimental and outside the Alpha gate. AP6256 is available through the existing [private package procedure](docs/touch-update.md).

@@ -34,6 +34,26 @@ def state_rows(state):
     return rows, properties.get("layout-mode")
 
 
+def compatible_scale(scale, supported):
+    if not supported or any(type(value) not in (int, float) or not math.isfinite(value) or value <= 0
+                            for value in supported):
+        raise Error("UNSUPPORTED")
+    return scale if scale in supported else min(supported)
+
+
+def normalize_current(gio, state):
+    current, layout_mode = state_rows(state)
+    if len(current) != 1 or len(current[0][-1]) != 1:
+        return
+    name, mode_id = current[0][-1][0]
+    supported = next(mode[5] for spec, modes, _ in state[1] for mode in modes
+                     if spec[0] == name and mode[0] == mode_id)
+    if current[0][2] not in supported:
+        current[0][2] = compatible_scale(current[0][2], supported)
+        send(gio, state[0], 0, current, layout_mode)
+        send(gio, state[0], 1, current, layout_mode)
+
+
 def proposed(state, settings):
     current, layout_mode = state_rows(state)
     if not isinstance(settings, dict) or not settings or len(settings) > 16:
@@ -57,7 +77,11 @@ def proposed(state, settings):
             mode = params.get("mode", old_mode)
             x, y, scale, rotation = (params.get(k, v) for k, v in zip(
                 ("x", "y", "scale", "rotation"), (x, y, scale, rotation)))
-            if (not isinstance(mode, str) or mode not in modes[name] or type(scale) not in (int, float)
+            if not isinstance(mode, str) or mode not in modes[name]:
+                raise Error("INVALID_ARGUMENT")
+            if "scale" not in params:
+                scale = compatible_scale(scale, modes[name][mode])
+            if (type(scale) not in (int, float)
                     or not math.isfinite(scale) or scale not in modes[name][mode]
                     or any(type(axis) is not int or not -32768 <= axis <= 32768 for axis in (x, y))
                     or type(rotation) is not int or not 0 <= rotation < 8):

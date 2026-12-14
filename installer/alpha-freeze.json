@@ -20,8 +20,8 @@
     "opiarch-kernel-hooks": "1-1",
     "uboot-opiarch": "2026.01-3",
     "opiarch-branding": "0.1.0-7",
-    "opiarch-management": "0.1.0-14",
-    "opiarch-control-center": "0.1.0-12"
+    "opiarch-management": "0.1.0-15",
+    "opiarch-control-center": "0.1.0-13"
   },
   "minimum_restic": "0.20.0",
   "gates": {
@@ -31,5 +31,10 @@
     "spi_write": false,
     "ap6256_public_distribution": false
   },
-  "previous_tui_freeze": "history/tui-freeze-opi010.json"
+  "previous_tui_freeze": "history/tui-freeze-opi010.json",
+  "candidate": "OPI-022",
+  "accepted_predecessor": {
+    "commit": "428c8a38b2694de200a3951765dcaadfec4f114f",
+    "run": 49146414668
+  }
 }

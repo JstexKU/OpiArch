@@ -42,6 +42,7 @@ for unit in ("opiarch-snapshot.service", "opiarch-snapshot.timer", "opiarch-perf
 assert not Path("/etc/systemd/system/timers.target.wants/opiarch-snapshot.timer").exists()
 assert not Path("/etc/opiarch/performance.json").exists()
 assert not Path("/etc/opiarch/backup.json").exists()
+assert Path("/etc/systemd/system/timers.target.wants/opiarch-rtc-sync.timer").is_symlink()
 assert not Path("/etc/systemd/system/timers.target.wants/opiarch-backup.timer").exists()
 backup.require_restic()
 assert performance.config()["profile"] == "balanced"

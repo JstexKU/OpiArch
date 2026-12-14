@@ -44,7 +44,7 @@ def gdm_keyboard(data):
 
         this.height = Math.clamp(this.height, minHeight, monitor.height / 2);"""
     compact = """        if (Main.sessionMode.isGreeter && monitor.height <= 600) {
-            const preferred = Math.floor(monitor.height * 0.46);
+            const preferred = Math.floor(monitor.height * (monitor.height < 480 ? 0.37 : 0.42));
             this.height = Math.min(Math.max(preferred, minHeight), Math.floor(monitor.height / 2));
             return;
         }
@@ -70,6 +70,31 @@ def phosh_unlock(data):
             if prop is None:
                 raise ValueError("Unknown Phosh unlock spacing")
             prop.text = value
+    # Keep box_unlock as the carousel page, which the shell identifies by
+    # widget pointer. Scroll its contents so submit stays reachable with OSK.
+    unlock = root.find(".//object[@id='box_unlock']")
+    scroller = ET.Element("object", {"class": "GtkScrolledWindow"})
+    inner = ET.Element("object", {"class": "GtkBox"})
+
+    def property_of(widget, name, value):
+        prop = widget.find(f"./property[@name='{name}']")
+        if prop is None:
+            prop = ET.SubElement(widget, "property", {"name": name})
+        prop.text = value
+
+    for name, value in {"visible": "1", "vexpand": "1", "hscrollbar-policy": "never",
+                        "vscrollbar-policy": "automatic"}.items():
+        property_of(scroller, name, value)
+    for name, value in {"visible": "1", "orientation": "vertical", "spacing": "6",
+                        "halign": "center", "valign": "center"}.items():
+        property_of(inner, name, value)
+    for child in list(unlock.findall("child")):
+        unlock.remove(child)
+        inner.append(child)
+    property_of(unlock, "valign", "fill")
+    property_of(unlock, "halign", "fill")
+    ET.SubElement(scroller, "child").append(inner)
+    ET.SubElement(unlock, "child").append(scroller)
     return ET.tostring(root, encoding="utf-8", xml_declaration=True)
 
 

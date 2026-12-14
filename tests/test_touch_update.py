@@ -46,6 +46,7 @@ class TouchUpdate(unittest.TestCase):
         root = ET.fromstring(KEYBOARDS["phosh_unlock"](fixture))
         self.assertEqual(root.find(".//object[@id='box_unlock']/property[@name='margin-top']").text, "16")
         self.assertEqual(root.find(".//object[@id='submit']/signal").get("handler"), "submit_cb")
+        self.assertIsNotNone(root.find(".//object[@id='box_unlock']/child/object[@class='GtkScrolledWindow']"))
         with self.assertRaises(ValueError):
             KEYBOARDS["phosh_unlock"](b"<interface/>")
 
@@ -95,6 +96,7 @@ class TouchUpdate(unittest.TestCase):
             with patch.object(snapshots, "BOOT", boot), patch.object(snapshots, "layout", return_value=IDENTITY), \
                  patch.object(snapshots, "lock", side_effect=nullcontext), \
                  patch.object(snapshots, "pacman_idle", side_effect=nullcontext), \
+                 patch.object(boot_edid.external_backup, "guard", return_value=nullcontext()), \
                  patch.object(snapshots, "trusted", side_effect=lambda path, **_: path), \
                  patch.object(snapshots, "boot_bundle", return_value=(ENTRY, "test-kernel", {})), \
                  patch.object(boot_edid.os, "geteuid", return_value=0), \
@@ -113,6 +115,43 @@ class TouchUpdate(unittest.TestCase):
                 self.assertEqual(config.read_text(), ORIGINAL)
                 self.assertEqual((boot / "initramfs-opiarch-pciefix.img").read_bytes(), b"known-good")
                 self.assertEqual(list((folder / "edid").iterdir()), [])
+
+    def test_cleanup_waits_for_running_kernel_and_other_boot_references(self):
+        import json
+        with tempfile.TemporaryDirectory() as work:
+            folder = Path(work)
+            boot = folder / "boot"
+            (boot / "extlinux").mkdir(parents=True)
+            (boot / "opiarch-edid").mkdir()
+            (boot / "extlinux/extlinux.conf").write_text(ORIGINAL)
+            checksum = "a" * 64
+            changed, record = boot_edid.stage_entry(ORIGINAL, ENTRY, "HDMI-A-1", checksum)
+            initrd = boot / record["initrd"].lstrip("/")
+            initrd.write_bytes(b"fixture")
+            record["initrd_sha256"] = snapshots.file_digest(initrd)
+            state = boot / "opiarch-edid/state.json"
+            state.write_text(json.dumps(record))
+            latest = boot / "extlinux/extlinux.before-edid"
+            latest.write_text(changed)
+            point = boot / "opiarch-recovery/test"
+            point.mkdir(parents=True)
+            reference = point / "extlinux.before"
+            cmdline = folder / "cmdline"
+            with patch.object(boot_edid, "CMDLINE", cmdline), \
+                    patch.object(snapshots, "trusted", side_effect=lambda path, **_: path):
+                cmdline.write_text("rw " + checksum)
+                self.assertFalse(boot_edid.cleanup(boot, ORIGINAL))
+                cmdline.write_text("rootflags=subvol=@ rw")
+                reference.write_text(changed)
+                self.assertFalse(boot_edid.cleanup(boot, ORIGINAL))
+                reference.unlink()
+                initrd.write_bytes(b"not the recorded file")
+                self.assertFalse(boot_edid.cleanup(boot, ORIGINAL))
+                initrd.write_bytes(b"fixture")
+                self.assertTrue(boot_edid.cleanup(boot, ORIGINAL))
+            self.assertEqual(latest.read_text(), ORIGINAL)
+            self.assertFalse(initrd.exists())
+            self.assertFalse(state.exists())
 
     def test_build_verifies_edid_and_release_before_changing_default(self):
         with tempfile.TemporaryDirectory() as work:
@@ -141,6 +180,7 @@ class TouchUpdate(unittest.TestCase):
             with patch.object(snapshots, "BOOT", boot), patch.object(snapshots, "layout", return_value=IDENTITY), \
                  patch.object(snapshots, "lock", side_effect=nullcontext), \
                  patch.object(snapshots, "pacman_idle", side_effect=nullcontext), \
+                 patch.object(boot_edid.external_backup, "guard", return_value=nullcontext()), \
                  patch.object(snapshots, "trusted", side_effect=lambda path, **_: path), \
                  patch.object(snapshots, "boot_bundle", return_value=(ENTRY, "test-kernel", {})), \
                  patch.object(boot_edid.os, "geteuid", return_value=0), \
@@ -152,8 +192,12 @@ class TouchUpdate(unittest.TestCase):
                 self.assertEqual(boot_edid.run("set", "HDMI-A-1", data, plan["plan_token"])["default"], "opiarch-edid")
                 self.assertEqual((boot / "extlinux/extlinux.before-edid").read_text(), ORIGINAL)
                 self.assertEqual((boot / "opiarch-edid" / (checksum + ".img")).read_bytes(), b"verified initramfs fixture")
-                restore = boot_edid.run("clear")
-                self.assertEqual(boot_edid.run("clear", token=restore["plan_token"])["default"], "pciefix")
+                with patch.object(boot_edid, "text", return_value="rootflags=subvol=@ rw"):
+                    restore = boot_edid.run("clear")
+                    result = boot_edid.run("clear", token=restore["plan_token"])
+                self.assertFalse(result["cleanup_pending"])
+                self.assertFalse((boot / "opiarch-edid" / (checksum + ".img")).exists())
+                self.assertEqual(result["default"], "pciefix")
                 self.assertEqual(config.read_text(), ORIGINAL)
                 self.assertEqual((boot / "initramfs-opiarch-pciefix.img").read_bytes(), b"known-good")
 

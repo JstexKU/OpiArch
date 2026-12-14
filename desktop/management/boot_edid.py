@@ -10,9 +10,11 @@ import tempfile
 
 from . import backup as external_backup
 from . import edid, recovery, snapshots as s
-from .core import Error, command, digest, localized, require_token
+from .core import Error, command, digest, localized, require_token, text
 
 LABEL = "opiarch-edid"
+CMDLINE = Path("/proc/cmdline")
+MANAGED_INITRD = re.compile(r"/opiarch-edid/([a-f0-9]{64})\.img")
 FIRMWARE_DIR = Path("/usr/lib/firmware/edid")
 STANDARD_CONFIG = Path("/etc/mkinitcpio.conf")
 SPLASH_CONFIG = Path("/usr/share/opiarch/branding/opiarch-mkinitcpio.conf")
@@ -21,6 +23,8 @@ DETAILS = {
                   "Проверьте исходные записи Extlinux и действующую подмену EDID."),
     "EDID_DISPLAY": ("The override does not match the connected monitor.",
                      "Подмена EDID не соответствует подключённому монитору."),
+    "EDID_CLEANUP": ("Restart and clear the previous startup EDID before installing another override.",
+                     "Перезагрузите систему и удалите предыдущую подмену EDID перед установкой новой."),
     "EDID_BUILD": ("The replacement initramfs could not be built and verified.",
                    "Не удалось создать и проверить отдельный initramfs."),
 }
@@ -30,18 +34,24 @@ def fail(reason):
     raise Error("PRECONDITION_FAILED", reason, localized(*DETAILS[reason]))
 
 
-def original_config(root, config):
-    directory = root / "opiarch-edid"
-    if directory.is_symlink() or not directory.is_dir():
+def saved_record(boot):
+    path = s.asset(boot, "opiarch-edid/state.json")
+    record = s.json_read(path)
+    if (not isinstance(record, dict) or not re.fullmatch(r"[a-z0-9-]+", record.get("original", ""))
+            or record["original"] == LABEL or not MANAGED_INITRD.fullmatch(record.get("initrd", ""))):
         fail("EDID_BOOT")
-    saved = s.asset(directory, "state.json")
-    record = s.json_read(saved)
+    return path, record
+
+
+def original_config(root, config):
+    _, record = saved_record(root)
     default, entries = s.extlinux(config)
     original = record["original"]
+    if LABEL not in entries:
+        return config
     if default not in {LABEL, original} or original not in entries:
         fail("EDID_BOOT")
-    path = entries.get(LABEL, {}).get("INITRD")
-    if path != record["initrd"] or not re.fullmatch(r"/opiarch-edid/[a-f0-9]{64}\.img", path or ""):
+    if entries[LABEL].get("INITRD") != record["initrd"]:
         fail("EDID_BOOT")
     # Keep unrelated entries, including recovery entries staged after activation.
     if default == LABEL:
@@ -87,7 +97,8 @@ def current(action, device=None, data=None):
     if action == "clear":
         updated = original_config(s.BOOT, config)
         safe_asset(s.BOOT, updated, identity)
-        return conf, updated, review | {"next_default": s.extlinux(updated)[0]}, None
+        state, _ = saved_record(s.BOOT)
+        return conf, updated, review | {"next_default": s.extlinux(updated)[0], "state_sha256": s.file_digest(state)}, None
     if action != "set" or not data or not device or not edid.CONNECTOR.fullmatch(device):
         raise Error("INVALID_ARGUMENT")
     if LABEL in entries:
@@ -104,6 +115,72 @@ def current(action, device=None, data=None):
     return conf, updated, review | {"next_default": LABEL, "connector": device,
                                     "monitor_sha256": old_edid["sha256"], "edid": new_edid,
                                     "initramfs": entry["INITRD"]}, record
+
+
+def cleanup(boot, config):
+    """Retire only the archive named in the managed state after all references go away."""
+    state = boot / "opiarch-edid/state.json"
+    if not os.path.lexists(state):
+        return True
+    state, record = saved_record(boot)
+    checksum = MANAGED_INITRD.fullmatch(record["initrd"])[1]
+    cmdline = text(CMDLINE)
+    if not cmdline or checksum in cmdline.casefold():
+        return False
+
+    directory = boot / "extlinux"
+    if directory.is_symlink() or not directory.is_dir():
+        return False
+    # Alternative scripts/configurations are outside OpiArch's Extlinux policy.
+    if any(os.path.lexists(boot / name) for name in ("boot.scr", "boot.cmd", "uEnv.txt", "extlinux.conf")):
+        return False
+    entries = list(directory.iterdir())
+    recovery_dir = boot / "opiarch-recovery"
+    if recovery_dir.is_symlink():
+        return False
+    if recovery_dir.is_dir():
+        for point in recovery_dir.iterdir():
+            if point.is_symlink() or not point.is_dir():
+                return False
+            entries.extend(point.glob("extlinux*"))
+            entries.extend(point.glob("boot/extlinux/*"))
+    legacy = None
+    for path in entries:
+        if path.resolve() != path or not path.is_file() or path.stat().st_size > 32768:
+            return False
+        value = path.read_text(errors="replace")
+        if checksum not in value.casefold():
+            continue
+        if path == directory / "extlinux.before-edid" and original_config(boot, value) == config:
+            legacy = path
+            continue
+        return False
+
+    target = boot / record["initrd"].lstrip("/")
+    if os.path.lexists(target):
+        target = s.asset(boot, record["initrd"])
+        fingerprint = record.get("initrd_sha256")
+        if fingerprint:
+            if s.file_digest(target) != fingerprint:
+                return False
+        else:
+            # OPI-020 recorded the path but not its digest. Verify its
+            # distinctive managed payload before retiring that archive.
+            listing = command("/usr/bin/lsinitcpio", "-l", str(target), timeout=30, optional=True)
+            if not listing or "usr/lib/firmware/edid/opiarch-" + checksum + ".bin" not in listing.split():
+                return False
+    if legacy:
+        s.atomic(legacy, config, None)
+    if os.path.lexists(target):
+        target.unlink()
+    if record.get("created_payload") is True:
+        payload = FIRMWARE_DIR / ("opiarch-" + checksum + ".bin")
+        if payload.is_file() and not payload.is_symlink() and not payload.parent.is_symlink() and s.file_digest(payload) == checksum:
+            payload.unlink()
+    state.unlink()
+    s.flush_directory(state.parent)
+    return True
+
 
 
 def build(boot, review, record, data):
@@ -126,7 +203,8 @@ def build(boot, review, record, data):
     if os.path.lexists(target) and (target.is_symlink() or not target.is_file()):
         fail("EDID_BOOT")
     with ExitStack() as cleanup:
-        if not os.path.lexists(payload):
+        record["created_payload"] = not os.path.lexists(payload)
+        if record["created_payload"]:
             edid.write_new(payload, data)
             cleanup.callback(payload.unlink)
         elif s.file_digest(payload) != review["edid"]["sha256"]:
@@ -146,6 +224,7 @@ def build(boot, review, record, data):
             with candidate.open("rb") as stream:
                 os.fsync(stream.fileno())
             # The original entry and initramfs remain untouched. Publish the new image first.
+            record["initrd_sha256"] = s.file_digest(candidate)
             os.replace(candidate, target)
             s.flush_directory(directory)
         cleanup.pop_all()
@@ -160,20 +239,32 @@ def run(action, device=None, data=None, token=None):
         conf, updated, reviewed, record = current(action, device, data)
         if digest(reviewed) != token:
             raise Error("STALE_PLAN")
+        original = conf.read_text()
         if record:
+            if not cleanup(s.BOOT, original):
+                fail("EDID_CLEANUP")
             build(s.BOOT, reviewed, record, data)
             s.save(s.BOOT / "opiarch-edid/state.json", record, None)
         if s.file_digest(conf) != reviewed["boot_config_sha256"]:
             raise Error("STALE_PLAN")
         safe_asset(s.BOOT, updated, s.layout())
-        backup = conf.with_name("extlinux.before-edid")
-        if backup.is_symlink():
-            fail("EDID_BOOT")
-        s.atomic(backup, conf.read_text(), None)
-        s.atomic(conf, updated, None)
-        if conf.read_text() != updated:
-            fail("EDID_BOOT")
-    return {"default": reviewed["next_default"], "requires_reboot": True}
+        if original != updated:
+            backup = conf.with_name("extlinux.before-edid")
+            if backup.is_symlink():
+                fail("EDID_BOOT")
+            if record:
+                s.atomic(backup, original, None)
+            s.atomic(conf, updated, None)
+            if conf.read_text() != updated:
+                fail("EDID_BOOT")
+        removed = None
+        if action == "clear":
+            try:
+                removed = cleanup(s.BOOT, updated)
+            except (Error, OSError, ValueError):
+                removed = False
+    return {"default": reviewed["next_default"], "requires_reboot": original != updated,
+            "cleanup_pending": removed is False}
 
 
 def request(operation, action, device=None, path=None, token=None, polkit=False):
