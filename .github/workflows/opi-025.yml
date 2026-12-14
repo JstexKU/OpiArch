@@ -27,11 +27,17 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          mkdir pinned
+          mkdir pinned integration-output
           while read -r name id run commit digest; do
-            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id" |
-              jq -e --arg digest "sha256:$digest" --argjson run "$run" --arg commit "$commit" \
-                '.digest == $digest and .workflow_run.id == $run and .workflow_run.head_sha == $commit and (.expired|not)'
+            echo "Checking pinned artifact: $name ($id), run $run"
+            # Resolve provenance from the workflow run and its artifact listing.
+            # The single-artifact endpoint returned false for the first pin.
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" > "pinned/$name-run.json"
+            jq -e --argjson run "$run" --arg commit "$commit" \
+              '.id == $run and .head_sha == $commit and .status == "completed"' "pinned/$name-run.json"
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/artifacts?per_page=100" > "pinned/$name-artifacts.json"
+            jq -e --argjson id "$id" --arg digest "sha256:$digest" --argjson run "$run" --arg commit "$commit" \
+              '[.artifacts[] | select(.id == $id)] | if length != 1 then error("Pinned artifact absent or duplicated") else .[0] end | {id,name,digest,expired,workflow_run} | debug | .digest == $digest and .workflow_run.id == $run and .workflow_run.head_sha == $commit and (.expired|not)' "pinned/$name-artifacts.json"
             gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "pinned/$name.zip"
             printf '%s  %s\n' "$digest" "pinned/$name.zip" | sha256sum -c -
             unzip -q "pinned/$name.zip" -d "pinned/$name"
@@ -60,7 +66,7 @@ jobs:
       - name: Sign only verified candidate bytes with disposable integration key
         run: |
           set -euo pipefail
-          mkdir priority-packages integration-output
+          mkdir priority-packages
           export GNUPGHOME=$(mktemp -d)
           chmod 700 "$GNUPGHOME"
           trap 'gpgconf --kill all || true; rm -rf "$GNUPGHOME"' EXIT
@@ -98,5 +104,7 @@ jobs:
           path: |
             integration-output/
             integration.log
+            pinned/*-run.json
+            pinned/*-artifacts.json
           retention-days: 90
           if-no-files-found: warn
