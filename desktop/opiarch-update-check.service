@@ -1,0 +1,8 @@
+[Unit]
+Description=Check signed OpiArch and Arch Linux ARM package repositories
+ConditionPathExists=/usr/bin/checkupdates
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/opiarch/check-updates
+TimeoutStartSec=3min

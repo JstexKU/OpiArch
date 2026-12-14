@@ -1,0 +1,38 @@
+#!/usr/bin/python -I
+# SPDX-License-Identifier: GPL-3.0-only
+import os
+from pathlib import Path
+import shutil
+import sys
+
+sys.path.insert(0, "/usr/lib/opiarch")
+from management import boot_edid, snapshots as s
+from management.core import Error, command
+
+try:
+    if os.geteuid() != 0 or sys.argv[1:] not in (["guard"], ["refresh"]):
+        raise SystemExit(2)
+    root_info = s.mounted(s.ROOT)
+    if root_info["fstype"] == "btrfs" and root_info["fsroot"].startswith("/@opiarch-restore-"):
+        sys.exit("Boot packages can only be updated from the original OpiArch root.")
+    if not os.path.ismount(s.BOOT):
+        sys.exit("Mount the configured /boot filesystem before updating boot packages.")
+    path = s.BOOT / "extlinux/extlinux.conf"
+    active_splash = False
+    if path.is_file():
+        _, entries = s.extlinux(s.asset(s.BOOT, "extlinux/extlinux.conf").read_text())
+        if boot_edid.LABEL in entries:
+            sys.exit("Remove the OpiArch boot EDID override before updating boot packages.")
+        active_splash = any(entry.get("INITRD") == "/initramfs-opiarch-splash.img" for entry in entries.values())
+    if active_splash:
+        current = s.asset(s.BOOT, "/initramfs-opiarch-splash.img")
+        if shutil.disk_usage(s.BOOT).free < current.stat().st_size + 32 * 1024**2:
+            sys.exit("Insufficient boot partition space for a replacement splash initramfs.")
+        if sys.argv[1] == "refresh":
+            releases = [p.parent.name for p in Path("/usr/lib/modules").glob("*/pkgbase")
+                        if p.is_file() and p.read_text().strip() == "linux-opiarch"]
+            if len(releases) != 1:
+                sys.exit("Could not resolve the installed OpiArch kernel release.")
+            command("/usr/lib/opiarch/build-splash-initramfs", releases[0], timeout=600)
+except (Error, OSError, ValueError, KeyError) as error:
+    sys.exit(str(error))

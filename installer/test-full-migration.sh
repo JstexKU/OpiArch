@@ -97,7 +97,8 @@ for n in 1 2; do
 done
 test "$(grep -c "UUID=$new_ru " "$dt/@/etc/fstab")" = 5
 grep -q "UUID=$new_bu /boot" "$dt/@/etc/fstab"
-test "$(grep -c "root=UUID=$new_ru " "$db/extlinux/extlinux.conf")" = 2
+entries=$(grep -c '^LABEL ' "$db/extlinux/extlinux.conf")
+test "$(grep -c "root=UUID=$new_ru " "$db/extlinux/extlinux.conf")" = "$entries"
 ! grep -F "$ru" "$db/extlinux/extlinux.conf" "$dt/@/etc/fstab"
 for f in Image Image-opiarch-pciefix; do cmp "$sb/$f" "$db/$f"; done
 for f in initramfs-linux.img initramfs-opiarch-pciefix.img; do test -s "$db/$f"; done

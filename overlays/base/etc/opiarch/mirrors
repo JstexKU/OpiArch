@@ -1,0 +1,8 @@
+http://de3.mirror.archlinuxarm.org/$arch/$repo
+http://de4.mirror.archlinuxarm.org/$arch/$repo
+http://fr.mirror.archlinuxarm.org/$arch/$repo
+http://dk.mirror.archlinuxarm.org/$arch/$repo
+http://hu.mirror.archlinuxarm.org/$arch/$repo
+http://nj.us.mirror.archlinuxarm.org/$arch/$repo
+http://ca.us.mirror.archlinuxarm.org/$arch/$repo
+http://mirror.archlinuxarm.org/$arch/$repo

@@ -2,6 +2,10 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """OpiArch configuration core: inventory and declarative package plans."""
 import argparse
+import importlib.machinery
+import importlib.util
+import os
+import sys
 import json
 import platform
 from pathlib import Path
@@ -61,7 +65,8 @@ def menu(data):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--manifest", type=Path, default=INSTALLED if INSTALLED.is_file() else SOURCE)
-    sub = parser.add_subparsers(dest="command", required=True)
+    sub = parser.add_subparsers(dest="command")
+    sub.add_parser("interactive", help="full interactive configurator (root)")
     sub.add_parser("status")
     sub.add_parser("profiles")
     sub.add_parser("menu")
@@ -71,6 +76,16 @@ def main():
     p.add_argument("--group", action="append", default=[])
     args = parser.parse_args()
     try:
+        if args.command in (None, "interactive"):
+            if args.manifest != INSTALLED or os.geteuid() != 0:
+                raise ValueError("run sudo opiarch-config on the installed system")
+            path = "/usr/lib/opiarch/config-tui.py"
+            loader = importlib.machinery.SourceFileLoader("opiarch_config_tui", path)
+            spec = importlib.util.spec_from_loader(loader.name, loader)
+            frontend = importlib.util.module_from_spec(spec)
+            loader.exec_module(frontend)
+            frontend.main()
+            return
         data = load(args.manifest)
         if args.command == "required":
             print("\n".join(data["required"]))

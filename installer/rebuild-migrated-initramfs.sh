@@ -45,6 +45,10 @@ chroot "$root" /bin/bash -euo pipefail -c '
     grep -F "7.3.8-1-aarch64-ARCH/" /tmp/stock.list >/dev/null
     test -s /boot/initramfs-linux.img
     test -s /boot/initramfs-opiarch-pciefix.img
+    if grep -Fqx "LABEL pciefix-text" /boot/extlinux/extlinux.conf; then
+        /usr/lib/opiarch/build-splash-initramfs 7.3.8-opiarch-pciefix
+        sha256sum /boot/initramfs-opiarch-splash.img
+    fi
     sha256sum /boot/initramfs-opiarch-pciefix.img /boot/initramfs-linux.img
 '
 echo "PASS: regenerated both installed ARM64 initramfs and verified archive contents"

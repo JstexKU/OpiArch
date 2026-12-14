@@ -1,0 +1,22 @@
+#!/usr/bin/python -I
+# SPDX-License-Identifier: GPL-3.0-only
+"""Fixed Polkit helper for a reviewed full Pacman transaction."""
+import json
+import subprocess
+import sys
+
+sys.path.insert(0, "/usr/lib/opiarch")
+from management import packages
+from management.core import Error
+
+if __name__ == "__main__":
+    try:
+        if len(sys.argv) != 2:
+            raise Error("INVALID_ARGUMENT")
+        print("OPIARCH_RESULT " + json.dumps(packages.apply_privileged(sys.argv[1])))
+    except Error as exc:
+        sys.exit(packages.error_marker(exc))
+    except subprocess.TimeoutExpired:
+        sys.exit("OPIARCH_ERROR TIMEOUT")
+    except (OSError, ValueError):
+        sys.exit("OPIARCH_ERROR TRANSACTION")

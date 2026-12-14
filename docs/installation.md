@@ -8,27 +8,18 @@ Target: Orange Pi 3B **v2.1**, RK3566, AArch64. This is the installation guide f
 
 | Edition | Contents | Raw image | Recommended microSD |
 | --- | --- | --- | --- |
-| [Base](https://github.com/JstexKU/OpiArch/actions/runs/48108903343/artifacts/16190371012) | CLI, SSH, first-boot wizard | 5 GiB | 16 GB or more |
-| [Touch](https://github.com/JstexKU/OpiArch/actions/runs/48108903343/artifacts/16188958077) | Base + Phosh/Phoc, GDM, Control Center, audio/touch support packages | 8 GiB | 16 GB or more |
+| Base | CLI, SSH, first-boot wizard | 5 GiB | 16 GB or more |
+| Touch | Base + Phosh/Phoc, GDM, Control Center, audio/touch support packages | 8 GiB | 16 GB or more |
 
 Touch is recommended for the first qualification. A nominal 8 GB card is too small for an 8 GiB raw image. Use a spare card and card reader, stable board power supply, HDMI display, keyboard, and preferably Ethernet on an isolated LAN. Keep the existing working media and backups. On the preparation PC use a filesystem supporting files larger than 4 GiB (not FAT32); allow at least 20 GiB free for downloads and extraction. Do not mount or boot two identical clones together: their filesystem IDs are duplicated.
 
-The current candidate archives are from CI 48108903343; expiry was reported as 2026-12-15. Save local copies. Rename the selected downloaded ZIP to opiarch-touch.zip or opiarch-base.zip for the examples below. Downloading a rootfs archive or a kernel package is not sufficient: choose the complete disk image artifact.
-
-| File | Expected SHA256 |
-| --- | --- |
-| Touch ZIP | `8c3bfa3971fe74b7653ef48917843ffc0114f5bd08907f122b0fb6e78b17884a` |
-| Touch .img.zst | `b3195fff7201963b9417f11adce381c6b713a0c1534d301a241b9e12d20f31df` |
-| Base ZIP | `9fe77827afab9b578a8660bec029c9db2eca69f3727f38a7a4b87c147af5a022` |
-| Base .img.zst | `07f00e43bf1f1755d738eba435a94d8aa58417414d2fcce6de0e0449530f419f` |
-
-These are integrity hashes of the accepted engineering inputs, not production GPG signatures. Compare them with trusted repository/CI evidence. Stop on any mismatch. Do not enroll temporary CI keys.
+For Alpha acceptance, choose Base or Touch from the **same successful Management run** on the Draft PR #11 branch. Compare the ZIP SHA256 with the Actions artifact metadata before unpacking. Compare the `.img.zst` hash with the separate engineering checksum kit, then verify the inner `SHA256SUMS`. Check the commit in `git-commit.txt` and `candidate-build.json`. Rename the ZIP to `opiarch-touch.zip` or `opiarch-base.zip` for the examples below. [Management runs](https://github.com/JstexKU/OpiArch/actions/workflows/management.yml)
 
 ## 2. Prepare the image on Linux
 
 On Arch Linux install unzip and zstd if missing (use a normal full system upgrade, not a partial upgrade): `sudo pacman -Syu --needed unzip zstd`. On Debian/Ubuntu: `sudo apt update && sudo apt install unzip zstd`. These commands apply to the preparation PC, not the Orange Pi candidate. If already installed, skip.
 
-Open a terminal in the download directory. The following commands work in Bash and fish; run the ZIP hash command first and compare with the table **before continuing**. Use a fresh extraction directory. Stop if any command fails.
+Open a terminal in the download directory. The following commands work in Bash and fish; run the ZIP hash command first and compare with the Actions artifact digest **before continuing**. Use a fresh extraction directory. Stop if any command fails.
 
 ```sh
 sha256sum opiarch-touch.zip
@@ -70,7 +61,7 @@ This overwrites the entire selected card. Do not run it with the placeholder or 
 
 Install current [7-Zip](https://www.7-zip.org/) (with .zst extraction support) and [balenaEtcher](https://etcher.balena.io/). The commands below assume 64-bit 7-Zip in its default Program Files directory. Use an NTFS or exFAT working directory with sufficient free space. You do not need WSL or Linux filesystem drivers.
 
-Open PowerShell in the download directory. Verify the ZIP hash against the table first, then extract in a new directory. Run each step separately; do not continue on a mismatch.
+Open PowerShell in the download directory. Verify the ZIP hash against the Actions artifact digest first, then extract in a new directory. Run each step separately; do not continue on a mismatch.
 
 ```powershell
 Get-FileHash .\opiarch-touch.zip -Algorithm SHA256
@@ -80,7 +71,7 @@ Set-Location .\opiarch-touch
 Get-FileHash .\opiarch-touch-aarch64.img.zst -Algorithm SHA256
 ```
 
-Check the compressed image hash against the table. Verify the full inner checksum list, test the compressed file and extract it:
+Check the compressed image hash against the engineering checksum kit. Verify the full inner checksum list, test the compressed file and extract it:
 
 ```powershell
 Get-Content .\SHA256SUMS | ForEach-Object {
@@ -203,3 +194,60 @@ The intended final flow is: verify the independent recovery path and bootloader 
 Report short PASS/FAIL/SKIP for the [physical acceptance checklist](physical-acceptance.md). Sanitize logs (no passwords, keys, private files, serials or raw backups). The current guide does not change release gates.
 
 External tool references: [Etcher](https://etcher.balena.io/), [7-Zip](https://www.7-zip.org/), [PowerShell Get-FileHash](https://learn.microsoft.com/powershell/module/microsoft.powershell.utility/get-filehash).
+
+### OPI-010-FIX-01 (source revision, not the linked old images)
+The next candidate accepts a minimum four-character admin password (12+ recommended), whole-hour UTC offsets such as UTC+3, seeds Phosh at first login, and includes GNOME Console and wireless-regdb. Board-specific firmware redistribution remains blocked; see [firmware review](../firmware/README.md). Old artifact instructions above still describe the original images.
+
+For private engineering images, import the AP6256 set once and reuse the
+resulting package as described in [the engineering build guide](engineering-sd.md#opi-016-private-ap6256-build).
+Updates on an existing OpiArch require a key already trusted by that
+installation. Use the signed Management and Control Center packages together.
+
+## OPI-017 private storage preparation
+
+An existing microSD remains usable. Storage inventory shows filesystem and
+device identifiers, partition use, system/boot/recovery roles and detected
+dependencies. Privileged preparation creates a **new private regular image**.
+NVMe and eMMC profiles describe their expected boot chains. Physical writes,
+existing-partition reuse and cross-device cloning await qualification.
+
+On a recovery workstation, place a trusted uncompressed, offline OpiArch
+image in the root-owned installer directory. If using a configured image,
+stop the source system before acquiring it. Keep the original microSD.
+Never stage an owner's private package signing key. An image from a
+configured installation contains private system and user data.
+
+```bash
+sudo install -d -m 0700 /var/lib/opiarch/install
+sudo install -m 0400 -- /path/to/verified.img /var/lib/opiarch/install/source.img
+```
+
+Set `SOURCE_SHA` to the authenticated SHA256 of the uncompressed image.
+Select `clean` for a first-boot image or `configured` for a copy for the
+same board. Supply capacity including at least 512 MiB of growth and allow
+free backing filesystem space for the result. The OpiArch host needs
+`gptfdisk`, `dosfstools`, `rsync`, Btrfs tools and `lsinitcpio`.
+
+```bash
+sudo opiarchctl --json storage install-plan --source source.img --output target.img \
+  --medium nvme --scenario configured --size 10 --boot-mib 1024 --sha256 "$SOURCE_SHA"
+# Review the JSON and substitute its plan_token.
+sudo opiarchctl --json storage install-apply --source source.img --output target.img \
+  --medium nvme --scenario configured --size 10 --boot-mib 1024 --sha256 "$SOURCE_SHA" \
+  --confirm "$PLAN_TOKEN"
+sudo opiarchctl --json storage install-report
+```
+
+Choose `emmc` for the verified user-area loader inside a regular target
+image. NVMe requires a separately verified compatible U-Boot boot chain.
+Both paths keep the matching kernel and initramfs, create fresh GPT and
+filesystem IDs, and omit old recovery roots and pending operations.
+A failure leaves the source usable. Review `last-install.json` and
+`last-install.log` in the same private directory. Repeat into a fresh output
+with a new plan. Cancellation over a local root CLI stops the private image
+build. Once a future separately qualified boot test permits selecting the new
+root, verify `findmnt` and keep the original SD as the return path.
+
+## Alpha 0.1.0-alpha.1
+
+OPI-020 freezes the feature set. See the [release notes](../RELEASE_NOTES.md) and [acceptance checklist](alpha-acceptance.md) for current status. Older engineering images are historical results or reuse inputs.

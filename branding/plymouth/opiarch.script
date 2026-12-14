@@ -1,0 +1,17 @@
+Window.SetBackgroundTopColor(0.059, 0.090, 0.165);
+Window.SetBackgroundBottomColor(0.059, 0.090, 0.165);
+logo = Image("logo.png");
+scale = Window.GetWidth() / 4 / logo.GetWidth();
+vertical_scale = Window.GetHeight() / 4 / logo.GetHeight();
+if (vertical_scale < scale) scale = vertical_scale;
+logo = logo.Scale(logo.GetWidth() * scale, logo.GetHeight() * scale);
+mark = Sprite(logo);
+mark.SetX(Window.GetX() + (Window.GetWidth() - logo.GetWidth()) / 2);
+mark.SetY(Window.GetY() + (Window.GetHeight() - logo.GetHeight()) / 2);
+dot = Sprite(Image("indicator.png"));
+dot.SetX(Window.GetX() + (Window.GetWidth() - 8) / 2);
+dot.SetY(mark.GetY() + logo.GetHeight() + 16);
+fun progress(time, fraction) {
+    dot.SetX(Window.GetX() + Window.GetWidth() / 2 + (fraction - 0.5) * logo.GetWidth());
+}
+Plymouth.SetBootProgressFunction(progress);

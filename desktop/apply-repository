@@ -1,0 +1,23 @@
+#!/usr/bin/python -I
+# SPDX-License-Identifier: GPL-3.0-only
+import json
+import subprocess
+import sys
+
+sys.path.insert(0, "/usr/lib/opiarch")
+from management import packages, repository
+from management.core import Error
+
+try:
+    if len(sys.argv) != 5 or sys.argv[3] not in {"-", "allow-older"}:
+        raise Error("INVALID_ARGUMENT")
+    _, channel, generation, older, token = sys.argv
+    result = repository.apply(channel, token, None if generation == "-" else int(generation),
+                              older == "allow-older")
+    print("OPIARCH_RESULT " + json.dumps(result))
+except Error as exc:
+    sys.exit(packages.error_marker(exc))
+except subprocess.TimeoutExpired:
+    sys.exit("OPIARCH_ERROR TIMEOUT")
+except (OSError, ValueError):
+    sys.exit("OPIARCH_ERROR REPOSITORY_CONFIG")

@@ -1,0 +1,80 @@
+{
+  "image_commit": "943810efd78913ffac2d63075e31c9f3d7fa1868",
+  "files": {
+    "usr/bin/opiarch-config": {
+      "source": "config/opiarch-config.py",
+      "sha256": "a614cb63216b1ad53129ff5cbd30c220fc2ab7570672dd0d6ce4b0e6a0bca64f",
+      "mode": "0755"
+    },
+    "usr/bin/opiarch-control-center": {
+      "source": "desktop/opiarch-control-center.py",
+      "sha256": "58255f3dd59a6fca76ed79fbbe0b6834fe6201eb2d4b488442951c97e58d86b9",
+      "mode": "0755"
+    },
+    "usr/bin/opiarch-desktop": {
+      "source": "desktop/opiarch-desktop.py",
+      "sha256": "c6cbb6ffc17acea65c57aacf71eb319222d64359004c7fb43c3c26101ea47895",
+      "mode": "0755"
+    },
+    "usr/bin/opiarch-inventory": {
+      "source": "desktop/opiarch-inventory.py",
+      "sha256": "54552c60db0ed188587631ac1e2bfa068b14231bcd64534fa34149de8874c995",
+      "mode": "0755"
+    },
+    "usr/lib/opiarch/apply-desktop": {
+      "source": "desktop/apply-desktop",
+      "sha256": "422329bf0c6db08290f53af8913885c1a17efd694eb1804b0c6fb0082313f62b",
+      "mode": "0755"
+    },
+    "usr/lib/opiarch/config-tui.py": {
+      "source": "desktop/config-tui.py",
+      "sha256": "620b8705d824fe167f5d576f06bca05a1a217cfa4613cfcc687be0cb661fe678",
+      "mode": "0644"
+    },
+    "usr/lib/opiarch/firstboot-core.py": {
+      "source": "config/opiarch-firstboot.py",
+      "sha256": "d75037aa0b171af271ae23200fbcfe9f84ad96bce248263d1bc811533bb8d006",
+      "mode": "0644"
+    },
+    "usr/lib/opiarch/install-desktop": {
+      "source": "desktop/install-desktop",
+      "sha256": "3427a8393e8a81b395bf940efa368b2c116ab2cf9f85cf2e746d31a2a46864e2",
+      "mode": "0755"
+    },
+    "usr/lib/opiarch/setup-tui.py": {
+      "source": "desktop/setup-tui.py",
+      "sha256": "4369d00bce189c61226739a8df12573106284b3402ca7f705f171104c6a5edb4",
+      "mode": "0644"
+    },
+    "usr/share/applications/org.opiarch.ControlCenter.desktop": {
+      "source": "desktop/org.opiarch.ControlCenter.desktop",
+      "sha256": "2dd4e93b96e0e2986474a5c2c901a0e9370d64fe1e6364d29a4fa76de08db606",
+      "mode": "0644"
+    },
+    "usr/share/icons/hicolor/scalable/apps/org.opiarch.ControlCenter.svg": {
+      "source": "branding/logo.svg",
+      "sha256": "31a751ac1a92698171a47eed1d19174beded4d825b01380e057c6427b46cf1de",
+      "mode": "0644"
+    },
+    "usr/share/opiarch/desktop-profiles.json": {
+      "source": "desktop/profiles.json",
+      "sha256": "169f96e9d9048f60bc877d4f5dbdb583d30ddff3b7ca8bf03d5e1157dc358382",
+      "mode": "0644"
+    },
+    "usr/share/opiarch/dialogrc": {
+      "source": "desktop/dialogrc",
+      "sha256": "50805983889e31fc8fe9d5acf102a6dfde1973f6e0ca727a620812e5adc4334b",
+      "mode": "0644"
+    },
+    "usr/share/opiarch/packages.json": {
+      "source": "profiles/base/packages.json",
+      "sha256": "48a540cfdcc59879950d5dae0fa394ee06b6b4221098cb6d4ab30c986f2eb4ff",
+      "mode": "0644"
+    },
+    "usr/share/polkit-1/actions/org.opiarch.desktop.policy": {
+      "source": "desktop/org.opiarch.desktop.policy",
+      "sha256": "10b79be343bb0d1e64e03f34df0d2304b7a6b4c1dcce92b9184355e5886f7d9d",
+      "mode": "0644"
+    }
+  }
+}

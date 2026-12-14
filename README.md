@@ -1,8 +1,12 @@
 <div align="center">
 
-# 🍊 OpiArch
+<img src="branding/logo.svg" alt="OpiArch" width="112" />
+
+# OpiArch
 
 **An independent Arch Linux ARM-based system for Orange Pi**
+
+[Branding and diagnostic boot](branding/README.md) · [Control Center and management CLI](docs/management.md) · [Hardware support and known issues](docs/hardware-integration.md)
 
 [![License](https://img.shields.io/badge/license-GPL--3.0--only-blue)](LICENSE)
 [![Target](https://img.shields.io/badge/target-Orange%20Pi%203B%20v2.1-orange)](boards/orangepi-3b/README.md)
@@ -43,6 +47,44 @@ The first target is **Orange Pi 3B v2.1**, based on Rockchip RK3566 (64-bit ARM)
 | Configuration | CLI/TUI | CLI/TUI and GTK4/Libadwaita GUI under development |
 
 Other desktop environments are selectable in the experimental profile backend. Plasma, GNOME and Xfce passed native ARM64 package installation and offline display-manager activation checks (CI 48101260788); physical session acceptance remains open. Server selects CLI, Tablet selects Phosh, and Desktop selects Xfce. Plasma and GNOME remain explicit optional profile choices, not separate disk images. Touch includes GNOME Shell/session as required Phosh dependencies; GNOME session descriptors may already be available, but Phosh remains the default. Plasma is not preinstalled. Base remains CLI-only.
+
+**Physical acceptance candidate:** FIX-02 Base and Touch passed native image checks (CI 48188568976); the FIX-03 dialog wizard passed frontend regression checks (CI 48189338179). The combined candidate reuses those images without rebuilding the kernel. Physical retest and migration remain pending. See [FIX-02](docs/fix02.md) and [FIX-03](docs/fix03.md).
+
+## OpiArch Control Center
+
+One system, three administration interfaces: an adaptive GTK4/Libadwaita desktop and touch application, the terminal-based `opiarch-config` (including SSH), and a scriptable CLI. Base remains usable without graphical dependencies.
+
+**OPI-011B — modular management.** The shared registry provides the sections below in Control Center, Config TUI and `opiarchctl`.
+
+| Section | Purpose |
+| --- | --- |
+| System | Board, OS, kernel, memory, storage and service status |
+| Desktop & applications | CLI, Phosh, Xfce, GNOME, Plasma; presets and package groups |
+| Updates | Package versions, repositories and update status |
+| Performance & power | CPU, temperatures, memory, ZRAM and power capabilities |
+| Storage | microSD, NVMe, eMMC, partitions and migration readiness |
+| Snapshots & recovery | Btrfs snapshots, backups and recovery readiness |
+| Network | Ethernet, Wi-Fi, Bluetooth, DNS and SSH |
+| Bootloader | Installed versus running U-Boot, SPI protection and Recovery |
+| Appearance | OpiArch wallpapers, Fastfetch and console fonts |
+| Diagnostics | Service status and privacy-aware local reports |
+| Regional settings | Language, timezone, keyboard and hostname |
+| About OpiArch | Build identity, branding, license and documentation |
+
+```mermaid
+flowchart TD
+    G["GUI — GTK4 / Libadwaita"] --> B["Shared management backend"]
+    T["TUI — opiarch-config"] --> B
+    C["CLI / JSON — opiarchctl"] --> B
+    B --> R["Read-only operations"]
+    B --> A["Explicit authorization — Polkit / sudo"]
+    R --> M["System modules"]
+    A --> M
+```
+
+The Control Center uses the established desktop profile and inventory backends. Managed operations include profile changes, regional settings, Bluetooth power and session appearance. The [management guide](docs/management.md) describes the authorization boundaries and availability of updates, rollback, performance tuning and physical storage operations.
+
+See the [roadmap](ROADMAP.md) and [desktop layer documentation](desktop/README.md).
 
 ## Features and development status
 
@@ -180,4 +222,76 @@ Pre-alpha security/privacy/license audit: [OPI-009 status and evidence](security
 
 OPI-009 follow-up: [source/license preparation kit](release/license-review/README.md) and [independent Codex review specification](docs/codex-alpha-review.md) prepared. Exact ARM fix verification and license clearance remain open; evidence-only CI does not rebuild images.
 
-**OPI-010: private hardware qualification started.** [Practical spare-SD test plan](docs/physical-acceptance.md), Touch first. Existing accepted candidates only; automated audit evidence preserved, no repetitive broad scans. No physical PASS yet. Public release remains blocked by actual security/source/redistribution and recovery gates.
+**OPI-010: private hardware qualification started.** [Practical spare-SD test plan](docs/physical-acceptance.md), Touch first. Existing accepted candidates only; automated audit evidence preserved, no repetitive broad scans. Initial Touch SD boot, SSH, GNOME/Phosh were demonstrated; ZRAM and Wi-Fi scanning/Bluetooth initialization worked after local repairs. OPI-010-FIX-01/RC-02: software acceptance and refreshed Base/Touch images passed [CI 48160266339](https://github.com/JstexKU/OpiArch/actions/runs/48160266339). OPI-010-UX-01: bilingual adaptive Control Center and separately authorized package installation implemented in source; UX image checks and physical acceptance pending. Public release remains blocked by actual security/source/redistribution and recovery gates.
+
+### FIX-04 — unified configuration center
+
+EN/RU frontend, Linux VT rendering fixes and existing utilities in `sudo opiarch-config`; in-place frontend update. CI and physical acceptance of the new frontend are pending. [Instructions](docs/fix04.md).
+
+## Alpha feature freeze — 2026-12-09
+
+Owner-reported physical acceptance on Orange Pi 3B v2.1: FIX-04.1 commit `18852b52648c851b23277070ce4f4837646eab3d`, local update artifact 16235363659, CI 48202024180. All nine TUI checks PASS: SSH without manual TERM, compact language/main menus, one-based numbering, alignment/contrast, physical Cyrillic, readable font, saved language, large diagnostic viewers. Owner screenshots corroborate menus, local report, disk listing, package presence and zero failed systemd units. No private photos, network identifiers or logs are committed. Earlier Touch tests confirmed Phosh, locale/timezone, settings apps/icon, optional packages, single Ethernet IPv4/default route, mirror ranking and all four firmware hashes; Wi-Fi and Bluetooth controllers appeared after reboot. New-image Wi-Fi association and Bluetooth pairing not established by this evidence. Diagnostic labels/EXIT remain partly English and SSH palette is terminal-dependent; nonblocking. Journal messages and stale pre-NTP RTC timestamps are not evidence of failed services; no claim that all kernel messages are resolved.
+
+Freeze feature scope at FIX-04.1; only confirmed release blockers, safety and documentation changes permitted. Final candidate images are overlays of FIX-04 CI 48198812938 (Base 16235590613, Touch 16236051575), no target package transactions or kernel/bootloader rebuild. Clean first boot of final images, Base physical acceptance, physical NVMe transfer/recovery, focused independent Codex review and existing public release gates remain open. No public release authorized by this checkpoint.
+
+## OPI-010-SPI qualification
+
+Owner reported two matching full 16 MiB SPI reads and an independently transferred matching backup. Installed prefix differs from pinned candidate; ordinary boot version matches the modern SPI FIT and independent RAM access passed; physical restore remains untested. Original candidate 16177464299 is reused without rebuilding U-Boot. New spi-layout, spi-audit and restore-plan commands verify exact pinned image/map/config, compare current SPI twice and compute erase-rounded intended bytes and full readback hash; update/restore remain blocked. Tests exercise full restore with an injected NOR backend only. Configurator exposes read-only audit and explicit local verified backup. The guarded MTD backend is implemented but live writes remain disabled until independent review, layout/authentication and explicit physical authorization. Frozen Alpha images remain tied to 8f8885a; SPI tooling is a separate qualification overlay, not physically accepted. Keep backups private.
+
+**Experimental RAM recovery (OPI-010-RECOVERY):** [read-only physical qualification procedure](docs/ram-recovery.md). Separate MaskROM candidate; independent RAM boot and normal return accepted on one physical board (11/11); SPI write/restore not accepted. Frozen Alpha images are unchanged.
+
+**SPI write/restore engineering backend:** [safety gates](docs/spi-write.md). No signer enrolled, no physical write authorized.
+
+SPI independent review pending: [layout evidence and unsigned authorization](docs/spi-layout-review.md).
+
+Owner-reported SPI FIT/GPT layout recorded; fixed engineering update erase ceiling 0x1b2000, preserve all later bytes and last-sector tail. [Evidence](docs/spi-layout-review.md). The [offline comparison](docs/spi-binary-comparison.md) establishes the volatile environment of the matched modern Armbian build. Historical factory environment and physical write approval remain open.
+
+Independent SPI audit [PR #3](https://github.com/JstexKU/OpiArch/pull/3), hardening [Draft PR #4](https://github.com/JstexKU/OpiArch/pull/4). Signer enrollment and physical writes remain NO-GO; exact candidate sidecars pinned, independent physical write gate disabled. Further physical evidence and independent acceptance pending.
+
+**Draft PR #11 engineering qualification.** The [engineering build guide](docs/engineering-sd.md) covers Base and Touch with the matched kernel and Rockchip OTP module. The [A–G results](docs/spi-physical-qualification.md) record the completed engineering checks and offline SPI comparison. Physical SPI write and restore qualification remains open.
+
+The engineering kit keeps Base console-only and provides the full Phosh Touch
+profile. The [engineering guide](docs/engineering-sd.md#opi-011c-final-engineering-kit)
+lists the XFCE, GNOME and Plasma profile components and the targeted acceptance.
+
+[Management and Touch acceptance](docs/management.md#updates-and-optional-applications)
+covers package updates, optional applications and the next Touch login checks.
+
+[Create recovery points and stage offline restore](docs/management.md#btrfs-recovery-points-and-offline-recovery)
+with OpiArch Management. User data remains on its separate subvolume.
+
+[Performance and power management](docs/management.md#performance-power-and-thermal-controls)
+covers reviewed profiles, lightweight monitoring and deferred ZRAM changes.
+
+### OPI-015 Control Center
+
+The [management acceptance guide](docs/management.md#opi-015-engineering-acceptance)
+covers inherited Pacman signature policy, recovery-point actions, compact
+confirmations and the next spare-SD physical checks.
+
+### OPI-016 recovery and hardware
+
+The [management guide](docs/management.md#opi-016-recovery-and-hardware-controls)
+covers the reviewed Extlinux recovery lifecycle, RTC checks and display previews.
+Private images use an independently prepared and reusable AP6256 package.
+
+For the existing Touch microSD, use the [in-place update and owner signing guide](docs/touch-update.md).
+
+OPI-017 provides storage inventory and private offline image preparation through
+CLI, TUI and Control Center. [NVMe/eMMC preparation](docs/installation.md#opi-017-private-storage-preparation)
+
+## Signed package channels
+
+OPI-018 adds signed generation staging and a managed Pacman repository. The owner publishes the first generation and enrolls the signing key. [Signed package channels](docs/package-repository.md)
+
+## External backups
+
+OPI-019 adds encrypted Restic repositories and prepares new offline images from verified backups. Physical boot of a recovered device awaits acceptance. [Guide](docs/backup.md).
+
+## Alpha 0.1.0-alpha.1
+
+OPI-020 freezes the feature set. See the [release notes](RELEASE_NOTES.md) and [acceptance checklist](docs/alpha-acceptance.md) for current status. Older engineering images are historical results or reuse inputs.
+
+### OPI-022 Alpha release candidate
+
+Feature freeze remains in effect. The candidate corrects RTC enrollment and identity, small-display controls and EDID cleanup. See the [release notes](RELEASE_NOTES.md) for the short hardware recheck and known limits.

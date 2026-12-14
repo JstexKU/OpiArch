@@ -1,0 +1,11 @@
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Package
+Target = filesystem
+Target = opiarch-branding
+
+[Action]
+Description = Updating OpiArch system identity
+When = PostTransaction
+Exec = /usr/lib/opiarch/os-identity apply

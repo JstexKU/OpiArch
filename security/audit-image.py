@@ -89,7 +89,10 @@ def audit(root, variant):
     for rel in ("etc/pacman.d/gnupg","root/.ssh","root/.gnupg","root/.bash_history",
                 "var/lib/systemd/random-seed","var/lib/opiarch/admin-ready","var/lib/opiarch/pending-admin",
                 "var/lib/opiarch/setup-complete","var/lib/opiarch/bootstrap-attempted",
-                "boot/opiarch-bootstrap.hash","boot/opiarch-bootstrap.allow-shared"):
+                "boot/opiarch-bootstrap.hash","boot/opiarch-bootstrap.allow-shared",
+                "etc/opiarch/backup.json","etc/opiarch/backup-credentials",
+                "etc/opiarch/repository-owner.asc","etc/opiarch/repository-owner.fingerprint",
+                "var/lib/opiarch/backup","var/lib/opiarch-backup-status.json"):
         p=root/rel
         check(not p.exists() and not p.is_symlink(),"IDENTITY_OR_SECRET_PATH:"+rel)
     check(not list((root/"etc/ssh").glob("ssh_host_*")),"SSH_HOST_KEY_PRESENT")

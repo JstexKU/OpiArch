@@ -1,0 +1,8 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
+set -eu
+export XDG_DATA_DIRS="/usr/share/opiarch/phosh:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+if [ -x /usr/lib/opiarch/phosh-login ]; then
+    /usr/lib/opiarch/phosh-login record
+fi
+exec phosh-session "$@"

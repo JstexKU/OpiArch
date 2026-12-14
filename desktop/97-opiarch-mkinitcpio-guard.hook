@@ -1,0 +1,14 @@
+[Trigger]
+Type = Package
+Operation = Install
+Operation = Upgrade
+Operation = Remove
+Target = linux-opiarch
+Target = linux-aarch64
+Target = mkinitcpio
+
+[Action]
+Description = Checking the mounted OpiArch boot partition
+When = PreTransaction
+Exec = /usr/lib/opiarch/manage-boot-images guard
+AbortOnFail

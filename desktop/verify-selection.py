@@ -46,6 +46,8 @@ expected = "graphical.target" if profile == "phosh" else "multi-user.target"
 assert run("systemctl", "--root=/", "get-default") == expected
 if profile == "phosh":
     assert d.ALIAS.resolve() == (d.UNIT_DIR / "gdm.service").resolve()
+    if hasattr(d, "ACCOUNTS"):
+        assert "Session=phosh" in (d.ACCOUNTS / "testadmin").read_text()
 d.COMPLETE.write_text("{}\n")
 d.apply("cli")
 assert run("systemctl", "--root=/", "get-default") == "multi-user.target"

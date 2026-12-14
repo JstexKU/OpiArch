@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "commit": "b47074a2e79ed075f8f82a6b09d5f6fae60c1dca",
+  "variants": {
+    "base": {
+      "artifact_id": 16619632469,
+      "zip_sha256": "74364d4faea39fe56195972bcddd8760cacf51cec52a59eadfa34440178f71cd",
+      "image_gib": 5
+    },
+    "touch": {
+      "artifact_id": 16620061295,
+      "zip_sha256": "66c371b01de3f1adcf5d860f4f4352f17c1a35b65129bce39bdc9c24cee21a67",
+      "image_gib": 8
+    }
+  },
+  "source_run": 48981522411,
+  "refresh_public_ci": true,
+  "purpose": "reuse inputs only; OPI-015 images are not the Alpha candidate",
+  "feature_freeze": "OPI-020",
+  "candidate": "OPI-022",
+  "accepted_predecessor": {
+    "commit": "428c8a38b2694de200a3951765dcaadfec4f114f",
+    "run": 49146414668
+  }
+}

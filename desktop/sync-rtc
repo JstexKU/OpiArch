@@ -1,0 +1,20 @@
+#!/usr/bin/python -I
+# SPDX-License-Identifier: GPL-3.0-only
+import json
+import os
+import sys
+
+sys.path.insert(0, "/usr/lib/opiarch")
+from management import rtc
+from management.core import Error
+
+try:
+    args = sys.argv[1:]
+    if args == ["--enable-timer"] and "PKEXEC_UID" not in os.environ:
+        rtc.enable_timer()
+    elif args in ([], ["--automatic"]):
+        print("OPIARCH_RESULT " + json.dumps(rtc.sync(automatic=bool(args))))
+    else:
+        raise Error("INVALID_ARGUMENT")
+except Error as exc:
+    sys.exit("OPIARCH_ERROR " + (exc.reason or exc.code))

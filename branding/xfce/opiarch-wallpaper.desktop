@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=OpiArch wallpaper defaults
+Exec=/usr/lib/opiarch/xfce-wallpaper-default
+OnlyShowIn=XFCE;
+TryExec=xfconf-query
+NoDisplay=true

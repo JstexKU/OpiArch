@@ -1,0 +1,10 @@
+[Trigger]
+Type = Package
+Operation = Install
+Operation = Upgrade
+Target = linux-opiarch
+
+[Action]
+Description = Updating the OpiArch splash initramfs for the installed kernel
+When = PostTransaction
+Exec = /usr/lib/opiarch/manage-boot-images refresh

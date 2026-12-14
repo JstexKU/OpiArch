@@ -1,0 +1,22 @@
+#!/usr/bin/python -I
+# SPDX-License-Identifier: GPL-3.0-only
+import json
+import sys
+
+sys.path.insert(0, "/usr/lib/opiarch")
+from management import installer
+from management.core import Error
+
+try:
+    operation, *args = sys.argv[1:]
+    if operation == "install-report" and not args:
+        result = installer.request(operation)
+    elif operation in {"install-plan", "install-apply"} and len(args) == (7 if operation == "install-plan" else 8):
+        result = installer.request(operation, *args[:4], int(args[4]), int(args[5]), *args[6:])
+    else:
+        raise Error("INVALID_ARGUMENT")
+    print("OPIARCH_RESULT " + json.dumps(result))
+except Error as exc:
+    sys.exit("OPIARCH_ERROR " + (exc.reason or exc.code))
+except (OSError, ValueError, KeyError):
+    sys.exit("OPIARCH_ERROR INSTALL_FAILED")

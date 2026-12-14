@@ -1,0 +1,40 @@
+{
+  "schema": 2,
+  "version": "0.1.0-alpha.1",
+  "stage": "feature-freeze",
+  "board": "Orange Pi 3B v2.1 / RK3566",
+  "feature_baseline": "e82695bf277a058e3c7850042c04626a792b882c",
+  "baseline_ci": 49144369737,
+  "profiles": {
+    "base": "cli",
+    "touch": "phosh",
+    "desktop": "xfce",
+    "optional": [
+      "gnome",
+      "plasma"
+    ]
+  },
+  "packages": {
+    "linux-opiarch": "7.3.8-2",
+    "linux-aarch64": "7.3.8-1",
+    "opiarch-kernel-hooks": "1-1",
+    "uboot-opiarch": "2026.01-3",
+    "opiarch-branding": "0.1.0-7",
+    "opiarch-management": "0.1.0-15",
+    "opiarch-control-center": "0.1.0-13"
+  },
+  "minimum_restic": "0.20.0",
+  "gates": {
+    "physical_acceptance": false,
+    "public_release": false,
+    "production_signing": false,
+    "spi_write": false,
+    "ap6256_public_distribution": false
+  },
+  "previous_tui_freeze": "history/tui-freeze-opi010.json",
+  "candidate": "OPI-022",
+  "accepted_predecessor": {
+    "commit": "428c8a38b2694de200a3951765dcaadfec4f114f",
+    "run": 49146414668
+  }
+}

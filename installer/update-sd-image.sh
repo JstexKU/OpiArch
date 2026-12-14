@@ -42,6 +42,7 @@ for p in "$boot" "$part"; do
 done
 mount -o subvol=@ "$part" "$root"
 mount "$boot" "$root/boot"
+bash scripts/clean-rootfs.sh "$root"
 df -B1 "$root" "$root/boot" | tee storage-output/usage.txt
 btrfs filesystem usage -b "$root" | tee storage-output/btrfs-usage.txt
 install -Dm755 installer/opiarch-storage.py "$root/usr/bin/opiarch-storage"

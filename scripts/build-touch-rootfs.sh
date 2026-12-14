@@ -51,6 +51,7 @@ docker run --name opiarch-touch --platform linux/arm64 \
     verify_program phosh phosh
     verify_program phoc phoc
     verify_program squeekboard squeekboard
+    verify_program gnome-console kgx
     # Do not start a graphical login before the first-boot wizard is ready.
     # Display-manager integration and hardware smoke tests are follow-up.
     systemctl --root=/ set-default multi-user.target
@@ -69,7 +70,7 @@ docker run --name opiarch-touch --platform linux/arm64 \
     echo "PASS: Touch package layer; graphical session not tested"
   '
 docker cp opiarch-touch:/var/lib/opiarch-build-packages.txt "$out/packages.txt"
-docker export opiarch-touch | zstd -T2 -6 -o "$out/opiarch-touch-aarch64.rootfs.tar.zst"
+bash scripts/export-rootfs.sh opiarch-touch "$out/opiarch-touch-aarch64.rootfs.tar.zst"
 docker rm opiarch-touch
 git rev-parse HEAD > "$out/git-commit.txt"
 printf '%s\n' 'Intermediate Touch rootfs; Phosh installed, console default, no graphical login or physical boot acceptance.' > "$out/STATUS.txt"

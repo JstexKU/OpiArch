@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=OpiArch
+Description=OpiArch minimal boot theme
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/opiarch
+ScriptFile=/usr/share/plymouth/themes/opiarch/opiarch.script

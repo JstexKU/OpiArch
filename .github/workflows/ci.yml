@@ -40,11 +40,27 @@ jobs:
         run: |
           bash -n scripts/build-base-rootfs.sh
           python3 tests/test_config.py
+          python3 tests/test_config_tui.py
           python3 tests/test_firstboot.py
+          python3 tests/test_fix02.py
+          python3 tests/test_setup_tui.py
+          bash -n scripts/install-fix02.sh scripts/install-fix02-packages.sh firmware/install-confirmed.sh
+          python3 -m py_compile scripts/opiarch-mirrors.py
+          python3 tests/test_rootfs_cleanup.py
+          python3 tests/test_rootfs_tar.py
+          python3 firmware/check-provenance.py --check-manifest
+          python3 tests/test_firmware_provenance.py
+          python3 tests/test_local_firmware_package.py
+          python3 -m py_compile firmware/check-pacman-paths.py
+          bash -n firmware/check-accepted-image.sh firmware/test-pacman-updates.sh
+          bash -n scripts/export-rootfs.sh scripts/clean-rootfs.sh firmware/install-local.sh scripts/refresh-physical-fixes.sh
           bash -n overlays/base/usr/lib/opiarch/console-login
           python3 -m py_compile tests/firstboot-ssh-integration.py
           bash -n scripts/build-touch-rootfs.sh
           python3 tests/test_desktop.py
+          python3 tests/test_control_center_policy.py
+          python3 -m py_compile tests/test_control_center_gtk.py
+          bash -n desktop/install-desktop desktop/install-control-center.sh scripts/update-ux-image.sh
           python3 -m py_compile desktop/opiarch-control-center.py
           bash -n desktop/install-layer.sh desktop/apply-desktop
           python3 -m py_compile desktop/firstboot-entry.py desktop/verify-selection.py desktop/resolve-profiles.py
@@ -54,6 +70,10 @@ jobs:
           bash -n desktop/refresh-control-center.sh
           python3 tests/test_image_layout.py
           bash -n installer/build-sd-image.sh
+          bash -n installer/stage-engineering-root.sh installer/install-console-inputs.sh
+          bash -n scripts/stage-image-refresh-inputs.sh scripts/fetch-image-console-inputs.sh
+          python3 tests/test_image_refresh.py
+          python3 tests/test_branding.py
           python3 tests/test_storage.py
           python3 -m py_compile installer/copy-system.py
           bash -n installer/update-sd-image.sh installer/test-migration.sh installer/opiarch-install

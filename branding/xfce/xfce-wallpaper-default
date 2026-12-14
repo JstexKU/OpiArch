@@ -1,0 +1,36 @@
+#!/bin/bash
+# SPDX-License-Identifier: GPL-3.0-only
+set -euo pipefail
+state=${XDG_STATE_HOME:-$HOME/.local/state}/opiarch
+[[ ! -e "$state/xfce-wallpaper" ]] || exit 0
+channel=xfce4-desktop
+wallpaper=/usr/share/backgrounds/opiarch/desktop-dark.svg
+properties=$(xfconf-query -c "$channel" -l 2>/dev/null || true)
+if [[ -f "$HOME/.opiarch-xfce-wallpaper-default" ]]; then
+    while IFS= read -r property; do
+        [[ "$property" == /backdrop/screen*/monitor*/workspace*/last-image ]] || continue
+        current=$(xfconf-query -c "$channel" -p "$property")
+        case "$current" in
+          /usr/share/backgrounds/xfce/*|/usr/share/xfce4/backdrops/*)
+            xfconf-query -c "$channel" -p "$property" -s "$wallpaper"
+            ;;
+        esac
+    done <<< "$properties"
+fi
+# A fresh Xfce profile may have no per-monitor properties until a user edits
+# the desktop. Populate only absent entries for connected Xorg outputs.
+outputs=$(LC_ALL=C xrandr --query) || exit 0
+found=false
+while read -r output status _; do
+    [[ "$status" == connected && "$output" =~ ^[[:alnum:]_.-]+$ ]] || continue
+    found=true
+    prefix="/backdrop/screen0/monitor$output/workspace0"
+    if ! grep -Fxq "$prefix/last-image" <<< "$properties" &&
+       ! grep -Fxq "$prefix/image-style" <<< "$properties"; then
+        xfconf-query -c "$channel" -p "$prefix/last-image" -n -t string -s "$wallpaper"
+    fi
+done <<< "$outputs"
+if "$found"; then
+    mkdir -p "$state"
+    touch "$state/xfce-wallpaper"
+fi

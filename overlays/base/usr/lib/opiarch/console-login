@@ -4,4 +4,7 @@ if [[ ! -f /var/lib/opiarch/admin-ready ]]; then
     /usr/bin/opiarch-firstboot console
     exit $?
 fi
+if [[ ! -f /var/lib/opiarch/setup-complete ]]; then
+    printf '\nSetup incomplete. Log in as your administrator and run sudo opiarch-firstboot configure.\n'
+fi
 exec /usr/bin/agetty --noclear tty1 "${TERM:-linux}"

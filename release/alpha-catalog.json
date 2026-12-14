@@ -1,0 +1,77 @@
+{
+  "schema": 1,
+  "status": "expected candidate contents; never a signing or staging authorization",
+  "packages": {
+    "linux-opiarch": {
+      "version": "7.3.8-2",
+      "source": "historical-image-reuse",
+      "variants": [
+        "base",
+        "touch"
+      ]
+    },
+    "linux-aarch64": {
+      "version": "7.3.8-1",
+      "source": "historical-image-reuse",
+      "variants": [
+        "base",
+        "touch"
+      ]
+    },
+    "opiarch-kernel-hooks": {
+      "version": "1-1",
+      "source": "historical-image-reuse",
+      "variants": [
+        "base",
+        "touch"
+      ]
+    },
+    "uboot-opiarch": {
+      "version": "2026.01-3",
+      "source": "historical-image-reuse",
+      "variants": [
+        "base",
+        "touch"
+      ]
+    },
+    "opiarch-branding": {
+      "version": "0.1.0-7",
+      "source": "candidate-build",
+      "variants": [
+        "base",
+        "touch"
+      ]
+    },
+    "opiarch-management": {
+      "version": "0.1.0-15",
+      "source": "candidate-build",
+      "variants": [
+        "base",
+        "touch"
+      ]
+    },
+    "opiarch-control-center": {
+      "version": "0.1.0-13",
+      "source": "candidate-build",
+      "variants": [
+        "touch"
+      ]
+    },
+    "restic": {
+      "minimum_version": "0.20.0",
+      "source": "official signed Arch Linux ARM extra",
+      "variants": [
+        "base",
+        "touch"
+      ]
+    },
+    "opiarch-firmware-ap6256": {
+      "version": "0.1.d1d1061dc4275766-1",
+      "private": true
+    }
+  },
+  "generation_states": {
+    "testing": "unpublished; owner signature required",
+    "stable": "unpublished; signed acceptance required"
+  }
+}

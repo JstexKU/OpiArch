@@ -1,0 +1,9 @@
+[Unit]
+Description=OpiArch periodic recovery point
+ConditionPathIsMountPoint=/.snapshots
+ConditionPathExists=/var/lib/opiarch/setup-complete
+ConditionPathExists=/etc/opiarch/snapshots.json
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/opiarch/manage-snapshots periodic

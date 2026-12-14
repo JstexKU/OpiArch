@@ -1,0 +1,11 @@
+[Unit]
+Description=OpiArch update check (daily)
+
+[Timer]
+OnCalendar=daily
+Persistent=true
+RandomizedDelaySec=30min
+Unit=opiarch-update-check.service
+
+[Install]
+WantedBy=timers.target

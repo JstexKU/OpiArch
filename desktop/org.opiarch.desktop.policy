@@ -3,8 +3,82 @@
 <policyconfig>
   <action id="org.opiarch.desktop.apply">
     <description>Apply an installed OpiArch desktop profile</description>
+    <description xml:lang="ru">Применить установленный профиль OpiArch</description>
     <message>Administrator authentication is required to change the desktop profile</message>
+    <message xml:lang="ru">Для смены профиля требуется пароль администратора</message>
     <defaults><allow_any>no</allow_any><allow_inactive>no</allow_inactive><allow_active>auth_admin</allow_active></defaults>
     <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/opiarch/apply-desktop</annotate>
+  </action>
+  <action id="org.opiarch.desktop.install">
+    <description>Install optional packages and apply an OpiArch profile</description>
+    <description xml:lang="ru">Установить дополнительные пакеты и применить профиль OpiArch</description>
+    <message>Authenticate to allow a full signed system upgrade and installation</message>
+    <message xml:lang="ru">Подтвердите полное подписанное обновление и установку пакетов</message>
+    <defaults><allow_any>no</allow_any><allow_inactive>no</allow_inactive><allow_active>auth_admin</allow_active></defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/opiarch/install-desktop</annotate>
+  </action>
+  <action id="org.opiarch.updates.apply">
+    <description>Apply a full OpiArch system upgrade</description>
+    <description xml:lang="ru">Установить полное обновление OpiArch</description>
+    <message>Administrator authentication is required for a full signed system upgrade</message>
+    <message xml:lang="ru">Для полного обновления с проверкой подписей требуется пароль администратора</message>
+    <defaults><allow_any>no</allow_any><allow_inactive>no</allow_inactive><allow_active>auth_admin</allow_active></defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/opiarch/apply-updates</annotate>
+  </action>
+  <action id="org.opiarch.snapshots.manage">
+    <description>Manage OpiArch recovery points</description>
+    <description xml:lang="ru">Управление точками восстановления OpiArch</description>
+    <message>Administrator authentication is required to change recovery points</message>
+    <message xml:lang="ru">Для изменения точек восстановления нужна авторизация администратора</message>
+    <defaults><allow_any>no</allow_any><allow_inactive>no</allow_inactive><allow_active>auth_admin</allow_active></defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/opiarch/manage-snapshots</annotate>
+  </action>
+  <action id="org.opiarch.performance.apply">
+    <description>Apply an OpiArch performance profile</description>
+    <description xml:lang="ru">Применить профиль производительности OpiArch</description>
+    <message>Administrator authentication is required to change system performance settings</message>
+    <message xml:lang="ru">Для изменения системных настроек производительности нужна авторизация администратора</message>
+    <defaults><allow_any>no</allow_any><allow_inactive>no</allow_inactive><allow_active>auth_admin</allow_active></defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/opiarch/apply-performance</annotate>
+  </action>
+  <action id="org.opiarch.regional.sync-rtc">
+    <description>Synchronize the RK808 hardware clock</description>
+    <description xml:lang="ru">Синхронизировать аппаратные часы RK808</description>
+    <message>Administrator authentication is required to set the hardware clock</message>
+    <message xml:lang="ru">Для записи аппаратных часов требуется авторизация администратора</message>
+    <defaults><allow_any>no</allow_any><allow_inactive>no</allow_inactive><allow_active>auth_admin</allow_active></defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/opiarch/sync-rtc</annotate>
+  </action>
+  <action id="org.opiarch.appearance.boot-edid">
+    <description>Change the OpiArch boot display override</description>
+    <description xml:lang="ru">Изменить подмену EDID при загрузке OpiArch</description>
+    <message>Administrator authentication is required to change Extlinux and the display initramfs</message>
+    <message xml:lang="ru">Для изменения Extlinux и initramfs дисплея нужна авторизация администратора</message>
+    <defaults><allow_any>no</allow_any><allow_inactive>no</allow_inactive><allow_active>auth_admin</allow_active></defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/opiarch/manage-boot-edid</annotate>
+  </action>
+  <action id="org.opiarch.storage.prepare-image">
+    <description>Prepare an offline OpiArch storage image</description>
+    <description xml:lang="ru">Подготовить офлайн-образ OpiArch</description>
+    <message>Administrator authentication is required to prepare an OpiArch storage image</message>
+    <message xml:lang="ru">Для подготовки образа накопителя нужна авторизация администратора</message>
+    <defaults><allow_any>no</allow_any><allow_inactive>no</allow_inactive><allow_active>auth_admin</allow_active></defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/opiarch/manage-install</annotate>
+  </action>
+  <action id="org.opiarch.updates.repository">
+    <description>Change the OpiArch repository generation</description>
+    <description xml:lang="ru">Изменить поколение репозитория OpiArch</description>
+    <message>Administrator authentication is required to change the OpiArch repository</message>
+    <message xml:lang="ru">Для смены репозитория OpiArch нужна авторизация администратора</message>
+    <defaults><allow_any>no</allow_any><allow_inactive>no</allow_inactive><allow_active>auth_admin</allow_active></defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/opiarch/apply-repository</annotate>
+  </action>
+  <action id="org.opiarch.backup.manage">
+    <description>Manage encrypted external backups</description>
+    <description xml:lang="ru">Управлять зашифрованными внешними копиями</description>
+    <message>Administrator authentication is required for backup operations</message>
+    <message xml:lang="ru">Для резервирования нужна авторизация администратора</message>
+    <defaults><allow_any>no</allow_any><allow_inactive>no</allow_inactive><allow_active>auth_admin</allow_active></defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/opiarch/manage-backup</annotate>
   </action>
 </policyconfig>
