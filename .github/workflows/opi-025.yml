@@ -1,4 +1,4 @@
-name: OPI-025 source delivery kit and remaining source acquisition
+name: OPI-025 recover failed source archive uploads
 on:
   push:
     branches: [opi-025]
@@ -6,94 +6,41 @@ permissions:
   contents: read
   actions: read
 jobs:
-  prepare:
+  recover:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [4, 5]
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - name: Fetch only pinned accepted artifacts
+      - name: Fetch accepted source plan
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libarchive-tools jq
-          mkdir pinned
-          while read -r name id run commit digest; do
-            [[ "$id" =~ ^[0-9]+$ && "$run" =~ ^[0-9]+$ && "$commit" =~ ^[0-9a-f]{40}$ && "$digest" =~ ^[0-9a-f]{64}$ ]]
-            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/artifacts?per_page=100" |
-              jq -e --argjson id "$id" --argjson run "$run" --arg commit "$commit" --arg digest "sha256:$digest" \
-                '[.artifacts[] | select(.id == $id)] | length == 1 and .[0].digest == $digest and .[0].workflow_run.id == $run and .[0].workflow_run.head_sha == $commit and .[0].expired == false'
-            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "pinned/$name.zip"
-            printf '%s  %s\n' "$digest" "pinned/$name.zip" | sha256sum -c -
-            case "$name" in
-              register|base|integration) ;;
-              *) unzip -q "pinned/$name.zip" -d "pinned/$name" ;;
-            esac
-          done <<'PINS'
-          register 16776839250 49332693947 496f0c4a7c8751ea0438719cd0b1d2c4c76ceec1 c0a2c732655658d0c76daaebe57f7a0dcdd99069ea218054eca9a90bd9bf7c71
-          base 16775193747 49329240759 c6183f2ed1e1df7a863d3985e593b06790910754 25a9cd476a323b84c8f3dd5d9da95609213310bc982d7c5a059d6dcece4c378c
-          integration 16786134380 49347358480 97dc666026005402df2069122b4fb8c55cb05da3 d24261edf7260ca2fb4f8071cdf9a90b12f250734282436fca39e0835581a280
-          stage-inputs 16776056793 49329240759 c6183f2ed1e1df7a863d3985e593b06790910754 e42896f2724854469cacb9729938b6ff272369218256ddc1fd4a0299b9b9a7ff
-          verified 16766504815 49319180191 db07550a33062e2e09c0df93f73735ec2d0f722d b68c9f49a758bf38bbca1ea51370aeed9bc0d8e17ebfc6deed833e6a6c7ac448
-          review 16789095310 49344378355 00bd657fbe45858583029b6bc04f94638cf84443 c0549af57588ea331e0fd4237e315776da992ecc6fa22d01d7b83971dc3241ea
-          ghostscript 16785112136 49341534122 919d10d2dbaf29e434260af630045448cd68bee1 91789fbe7adf570097317d2bea78a5422d22c0dc19a68ea138a7bfade3eb5946
-          ijs 16785021481 49341534122 919d10d2dbaf29e434260af630045448cd68bee1 1ea2ce76ac3e0a1159a4a7eefaf7c7ce973ebd625d4d5a97402d994f44c54069
-          gsfonts 16784737111 49341534122 919d10d2dbaf29e434260af630045448cd68bee1 5fc7d542e65e98eab052dc45facd2c49a0bbf1285ab7ee6db745d033792104ef
-          libraw 16786365078 49341534122 919d10d2dbaf29e434260af630045448cd68bee1 c534dbfff0b4abd3882fec914bb341060e9b7358ddc46351ee2fd95b883f70c0
-          PINS
-          (cd pinned/verified; sha256sum -c SHA256SUMS)
-          (cd pinned/stage-inputs/engineering-packages; sha256sum -c SHA256SUMS)
-      - name: Assemble source kit using actual accepted inventory and binaries
-        run: |
-          set -euo pipefail
-          python3 release/license-review/prepare-source-kit.py pinned source-kit
-          (cd source-kit; find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS; sha256sum -c SHA256SUMS)
-          cat source-kit/STATUS.json >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: opi-025-accepted-source-kit-${{ github.sha }}
-          path: source-kit/
-          compression-level: 0
-          retention-days: 90
-          if-no-files-found: error
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: opi-025-source-plan-${{ github.sha }}
-          path: source-kit/source-acquisition-plan.json
-          retention-days: 90
-          if-no-files-found: error
-  acquire:
-    needs: prepare
-    runs-on: ubuntu-latest
-    timeout-minutes: 40
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [0, 1, 2, 3, 4, 5]
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with:
-          persist-credentials: false
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
-        with:
-          name: opi-025-source-plan-${{ github.sha }}
-          path: plan
-      - name: Download available versioned source archives without executing recipes
+          id=16788009902
+          digest=aefca7ad4d936627d062575d3b9cac6c7b83956af20a0b05ffadeecae2b0ba43
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/49349797010/artifacts?per_page=100" |
+            jq -e --argjson id "$id" --arg digest "sha256:$digest" '[.artifacts[] | select(.id == $id)] | length == 1 and .[0].digest == $digest and .[0].workflow_run.id == 49349797010 and .[0].workflow_run.head_sha == "7f4b61d83e20dc79f7f54be3976c93c15cd969e3" and .[0].expired == false'
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > plan.zip
+          printf '%s  plan.zip\n' "$digest" | sha256sum -c -
+          unzip -q plan.zip -d plan
+      - name: Recover previously downloaded exact source archives
         env:
           SHARD: ${{ matrix.shard }}
         run: |
           set -euo pipefail
-          python3 release/license-review/acquire-sourceballs.py plan/source-acquisition-plan.json sources "$SHARD" 6
+          python3 release/license-review/recover-source-uploads.py plan/source-acquisition-plan.json release/license-review/source-upload-evidence.json sources "$SHARD"
           (cd sources; find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS; sha256sum -c SHA256SUMS)
-          jq '{groups,downloaded_bytes,counts:([.results[].status]|group_by(.)|map({status:.[0],count:length}))}' sources/RESULTS.json >> "$GITHUB_STEP_SUMMARY"
+          jq '{shard,groups,downloaded_bytes,counts:([.results[].status]|group_by(.)|map({status:.[0],count:length}))}' sources/RESULTS.json >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        if: always()
         with:
           name: opi-025-sourceballs-${{ matrix.shard }}-${{ github.sha }}
           path: sources/
           compression-level: 0
           retention-days: 90
-          if-no-files-found: warn
+          if-no-files-found: error

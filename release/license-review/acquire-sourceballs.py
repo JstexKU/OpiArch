@@ -105,7 +105,11 @@ def main():
             if budget <= 0:
                 result["status"] = "SHARD_SIZE_LIMIT"
                 break
-            dest = out / filename
+            # Escape the epoch separator for portable GitHub artifact paths.
+            # The original mirror filename and URL are retained separately.
+            dest = out / filename.replace(":", "_epoch_")
+            if dest.exists():
+                raise ValueError("source archive filename collision")
             if not curl(mirror + quote(filename, safe=".+-"), dest, budget):
                 dest.unlink(missing_ok=True)
                 continue
@@ -118,7 +122,7 @@ def main():
                     digest = hashlib.file_digest(stream, "sha256").hexdigest()
                 used += size
                 result.update(detail, status="ARCH_SOURCEBALL_OBTAINED_REVIEW_REQUIRED",
-                              filename=filename, sha256=digest, bytes=size,
+                              filename=dest.name, original_filename=filename, sha256=digest, bytes=size,
                               url=mirror + quote(filename, safe=".+-"))
                 break
             except (ValueError, OSError, tarfile.TarError, UnicodeError) as exc:
