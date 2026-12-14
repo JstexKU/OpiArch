@@ -1,4 +1,4 @@
-name: OPI-025 resolve last two upstream source exceptions
+name: OPI-025 consolidate sources and build Newt replacement
 on:
   push:
     branches: [opi-025]
@@ -8,60 +8,56 @@ permissions:
 jobs:
   catalog:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - name: Extend accepted catalogue without downloading retained source archives
+      - name: Consolidate accepted archive evidence
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           mkdir pinned
-          pins=release/license-review/source-receipts/final-pins.json
-          gh api "repos/$GITHUB_REPOSITORY/actions/runs/49364715978/artifacts?per_page=100" > pinned/metadata.json
+          pins=release/license-review/source-receipts/exception-pins.json
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/49368809501/artifacts?per_page=100" > pinned/metadata.json
           while IFS=$'\t' read -r label id commit digest; do
             [[ "$digest" =~ ^[a-f0-9]{64}$ && "$commit" =~ ^[a-f0-9]{40}$ ]]
             jq -e --argjson id "$id" --arg commit "$commit" --arg digest "sha256:$digest" \
-              '[.artifacts[]|select(.id==$id)]|length==1 and .[0].digest==$digest and .[0].workflow_run.id==49364715978 and .[0].workflow_run.head_sha==$commit and .[0].expired==false' pinned/metadata.json
-            if [[ "$label" == catalogue ]]; then
-              gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > pinned/catalogue.zip
-              printf '%s  pinned/catalogue.zip\n' "$digest" | sha256sum -c -
-            fi
+              '[.artifacts[]|select(.id==$id)]|length==1 and .[0].digest==$digest and .[0].workflow_run.id==49368809501 and .[0].workflow_run.head_sha==$commit and .[0].expired==false' pinned/metadata.json
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "pinned/$label.zip"
+            printf '%s  %s\n' "$digest" "pinned/$label.zip" | sha256sum -c -
           done < <(jq -r 'to_entries[]|[.key,.value.id,.value.commit,.value.sha256]|@tsv' "$pins")
-          python3 release/license-review/extend-final-source-catalogue.py pinned/catalogue.zip plan
-          (cd plan; sha256sum -- *.json > SHA256SUMS)
+          python3 release/license-review/consolidate-exception-catalogue.py pinned catalogue
+          (cd catalogue; sha256sum -- *.json > SHA256SUMS)
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: opi-025-source-catalogue-${{ github.sha }}
-          path: plan/
+          path: catalogue/
           retention-days: 90
           if-no-files-found: error
-  acquire:
-    needs: catalog
+  newt:
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 90
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [0, 1]
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
-        with:
-          name: opi-025-source-catalogue-${{ github.sha }}
-          path: plan
-      - name: Validate acquisition plan and scripts
+      - name: Fetch exact archived Newt input
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          (cd plan; sha256sum -c SHA256SUMS)
-          test "$(jq length plan/missing.json)" = 2
-          bash -n release/license-review/acquire-final-exceptions.sh
-          bash -n release/license-review/acquire-versioned-worker.sh
-          python3 -m py_compile release/license-review/{acquire-versioned-sources,acquire-sourceballs,plan-missing-sources}.py
+          mkdir pinned
+          id=16798794482
+          digest=4ff8b6bb4fda8c997f8966ec9ad06e543fd38897c8d17a934dd4c07efe1d4759
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id" |
+            jq -e --arg digest "sha256:$digest" '.digest==$digest and .workflow_run.id==49368809501 and .workflow_run.head_sha=="b94bb445db83f5ff8caecfacab1d5145939570b9" and (.expired|not)'
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > pinned/newt.zip
+          printf '%s  pinned/newt.zip\n' "$digest" | sha256sum -c -
+          unzip -q pinned/newt.zip -d pinned/newt
+          (cd pinned/newt; sha256sum -c SHA256SUMS)
+          bash -n packaging/alpha-final/build-newt-candidate.sh
       - name: Import signature-verified Arch Linux ARM
         run: |
           set -euo pipefail
@@ -80,85 +76,29 @@ jobs:
           gpg --batch --status-fd 1 --verify "$bundle.sig" "$bundle" > "$RUNNER_TEMP/rootfs-signature.txt"
           awk -v fp="$key" '$1=="[GNUPG:]" && $2=="VALIDSIG" && ($3==fp || $NF==fp) {ok=1} END {exit !ok}' "$RUNNER_TEMP/rootfs-signature.txt"
           docker import --platform linux/arm64 "$bundle" opiarch-source:ci
-      - name: Prepare disposable native ARM64 source acquisition tools
+      - name: Build and verify only libnewt 0.52.25-2.1
         run: |
           set -euo pipefail
-          # Only trusted distribution tools are installed; no project packages
-          # are rebuilt or accepted binaries modified.
-          docker run --name opiarch-source-tools --platform linux/arm64 opiarch-source:ci bash -euc '
-            pacman-key --init
-            pacman-key --populate archlinuxarm
-            pacman -Syu --disable-sandbox-filesystem --noconfirm --needed --ignore linux-aarch64 base-devel git python libarchive subversion mercurial
-            printf "\nSRCEXT=.src.tar.gz\n" >> /etc/makepkg.conf
-            # The signed ARM rootfs can already contain UID 1000 (alarm).
-            # Keep that account; the worker uses a numeric non-root UID/GID,
-            # disposable HOME, no capabilities and no repository credentials.
-            if ! getent passwd 1000 >/dev/null; then
-              useradd --uid 1000 --create-home builder
-            fi
-            getent passwd 1000
-            mkdir -p /input /output
-          '
-          docker commit opiarch-source-tools opiarch-source-acquire:ci >/dev/null
-          docker rm opiarch-source-tools
-      - name: Preflight the source-only worker with a local fixture
-        run: |
-          set -euo pipefail
-          work=$(mktemp -d)
-          trap 'rm -rf "$work"' EXIT
-          mkdir "$work/recipe" "$work/output"
-          chmod 777 "$work/output"
-          printf 'opiarch source acquisition fixture\n' > "$work/recipe/payload.txt"
-          sum=$(sha256sum "$work/recipe/payload.txt" | cut -d' ' -f1)
-          cat > "$work/recipe/PKGBUILD" <<EOF
-          pkgname=opiarch-source-fixture
-          pkgver=1
-          pkgrel=1
-          pkgdesc='Local source-only worker fixture'
-          arch=('any')
-          license=('MIT')
-          source=('payload.txt')
-          sha256sums=('$sum')
-          package() { :; }
-          EOF
-          tar -C "$work/recipe" -czf "$work/recipe.tar.gz" PKGBUILD payload.txt
-          timeout 90 docker run --rm --platform linux/arm64 \
-            --user 1000:1000 --cap-drop ALL --security-opt no-new-privileges \
-            --read-only --memory 4g --cpus 2 --pids-limit 192 \
-            --tmpfs /tmp:rw,nosuid,nodev,mode=1777,size=3g \
-            --network none \
-            --mount "type=bind,source=$work/recipe.tar.gz,target=/input/recipe.tar.gz,readonly" \
-            --mount "type=bind,source=$PWD/release/license-review/acquire-versioned-worker.sh,target=/worker.sh,readonly" \
-            --mount "type=bind,source=$work/output,target=/output" \
-            opiarch-source-acquire:ci /usr/bin/bash /worker.sh \
-            opiarch-source-fixture 1-1 opiarch-source-fixture
-          test -s "$work/output/opiarch-source-fixture-1-1.src.tar.gz"
-          python3 - "$work/output/opiarch-source-fixture-1-1.src.tar.gz" <<'PY'
-          import sys
-          from pathlib import Path
-          sys.path.insert(0, str(Path("release/license-review").resolve()))
-          import importlib.util
-          spec = importlib.util.spec_from_file_location("acquire", "release/license-review/acquire-sourceballs.py")
-          module = importlib.util.module_from_spec(spec)
-          spec.loader.exec_module(module)
-          result = module.inspect(Path(sys.argv[1]), "opiarch-source-fixture", "1-1")
-          assert result["metadata"] == "SRCINFO_MATCH"
-          print("Source-only container preflight: PASS")
-          PY
-      - name: Acquire only missing versioned sources in isolated containers
-        env:
-          SHARD: ${{ matrix.shard }}
-        run: |
-          set -euo pipefail
-          python3 release/license-review/acquire-versioned-sources.py \
-            plan/missing.json sources release/license-review/acquire-final-exceptions.sh "$SHARD" 2
-          (cd sources; find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS; sha256sum -c SHA256SUMS)
-          jq '{shard,groups,processed,downloaded_bytes,counts:([.results[].status]|group_by(.)|map({status:.[0],count:length}))}' sources/RESULTS.json >> "$GITHUB_STEP_SUMMARY"
+          mkdir result
+          docker run --rm --platform linux/arm64 \
+            -v "$PWD/pinned/newt:/input:ro" \
+            -v "$PWD/packaging/alpha-final/build-newt-candidate.sh:/build.sh:ro" \
+            -v "$PWD/result:/out" opiarch-source:ci bash -euc '
+              pacman-key --init
+              pacman-key --populate archlinuxarm
+              pacman -Syu --disable-sandbox-filesystem --noconfirm --needed --ignore linux-aarch64 base-devel git jq zstd python
+              printf "\nPKGEXT=.pkg.tar.zst\nSRCEXT=.src.tar.gz\n" >> /etc/makepkg.conf
+              useradd --create-home builder
+              bash /build.sh /input /out
+            ' 2>&1 | tee candidate.log
+          cat result/STATUS.json >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: opi-025-last-source-exceptions-${{ matrix.shard }}-${{ github.sha }}
-          path: sources/
-          compression-level: 0
+          name: opi-025-libnewt-candidate-${{ github.sha }}
+          path: |
+            result/
+            candidate.log
           retention-days: 90
+          compression-level: 0
           if-no-files-found: warn

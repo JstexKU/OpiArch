@@ -1,0 +1,26 @@
+{
+  "exception-1": {
+    "id": 16798794482,
+    "run": 49368809501,
+    "commit": "b94bb445db83f5ff8caecfacab1d5145939570b9",
+    "sha256": "4ff8b6bb4fda8c997f8966ec9ad06e543fd38897c8d17a934dd4c07efe1d4759",
+    "size": 200469,
+    "name": "opi-025-last-source-exceptions-1-b94bb445db83f5ff8caecfacab1d5145939570b9"
+  },
+  "catalogue": {
+    "id": 16798554149,
+    "run": 49368809501,
+    "commit": "b94bb445db83f5ff8caecfacab1d5145939570b9",
+    "sha256": "5849b0ef3a26c840da68d4f24955e4099a454805623fd1317df786bf98dd0295",
+    "size": 82165,
+    "name": "opi-025-source-catalogue-b94bb445db83f5ff8caecfacab1d5145939570b9"
+  },
+  "exception-0": {
+    "id": 16797589103,
+    "run": 49368809501,
+    "commit": "b94bb445db83f5ff8caecfacab1d5145939570b9",
+    "sha256": "e96e3681a78bf9482ab9efc47148b7ae916660a9062b90f17c291d6966f4fff9",
+    "size": 4493865,
+    "name": "opi-025-last-source-exceptions-0-b94bb445db83f5ff8caecfacab1d5145939570b9"
+  }
+}
