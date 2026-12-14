@@ -9,7 +9,6 @@ test "$(uname -m)" = aarch64
 test -d "$root/usr/lib/modules"
 test -f "$root/var/lib/opiarch/setup-complete"
 test -s "$boot/Image-opiarch-pciefix"
-test -s "$boot/Image"
 # Refuse host namespace or target paths that would escape the migrated root.
 test "$(readlink /proc/self/ns/mnt)" != "$(readlink /proc/1/ns/mnt)"
 for p in boot proc sys dev run tmp; do
@@ -37,18 +36,21 @@ chroot "$root" /bin/bash -euo pipefail -c '
         exit 1
     fi
     mkinitcpio -c /etc/mkinitcpio.conf -k 7.3.8-opiarch-pciefix -g /boot/initramfs-opiarch-pciefix.img
-    mkinitcpio -c /etc/mkinitcpio.conf -k 7.3.8-1-aarch64-ARCH -g /boot/initramfs-linux.img
     lsinitcpio /boot/initramfs-opiarch-pciefix.img > /tmp/opiarch.list
-    lsinitcpio /boot/initramfs-linux.img > /tmp/stock.list
     grep -F "7.3.8-opiarch-pciefix/" /tmp/opiarch.list >/dev/null
     grep -E "phy-rockchip-naneng-combphy\.ko([.]|$)" /tmp/opiarch.list
-    grep -F "7.3.8-1-aarch64-ARCH/" /tmp/stock.list >/dev/null
-    test -s /boot/initramfs-linux.img
+    if grep -Fqx "LABEL arch" /boot/extlinux/extlinux.conf; then
+        test -s /boot/Image
+        mkinitcpio -c /etc/mkinitcpio.conf -k 7.3.8-1-aarch64-ARCH -g /boot/initramfs-linux.img
+        lsinitcpio /boot/initramfs-linux.img > /tmp/stock.list
+        grep -F "7.3.8-1-aarch64-ARCH/" /tmp/stock.list >/dev/null
+        sha256sum /boot/initramfs-linux.img
+    fi
     test -s /boot/initramfs-opiarch-pciefix.img
     if grep -Fqx "LABEL pciefix-text" /boot/extlinux/extlinux.conf; then
         /usr/lib/opiarch/build-splash-initramfs 7.3.8-opiarch-pciefix
         sha256sum /boot/initramfs-opiarch-splash.img
     fi
-    sha256sum /boot/initramfs-opiarch-pciefix.img /boot/initramfs-linux.img
+    sha256sum /boot/initramfs-opiarch-pciefix.img
 '
-echo "PASS: regenerated both installed ARM64 initramfs and verified archive contents"
+echo "PASS: regenerated configured ARM64 initramfs and verified archive contents"

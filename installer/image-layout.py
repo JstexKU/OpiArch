@@ -37,7 +37,7 @@ def layout(size_gib, uboot_size, *, boot_mib=None):
             "root_start": root_start}
 
 
-def configs(root_uuid, boot_uuid, splash=False):
+def configs(root_uuid, boot_uuid, splash=False, *, stock=True):
     root_uuid = str(uuid.UUID(root_uuid))
     import re
     if not re.fullmatch(r"[A-Fa-f0-9]{4}-[A-Fa-f0-9]{4}", boot_uuid):
@@ -52,8 +52,9 @@ def configs(root_uuid, boot_uuid, splash=False):
     disable = " plymouth.enable=0" if splash else ""
     entries = [
         ("pciefix", "OpiArch patched kernel", patched, diagnostics, PATCH_DTB, ""),
-        ("arch", "Arch stock kernel (fallback)", "/Image", "/initramfs-linux.img", STOCK_DTB, disable),
     ]
+    if stock:
+        entries.append(("arch", "Arch stock kernel (fallback)", "/Image", "/initramfs-linux.img", STOCK_DTB, disable))
     if splash:
         entries[:1] = [
             ("pciefix", "OpiArch", patched, "/initramfs-opiarch-splash.img", PATCH_DTB, " quiet splash"),
@@ -78,11 +79,12 @@ def main():
     c.add_argument("boot_uuid")
     c.add_argument("output", type=Path)
     c.add_argument("--splash", action="store_true")
+    c.add_argument("--no-stock", action="store_true")
     args = parser.parse_args()
     if args.command == "layout":
         print(json.dumps(layout(args.gib, args.uboot_bytes, boot_mib=args.boot_mib)))
     else:
-        fstab, extlinux = configs(args.root_uuid, args.boot_uuid, args.splash)
+        fstab, extlinux = configs(args.root_uuid, args.boot_uuid, args.splash, stock=not args.no_stock)
         args.output.mkdir(exist_ok=True, parents=True)
         (args.output / "fstab").write_text(fstab)
         (args.output / "extlinux.conf").write_text(extlinux)

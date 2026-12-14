@@ -136,18 +136,25 @@ mount "$bootpart" "$root/boot"
 root_uuid=$(blkid -s UUID -o value "$rootpart")
 boot_uuid=$(blkid -s UUID -o value "$bootpart")
 boot_options=()
+if [[ "${OPIARCH_OFFICIAL_ALPHA:-}" == true ]]; then boot_options+=(--no-stock); fi
 if [[ -s "$root/boot/initramfs-opiarch-splash.img" ]]; then boot_options+=(--splash); fi
 python3 "$repo/installer/image-layout.py" configs "$root_uuid" "$boot_uuid" "$work/config" "${boot_options[@]}"
 install -m644 "$work/config/fstab" "$root/etc/fstab"
 mkdir -p "$root/boot/extlinux"
 cp "$work/config/extlinux.conf" "$root/boot/extlinux/extlinux.conf"
 for f in Image-opiarch-pciefix initramfs-opiarch-pciefix.img \
-    dtbs/rockchip/rk3566-orangepi-3b-v2.1-pciefix.dtb \
-    Image initramfs-linux.img dtbs/rockchip/rk3566-orangepi-3b-v2.1.dtb; do
+    dtbs/rockchip/rk3566-orangepi-3b-v2.1-pciefix.dtb; do
     test -s "$root/boot/$f"
 done
 test -d "$root/usr/lib/modules/7.3.8-opiarch-pciefix"
-test -d "$root/usr/lib/modules/7.3.8-1-aarch64-ARCH"
+for stock_path in boot/Image boot/initramfs-linux.img boot/dtbs/rockchip/rk3566-orangepi-3b-v2.1.dtb \
+    usr/lib/modules/7.3.8-1-aarch64-ARCH; do
+    if [[ "${OPIARCH_OFFICIAL_ALPHA:-}" == true ]]; then
+        test ! -e "$root/$stock_path"
+    else
+        test -e "$root/$stock_path"
+    fi
+done
 # Check essential metadata and absence of preconfigured accounts/identities.
 test "$(stat -c %u:%g:%a "$root/usr/bin/sudo")" = 0:0:4755
 test "$(stat -c %u:%g "$root/etc/shadow")" = 0:0

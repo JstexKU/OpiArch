@@ -45,6 +45,11 @@ class LayoutTests(unittest.TestCase):
         self.assertEqual(extlinux.count("root=UUID=" + uid), 2)
         self.assertIn(layout.PATCH_DTB, extlinux)
         self.assertIn(layout.STOCK_DTB, extlinux)
+        _, public_menu = layout.configs(uid, "AB12-CD34", splash=True, stock=False)
+        self.assertIn("DEFAULT pciefix", public_menu)
+        self.assertIn("LABEL pciefix-text", public_menu)
+        self.assertNotIn("LABEL arch", public_menu)
+        self.assertNotIn(layout.STOCK_DTB, public_menu)
         for args in (("bad", "AB12-CD34"), (uid, "bad\nstuff")):
             with self.assertRaises(ValueError):
                 layout.configs(*args)

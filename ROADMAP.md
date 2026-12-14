@@ -1,4 +1,6 @@
 # Roadmap — v0.1.0-alpha.1
+
+OPI-025 prepares OpiArch-only boot for new public images. Existing installations retain their configured boot entries. Public Base and Touch await a verified ARM64 libxml2 replacement and completion of the corresponding-source set.
 [OPI-024-FINAL package preparation](release/opi-024-final.md)
 
 

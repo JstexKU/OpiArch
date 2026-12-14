@@ -220,6 +220,10 @@ cp installer/engineering-refresh-inputs.json "$output/image-inputs.json"
 cp "$input/engineering-boot.sha256" "$output/engineering-boot.sha256"
 cp desktop-package-resolution/sync/SHA256SUMS "$output/repository-databases.sha256"
 if [[ "${OPIARCH_OFFICIAL_ALPHA:-}" == true ]]; then
+    chroot "$root" /usr/bin/pacman -R --noconfirm linux-aarch64
+    chroot "$root" /usr/bin/pacman -Q > "$output/packages-after-stock-removal.txt"
+    cmp <(awk '$1 != "linux-aarch64"' "$output/packages.txt") "$output/packages-after-stock-removal.txt"
+    mv "$output/packages-after-stock-removal.txt" "$output/packages.txt"
     tar -C "$root" -czf "$output/installed-license-notices.tar.gz" usr/share/licenses
 fi
 printf '%s\n' "$visibility" > "$output/firmware-mode.txt"

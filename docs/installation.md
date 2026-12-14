@@ -1,5 +1,7 @@
 # OpiArch installation — microSD to NVMe/eMMC
 
+OPI-025 prepares OpiArch-only boot for new public images. Existing installations retain their configured boot entries. Public Base and Touch await a verified ARM64 libxml2 replacement and completion of the corresponding-source set.
+
 **English** | [Русский](installation.ru.md)
 
 Target: Orange Pi 3B **v2.1**, RK3566, AArch64. This is the installation guide for private engineering qualification, not an announcement of a public release. The microSD images passed automated checks but physical boot is still pending. The final physical migration/flash stage is deliberately disabled in the current software; the guide describes the supported preparation and the intended remaining steps without bypassing the safeguards.

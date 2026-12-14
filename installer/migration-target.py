@@ -76,8 +76,8 @@ def menu_for(config, old_root, old_boot, new_root, new_boot):
     if defaults[0] not in rows:
         raise ValueError("missing default boot entry")
     splash = "pciefix-text" in rows
-    old_fstab, expected = layout.configs(old_root, old_boot, splash=splash)
-    new_fstab, new_menu = layout.configs(new_root, new_boot, splash=splash)
+    old_fstab, expected = layout.configs(old_root, old_boot, splash=splash, stock="arch" in rows)
+    new_fstab, new_menu = layout.configs(new_root, new_boot, splash=splash, stock="arch" in rows)
     expected_rows = re.split(r"(?m)(?=^LABEL )", expected)[1:]
     labels = {row.splitlines()[0].removeprefix("LABEL "): row.strip() for row in expected_rows}
     for name in rows.keys() - labels.keys() - {"opiarch-edid"}:

@@ -1,0 +1,37 @@
+name: OPI-025 release inputs
+on:
+  push:
+    branches: [opi-025]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends makepkg pacman-package-manager
+          for suite in image_layout migration_target image_refresh branding; do
+            python3 "tests/test_$suite.py"
+          done
+          bash -n installer/stage-engineering-root.sh
+          bash -n installer/build-sd-image.sh
+          bash -n installer/rebuild-migrated-initramfs.sh
+      - name: Verify the accepted binary and corresponding-source inputs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          bash release/check-opi-025-inputs.sh evidence
+          cat evidence/SHA256SUMS >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: opi-025-verified-inputs-${{ github.sha }}
+          path: evidence/
+          if-no-files-found: error
