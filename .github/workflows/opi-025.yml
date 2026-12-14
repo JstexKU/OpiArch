@@ -1,4 +1,4 @@
-name: OPI-025 reconcile ARM recipe history and license obligations
+name: OPI-026 candidate source preservation plan
 on:
   push:
     branches: [opi-025]
@@ -6,20 +6,19 @@ permissions:
   contents: read
   actions: read
 jobs:
-  reconcile:
+  preservation:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - name: Verify and retrieve previous review receipts
+      - name: Prepare pinned backup manifest
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           mkdir pinned
-          pins=release/license-review/source-receipts/arm-history-pins.json
           while IFS=$'\t' read -r label id run commit digest; do
             [[ "$digest" =~ ^[a-f0-9]{64}$ && "$commit" =~ ^[a-f0-9]{40}$ ]]
             gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id" |
@@ -27,26 +26,56 @@ jobs:
                 '.digest==$digest and .workflow_run.id==$run and .workflow_run.head_sha==$commit and (.expired|not)'
             gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "pinned/$label.zip"
             printf '%s  %s\n' "$digest" "pinned/$label.zip" | sha256sum -c -
-          done < <(jq -r '.artifacts|to_entries[]|[.key,.value.id,.value.run,.value.commit,.value.sha256]|@tsv' "$pins")
-      - name: Inspect pinned public ARM recipe history
+          done < <(jq -r 'to_entries[]|[.key,.value.id,.value.run,.value.commit,.value.sha256]|@tsv' release/license-review/source-receipts/storage-pins.json)
+          python3 release/license-review/prepare-source-backup.py plan pinned backup-plan
+          (cd backup-plan; sha256sum -c SHA256SUMS)
+      - name: Verify artifact availability without downloading bulk archives
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          pins=release/license-review/source-receipts/arm-history-pins.json
-          url=$(jq -er .arm_repository "$pins")
-          commit=$(jq -er .arm_commit "$pins")
-          test "$url" = https://github.com/archlinuxarm/PKGBUILDs.git
-          [[ "$commit" =~ ^[a-f0-9]{40}$ ]]
-          git clone --no-checkout --single-branch --branch master "$url" alarm
-          git -C alarm checkout --detach "$commit"
-          test "$(git -C alarm rev-parse HEAD)" = "$commit"
-          python3 -m py_compile release/license-review/reconcile-arm-history.py
-          python3 release/license-review/reconcile-arm-history.py pinned alarm review
-          (cd review; find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS; sha256sum -c SHA256SUMS)
-          cat review/STATUS.json >> "$GITHUB_STEP_SUMMARY"
+          while IFS=$'\t' read -r id run commit digest size; do
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id" |
+              jq -e --arg digest "sha256:$digest" --argjson run "$run" --arg commit "$commit" --argjson size "$size" \
+              '.digest==$digest and .workflow_run.id==$run and .workflow_run.head_sha==$commit and .size_in_bytes==$size and (.expired|not)'
+          done < <(jq -r '[.assets[].artifact]|unique_by(.id)[]|[.id,.run,.commit,.sha256,.size]|@tsv' backup-plan/backup-manifest.json)
+      - name: Exercise actual extraction and fail-closed resume
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import importlib.util, json, tempfile, zipfile
+          from pathlib import Path
+          spec=importlib.util.spec_from_file_location("backup","release/license-review/prepare-source-backup.py")
+          m=importlib.util.module_from_spec(spec)
+          spec.loader.exec_module(m)
+          data=json.loads(Path("backup-plan/backup-manifest.json").read_text())
+          row,=[r for r in data["assets"] if r["kind"]=="REPLACEMENT_SOURCE_PAIR_PENDING_INTEGRATION"]
+          with tempfile.TemporaryDirectory() as t, m.open_zip(Path("pinned/newt.zip"),row["artifact"]) as z:
+              out=Path(t)
+              m.materialize(z,row,out)
+              m.materialize(z,row,out)
+              p=out/row["name"]
+              assert m.sha(p)==row["sha256"]
+              p.write_bytes(b"corruption fixture")
+              try:
+                  m.materialize(z,row,out)
+              except ValueError:
+                  pass
+              else:
+                  raise AssertionError("corrupt existing file accepted")
+              assert p.read_bytes()==b"corruption fixture"
+              try:
+                  m.materialize(z,{**row,"name":"../escape"},out)
+              except AssertionError:
+                  pass
+              else:
+                  raise AssertionError("unsafe asset path accepted")
+          print("Source extraction, resume, corruption rejection, path rejection: PASS")
+          PY
+          cat backup-plan/STATUS.json >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        if: always()
         with:
-          name: opi-025-arm-history-reconciliation-${{ github.sha }}
-          path: review/
+          name: opi-026-candidate-backup-plan-${{ github.sha }}
+          path: backup-plan/
           retention-days: 90
           if-no-files-found: error
