@@ -6,45 +6,7 @@ permissions:
   contents: read
   actions: read
 jobs:
-  plan:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with:
-          persist-credentials: false
-      - name: Recover missing groups from accepted source archive receipts
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          mkdir pinned
-          while read -r name id run commit digest; do
-            [[ "$id" =~ ^[0-9]+$ && "$run" =~ ^[0-9]+$ && "$commit" =~ ^[0-9a-f]{40}$ && "$digest" =~ ^[0-9a-f]{64}$ ]]
-            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/artifacts?per_page=100" |
-              jq -e --argjson id "$id" --argjson run "$run" --arg commit "$commit" --arg digest "sha256:$digest" \
-                '[.artifacts[] | select(.id == $id)] | length == 1 and .[0].digest == $digest and .[0].workflow_run.id == $run and .[0].workflow_run.head_sha == $commit and .[0].expired == false'
-            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "pinned/$name.zip"
-            printf '%s  %s\n' "$digest" "pinned/$name.zip" | sha256sum -c -
-          done <<'PINS'
-          shard-0 16790725729 49349797010 7f4b61d83e20dc79f7f54be3976c93c15cd969e3 177c7f4c203896754bcb4a5e52fe54d265314a9c4d5922b5c92ed7107c970728
-          shard-2 16790525286 49349797010 7f4b61d83e20dc79f7f54be3976c93c15cd969e3 a361e75e4000403e0a13f4bf7e8e88adcf6c6a4d81ae461a3566bbe715571dec
-          shard-1 16790510820 49349797010 7f4b61d83e20dc79f7f54be3976c93c15cd969e3 52254784012a7bd6b8929f0955bd11fa5669cbdd6a6eaf68f02d908f6a8a6ce5
-          shard-3 16790315932 49349797010 7f4b61d83e20dc79f7f54be3976c93c15cd969e3 1c61bf4e84b045d3fd869e949d93d63c9b9c1474ea31597bdb9d1d7783470bf6
-          plan 16788009902 49349797010 7f4b61d83e20dc79f7f54be3976c93c15cd969e3 aefca7ad4d936627d062575d3b9cac6c7b83956af20a0b05ffadeecae2b0ba43
-          shard-4 16789991496 49350406613 87bacc86acd21f79dc56051bd6daa01ff9ae43e1 eb635a19ec1047e033a899153d7e6a553712417815fc79ce0d89bb85ca44f887
-          shard-5 16789795898 49350406613 87bacc86acd21f79dc56051bd6daa01ff9ae43e1 45bfcc541798faec0216c66f9c106924f7cfba374daab6b588316ef05637a0c4
-          PINS
-          python3 release/license-review/plan-missing-sources.py pinned plan
-          (cd plan; sha256sum -- *.json > SHA256SUMS)
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: opi-025-missing-source-plan-${{ github.sha }}
-          path: plan/
-          retention-days: 90
-          if-no-files-found: error
   acquire:
-    needs: plan
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 85
     strategy:
@@ -55,10 +17,18 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
-        with:
-          name: opi-025-missing-source-plan-${{ github.sha }}
-          path: plan
+      - name: Fetch previously accepted missing-source plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          id=16790558294
+          digest=79eb6aa005c4ed7f98d0f7e1d790ae5de164843d6afa070c11e964f922fa847a
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/49352561100/artifacts?per_page=100" |
+            jq -e --argjson id "$id" --arg digest "sha256:$digest" '[.artifacts[] | select(.id == $id)] | length == 1 and .[0].digest == $digest and .[0].workflow_run.id == 49352561100 and .[0].workflow_run.head_sha == "aac1706b544210956ef64d0b90f6f0628cf410d8" and .[0].expired == false'
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > plan.zip
+          printf '%s  plan.zip\n' "$digest" | sha256sum -c -
+          unzip -q plan.zip -d plan
       - name: Validate acquisition plan and scripts
         run: |
           set -euo pipefail
@@ -94,11 +64,61 @@ jobs:
             pacman-key --populate archlinuxarm
             pacman -Syu --disable-sandbox-filesystem --noconfirm --needed --ignore linux-aarch64 base-devel git python libarchive
             printf "\nSRCEXT=.src.tar.gz\n" >> /etc/makepkg.conf
-            useradd --uid 1000 --create-home builder
+            # The signed ARM rootfs can already contain UID 1000 (alarm).
+            # Keep that account; the worker uses a numeric non-root UID/GID,
+            # disposable HOME, no capabilities and no repository credentials.
+            if ! getent passwd 1000 >/dev/null; then
+              useradd --uid 1000 --create-home builder
+            fi
+            getent passwd 1000
             mkdir -p /input /output
           '
           docker commit opiarch-source-tools opiarch-source-acquire:ci >/dev/null
           docker rm opiarch-source-tools
+      - name: Preflight the source-only worker with a local fixture
+        run: |
+          set -euo pipefail
+          work=$(mktemp -d)
+          trap 'rm -rf "$work"' EXIT
+          mkdir "$work/recipe" "$work/output"
+          chmod 777 "$work/output"
+          printf 'opiarch source acquisition fixture\n' > "$work/recipe/payload.txt"
+          sum=$(sha256sum "$work/recipe/payload.txt" | cut -d' ' -f1)
+          cat > "$work/recipe/PKGBUILD" <<EOF
+          pkgname=opiarch-source-fixture
+          pkgver=1
+          pkgrel=1
+          pkgdesc='Local source-only worker fixture'
+          arch=('any')
+          license=('MIT')
+          source=('payload.txt')
+          sha256sums=('$sum')
+          package() { :; }
+          EOF
+          tar -C "$work/recipe" -czf "$work/recipe.tar.gz" PKGBUILD payload.txt
+          timeout 90 docker run --rm --platform linux/arm64 \
+            --user 1000:1000 --cap-drop ALL --security-opt no-new-privileges \
+            --read-only --memory 4g --cpus 2 --pids-limit 192 \
+            --tmpfs /tmp:rw,nosuid,nodev,mode=1777,size=3g \
+            --network none \
+            --mount "type=bind,source=$work/recipe.tar.gz,target=/input/recipe.tar.gz,readonly" \
+            --mount "type=bind,source=$PWD/release/license-review/acquire-versioned-worker.sh,target=/worker.sh,readonly" \
+            --mount "type=bind,source=$work/output,target=/output" \
+            opiarch-source-acquire:ci /usr/bin/bash /worker.sh \
+            opiarch-source-fixture 1-1 opiarch-source-fixture
+          test -s "$work/output/opiarch-source-fixture-1-1.src.tar.gz"
+          python3 - "$work/output/opiarch-source-fixture-1-1.src.tar.gz" <<'PY'
+          import sys
+          from pathlib import Path
+          sys.path.insert(0, str(Path("release/license-review").resolve()))
+          import importlib.util
+          spec = importlib.util.spec_from_file_location("acquire", "release/license-review/acquire-sourceballs.py")
+          module = importlib.util.module_from_spec(spec)
+          spec.loader.exec_module(module)
+          result = module.inspect(Path(sys.argv[1]), "opiarch-source-fixture", "1-1")
+          assert result["metadata"] == "SRCINFO_MATCH"
+          print("Source-only container preflight: PASS")
+          PY
       - name: Acquire only missing versioned sources in isolated containers
         env:
           SHARD: ${{ matrix.shard }}
