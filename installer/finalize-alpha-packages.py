@@ -103,6 +103,10 @@ def finalize(variant):
     if dict(line.split() for line in after_text.splitlines()) != expected:
         raise ValueError("Unexpected final Alpha package delta")
     transaction("-Dk")
+    # Exercise the actual installed binaries in the isolated root, without
+    # starting services or accessing audio devices.
+    for binary in (["wget", "pipewire", "pipewire-pulse"] if variant == "touch" else ["wget"]):
+        subprocess.run(["/usr/bin/" + binary, "--version"], check=True)
     Path("/run/opiarch-final-before.txt").write_text(before_text)
     Path("/run/opiarch-final-after.txt").write_text(after_text)
     Path("/run/opiarch-stock-boot-removed.txt").write_text("".join(name + "\n" for name in sorted(removed)))

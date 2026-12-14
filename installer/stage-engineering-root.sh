@@ -10,7 +10,14 @@ case "$variant" in base|touch) ;; *) exit 2 ;; esac
 work=$(realpath -e -- "$2")
 root="$work/root"
 output=$(realpath -e -- "$3")
-test -f "$work/opiarch-$variant-aarch64.img" && test -d "$root"
+if [[ "${OPIARCH_STAGE_ONLY:-}" == true ]]; then
+    test "${GITHUB_ACTIONS:-}" = true
+    test "${OPIARCH_OFFICIAL_ALPHA:-}" = true
+    test ! -e "$work/opiarch-$variant-aarch64.img"
+else
+    test -f "$work/opiarch-$variant-aarch64.img"
+fi
+test -d "$root"
 test "$work" != / && mountpoint -q "$root"
 test ! -e "$root/usr"
 input="$PWD/sd-input"
