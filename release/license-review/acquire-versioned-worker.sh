@@ -39,10 +39,14 @@ if fields.get("pkgbase") != base or actual != version or not set(packages.split(
 PY
 while read -r fingerprint; do
     [[ "$fingerprint" =~ ^[a-fA-F0-9]{40}$ ]] || exit 42
-    timeout 15 gpg --batch --keyserver hkps://keyserver.ubuntu.com --recv-keys "$fingerprint" || true
+    for server in hkps://keyserver.ubuntu.com hkps://keys.openpgp.org hkps://pgp.mit.edu; do
+        if timeout 25 gpg --batch --keyserver "$server" --recv-keys "$fingerprint"; then
+            if gpg --batch --with-colons --fingerprint "$fingerprint" | grep -iF ":$fingerprint:"; then break; fi
+        fi
+    done
     # makepkg will still verify every declared signature and checksum.
 done < <(awk '$1=="validpgpkeys" && $2=="=" {print $3}' /output/SRCINFO | sort -u)
 export SRCDEST=/tmp/downloads SRCPKGDEST=/output BUILDDIR=/tmp/build PKGDEST=/tmp/pkg
 # Prevent unbounded output files and do not use --skipchecksums or --skippgpcheck.
-ulimit -f 393216
+ulimit -f 786432
 makepkg --allsource --nodeps --noconfirm --ignorearch

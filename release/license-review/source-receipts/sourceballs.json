@@ -1,0 +1,3664 @@
+[
+  {
+    "shard": 0,
+    "job": 151868120999,
+    "results": [
+      {
+        "base": "acl",
+        "base_priority": true,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "acl"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "2.4.0-1"
+      },
+      {
+        "base": "avahi",
+        "base_priority": true,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "avahi"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "1:0.9rc5-2"
+      },
+      {
+        "base": "btrfs-progs",
+        "base_priority": true,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "btrfs-progs"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "7.3-1"
+      },
+      {
+        "base": "diffutils",
+        "base_priority": true,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "diffutils"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "3.12-2"
+      },
+      {
+        "base": "findutils",
+        "base_priority": true,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "findutils"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "4.11.0-1"
+      },
+      {
+        "base": "glibc",
+        "base_priority": true,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "glibc"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "2.43+r22+g8362e8ce10b2-2"
+      },
+      {
+        "base": "gpm",
+        "base_priority": true,
+        "bytes": 3274611,
+        "corresponding_arm_source_proven": false,
+        "filename": "gpm-1.20.7.r38.ge82d1a6-7.src.tar.gz",
+        "metadata": "SRCINFO_MATCH",
+        "packages": [
+          "gpm"
+        ],
+        "recipe_sha256": "5c0a93b786dedf328bedb6a0bbbc9d1eb1f6759c237f2ffb726b5c29f354471c",
+        "regular_payload_members": 26,
+        "sha256": "612689ad271efab1e09806e16aee25ffb2c0b2d023701863f43925c7951ce5bc",
+        "status": "ARCH_SOURCEBALL_OBTAINED_REVIEW_REQUIRED",
+        "url": "https://sources.archlinux.org/sources/packages/gpm-1.20.7.r38.ge82d1a6-7.src.tar.gz",
+        "version": "1.20.7.r38.ge82d1a6-7"
+      },
+      {
+        "base": "iptables",
+        "base_priority": true,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "iptables"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "1:1.8.13-1"
+      },
+      {
+        "base": "kmod",
+        "base_priority": true,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "kmod"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "34.4-1"
+      },
+      {
+        "base": "libdaemon",
+        "base_priority": true,
+        "bytes": 341451,
+        "corresponding_arm_source_proven": false,
+        "filename": "libdaemon-0.14-6.src.tar.gz",
+        "metadata": "SRCINFO_MATCH",
+        "packages": [
+          "libdaemon"
+        ],
+        "recipe_sha256": "07a4c9faa1c96eb68ae9759f149b105c977ebbd9a99fa198714cbe98e40f3424",
+        "regular_payload_members": 1,
+        "sha256": "83d26d48d608442468bb516f8ce13d6c370dae0ddbbad36897e582a1f946025e",
+        "status": "ARCH_SOURCEBALL_OBTAINED_REVIEW_REQUIRED",
+        "url": "https://sources.archlinux.org/sources/packages/libdaemon-0.14-6.src.tar.gz",
+        "version": "0.14-6"
+      },
+      {
+        "base": "libmnl",
+        "base_priority": true,
+        "bytes": 319629,
+        "corresponding_arm_source_proven": false,
+        "filename": "libmnl-1.0.5-2.src.tar.gz",
+        "metadata": "SRCINFO_MATCH",
+        "packages": [
+          "libmnl"
+        ],
+        "recipe_sha256": "788d27faaf0b6d06f5b3b09da6fabc32eb5635ab4fc2f8a7b15e72be79233d09",
+        "regular_payload_members": 3,
+        "sha256": "23e62dcc7ca12a5b9461e9bbe26b408bdaae629221bb52c82041f760c640a4d8",
+        "status": "ARCH_SOURCEBALL_OBTAINED_REVIEW_REQUIRED",
+        "url": "https://sources.archlinux.org/sources/packages/libmnl-1.0.5-2.src.tar.gz",
+        "version": "1.0.5-2"
+      },
+      {
+        "base": "libnl",
+        "base_priority": true,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "libnl"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "3.12.0-1"
+      },
+      {
+        "base": "libteam",
+        "base_priority": true,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "libteam"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "1.32-3"
+      },
+      {
+        "base": "lvm2",
+        "base_priority": true,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "device-mapper"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "2.03.44-1"
+      },
+      {
+        "base": "mpfr",
+        "base_priority": true,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "mpfr"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "4.2.2-1"
+      },
+      {
+        "base": "nftables",
+        "base_priority": true,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "nftables"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "1:1.1.7-3"
+      },
+      {
+        "base": "pacman-mirrorlist",
+        "base_priority": true,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "pacman-mirrorlist"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "20261124-2"
+      },
+      {
+        "base": "polkit",
+        "base_priority": true,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "polkit"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "128-1"
+      },
+      {
+        "base": "slang",
+        "base_priority": true,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "slang"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "2.3.3-4"
+      },
+      {
+        "base": "xz",
+        "base_priority": true,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "xz"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "5.8.5-1"
+      },
+      {
+        "base": "adwaita-icon-theme",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "adwaita-cursors",
+          "adwaita-icon-theme"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "51.0-1"
+      },
+      {
+        "base": "bubblewrap",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "bubblewrap"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "0.13.1-1"
+      },
+      {
+        "base": "colord-gtk",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "colord-gtk-common",
+          "colord-gtk4"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "0.3.1-1"
+      },
+      {
+        "base": "enchant",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "enchant"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "2.8.21-1"
+      },
+      {
+        "base": "fftw",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "fftw"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "3.3.11-1"
+      },
+      {
+        "base": "gcr-4",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "gcr-4"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "4.4.1-1"
+      },
+      {
+        "base": "gjs",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "gjs"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "2:1.90.2-1"
+      },
+      {
+        "base": "gnome-console",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "gnome-console"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "51.0-1"
+      },
+      {
+        "base": "gnome-settings-daemon",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "gnome-settings-daemon"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "51.1-1"
+      },
+      {
+        "base": "graphviz",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "graphviz"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "16.1.2-1"
+      },
+      {
+        "base": "gtk3",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "gtk3"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "1:3.24.52-2"
+      },
+      {
+        "base": "gupnp-igd",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "gupnp-igd"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "1.6.0-2"
+      },
+      {
+        "base": "ibus",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "ibus",
+          "libibus"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "1.5.35-1"
+      },
+      {
+        "base": "js140",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "js140"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "140.17.0-1"
+      },
+      {
+        "base": "libavc1394",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "libavc1394"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "0.5.4-7"
+      },
+      {
+        "base": "libcdio-paranoia",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "libcdio-paranoia"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "10.2+2.0.2-3"
+      },
+      {
+        "base": "libdv",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "libdv"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "1.0.0-12"
+      },
+      {
+        "base": "libgsf",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "libgsf"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "1.14.61-1"
+      },
+      {
+        "base": "libhandy",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "libhandy"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "1.8.3-3"
+      },
+      {
+        "base": "libimobiledevice",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "libimobiledevice"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "1.4.0-3"
+      },
+      {
+        "base": "libmms",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "libmms"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "0.6.4-6"
+      },
+      {
+        "base": "libpaper",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "libpaper"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "2.2.8-1"
+      },
+      {
+        "base": "libqmi",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "libqmi"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "1.38.0-2"
+      },
+      {
+        "base": "libsndfile",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "libsndfile"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "1.2.2-4"
+      },
+      {
+        "base": "libssh",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "libssh"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "0.12.2-2"
+      },
+      {
+        "base": "libvips",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "libvips"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "8.19.0-1"
+      },
+      {
+        "base": "ministream",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "ministream"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "0.99.1-1"
+      },
+      {
+        "base": "network-manager-applet",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "nm-connection-editor"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "1.36.0-2"
+      },
+      {
+        "base": "parted",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "parted"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "3.8-1"
+      },
+      {
+        "base": "poppler",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "poppler",
+          "poppler-glib"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "26.11.0-1"
+      },
+      {
+        "base": "sbc",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "sbc"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "2.2-1"
+      },
+      {
+        "base": "startup-notification",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "startup-notification"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "0.12-9"
+      },
+      {
+        "base": "texlive-bin",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "libsynctex"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "2026.0-4"
+      },
+      {
+        "base": "upower",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "upower"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "1.91.5-1"
+      },
+      {
+        "base": "webkit2gtk-4.1",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "webkit2gtk-4.1"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "2.54.4-1"
+      },
+      {
+        "base": "xdg-desktop-portal-gnome",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "xdg-desktop-portal-gnome"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "51.0-2"
+      }
+    ]
+  },
+  {
+    "shard": 1,
+    "job": 151868120949,
+    "results": [
+      {
+        "base": "alsa-lib",
+        "base_priority": true,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "alsa-lib"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "1.2.16.1-1"
+      },
+      {
+        "base": "base",
+        "base_priority": true,
+        "bytes": 898,
+        "corresponding_arm_source_proven": false,
+        "filename": "base-3-3.src.tar.gz",
+        "metadata": "SRCINFO_MATCH",
+        "packages": [
+          "base"
+        ],
+        "recipe_sha256": "52c1d34d674324a474dd3b9e55d2d4620738f0d2e1367da8222c9a70dada4c53",
+        "regular_payload_members": 0,
+        "sha256": "7892b38715da01140ea6f9a83e0352dc88f96879e0e4adc9e6142a8f5a76a141",
+        "status": "ARCH_SOURCEBALL_OBTAINED_REVIEW_REQUIRED",
+        "url": "https://sources.archlinux.org/sources/packages/base-3-3.src.tar.gz",
+        "version": "3-3"
+      },
+      {
+        "base": "ca-certificates",
+        "base_priority": true,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "ca-certificates",
+          "ca-certificates-utils"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "20240618-1"
+      },
+      {
+        "base": "dosfstools",
+        "base_priority": true,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "dosfstools"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "4.2-5"
+      },
+      {
+        "base": "gawk",
+        "base_priority": true,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "gawk"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "5.4.1-1"
+      },
+      {
+        "base": "gmp",
+        "base_priority": true,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "gmp"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "6.3.0-3"
+      },
+      {
+        "base": "gptfdisk",
+        "base_priority": true,
+        "bytes": 222181,
+        "corresponding_arm_source_proven": false,
+        "filename": "gptfdisk-1.0.10-2.src.tar.gz",
+        "metadata": "SRCINFO_MATCH",
+        "packages": [
+          "gptfdisk"
+        ],
+        "recipe_sha256": "e2d285474d8385dafa1003e136307064d85ee2c179a52fcb8ca584f791573d60",
+        "regular_payload_members": 1,
+        "sha256": "e0c4dd41e160c4c2e8dc8b76e052754dfb08e5c1631908ac2f19fbc91f7dd6e5",
+        "status": "ARCH_SOURCEBALL_OBTAINED_REVIEW_REQUIRED",
+        "url": "https://sources.archlinux.org/sources/packages/gptfdisk-1.0.10-2.src.tar.gz",
+        "version": "1.0.10-2"
+      },
+      {
+        "base": "iputils",
+        "base_priority": true,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "iputils"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "20250605-1"
+      },
+      {
+        "base": "leancrypto",
+        "base_priority": true,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "leancrypto"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "1.9.1-1"
+      },
+      {
+        "base": "libgcrypt",
+        "base_priority": true,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "libgcrypt"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "1.12.4-1"
+      },
+      {
+        "base": "libndp",
+        "base_priority": true,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "libndp"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "1.9-1"
+      },
+      {
+        "base": "libnsl",
+        "base_priority": true,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "libnsl"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "2.0.1-2"
+      },
+      {
+        "base": "libunistring",
+        "base_priority": true,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "libunistring"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "1.5-1"
+      },
+      {
+        "base": "lz4",
+        "base_priority": true,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "lz4"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "1:1.11.1-1"
+      },
+      {
+        "base": "nano",
+        "base_priority": true,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "nano"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "9.3-1"
+      },
+      {
+        "base": "npth",
+        "base_priority": true,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "npth"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "1.8-1"
+      },
+      {
+        "base": "pam",
+        "base_priority": true,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "pam"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "1.7.3-1"
+      },
+      {
+        "base": "procps-ng",
+        "base_priority": true,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "procps-ng"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "4.0.7-1"
+      },
+      {
+        "base": "systemd",
+        "base_priority": true,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "systemd",
+          "systemd-libs",
+          "systemd-resolvconf",
+          "systemd-sysvcompat"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "262.2-1"
+      },
+      {
+        "base": "zeromq",
+        "base_priority": true,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "zeromq"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "4.3.5-3"
+      },
+      {
+        "base": "adwaita-icon-theme-legacy",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "adwaita-icon-theme-legacy"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "46.2-3"
+      },
+      {
+        "base": "cairo",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "cairo"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "1.18.6-1"
+      },
+      {
+        "base": "cracklib",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "cracklib"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "2.10.3-1"
+      },
+      {
+        "base": "evince",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "evince"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "1:48.5-1"
+      },
+      {
+        "base": "flac",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "flac"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "1.5.0-1"
+      },
+      {
+        "base": "gdk-pixbuf2",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "gdk-pixbuf2"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "2.44.8-1"
+      },
+      {
+        "base": "glib-networking",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "glib-networking"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "1:2.90.1-1"
+      },
+      {
+        "base": "gnome-control-center",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "gnome-control-center",
+          "gnome-keybindings"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "51.2.1-1"
+      },
+      {
+        "base": "gnome-shell",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "gnome-shell"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "1:51.2-1"
+      },
+      {
+        "base": "gsettings-desktop-schemas",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "gsettings-desktop-schemas",
+          "gsettings-system-schemas"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "51.0-1"
+      },
+      {
+        "base": "gtk4",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "gtk-update-icon-cache",
+          "gtk4"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "1:4.24.2-1"
+      },
+      {
+        "base": "gvfs",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "gvfs"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "1.62.0-3"
+      },
+      {
+        "base": "iio-sensor-proxy",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "iio-sensor-proxy"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "3.9-1"
+      },
+      {
+        "base": "json-glib",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "json-glib"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "1.10.8-1"
+      },
+      {
+        "base": "libblockdev",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "libblockdev",
+          "libblockdev-crypto",
+          "libblockdev-fs",
+          "libblockdev-loop",
+          "libblockdev-mdraid",
+          "libblockdev-nvme",
+          "libblockdev-part",
+          "libblockdev-smart",
+          "libblockdev-swap"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "3.6.0-1"
+      },
+      {
+        "base": "libcloudproviders",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "libcloudproviders"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "0.4.2-1"
+      },
+      {
+        "base": "libdvdnav",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "libdvdnav"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "7.0.0-1"
+      },
+      {
+        "base": "libgtop",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "libgtop"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "2.41.4-1"
+      },
+      {
+        "base": "libheif",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "libheif"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "1.23.7-1"
+      },
+      {
+        "base": "libimobiledevice-glue",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "libimobiledevice-glue"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "1.3.2-1"
+      },
+      {
+        "base": "libnice",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "libnice"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "0.1.24-1"
+      },
+      {
+        "base": "libplacebo",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "libplacebo"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "7.387.0-1"
+      },
+      {
+        "base": "libqrtr-glib",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "libqrtr-glib"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "1.4.0-2"
+      },
+      {
+        "base": "libsoup3",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "libsoup3"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "3.8.1-1"
+      },
+      {
+        "base": "libtatsu",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "libtatsu"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "1.0.5-1"
+      },
+      {
+        "base": "libxmlb",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "libxmlb"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "0.3.30-1"
+      },
+      {
+        "base": "mpg123",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "mpg123"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "1.34.1-1"
+      },
+      {
+        "base": "numactl",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "numactl"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "2.0.19-1"
+      },
+      {
+        "base": "perl",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "perl"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "5.44.0-1"
+      },
+      {
+        "base": "poppler-data",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "poppler-data"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "0.4.12-2"
+      },
+      {
+        "base": "shared-mime-info",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "shared-mime-info"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "2.5.1-2"
+      },
+      {
+        "base": "taglib",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "taglib"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "2.3.2-1"
+      },
+      {
+        "base": "tinysparql",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "tinysparql"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "3.12.0-1"
+      },
+      {
+        "base": "v4l-utils",
+        "base_priority": false,
+        "bytes": 1389722,
+        "corresponding_arm_source_proven": false,
+        "filename": "v4l-utils-1.32.0-2.src.tar.gz",
+        "metadata": "SRCINFO_MATCH",
+        "packages": [
+          "v4l-utils"
+        ],
+        "recipe_sha256": "1821f4c410ccb406886dab5dde259701f19bab553180e1cbcec6bfdde30336be",
+        "regular_payload_members": 3,
+        "sha256": "c9027edbaabeb207ebadfe29265542fcd83c36a4ea0c02e7ff574bd804f2e847",
+        "status": "ARCH_SOURCEBALL_OBTAINED_REVIEW_REQUIRED",
+        "url": "https://sources.archlinux.org/sources/packages/v4l-utils-1.32.0-2.src.tar.gz",
+        "version": "1.32.0-2"
+      },
+      {
+        "base": "webkitgtk-6.0",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "webkitgtk-6.0"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "2.54.4-1"
+      },
+      {
+        "base": "xdg-desktop-portal-gtk",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "xdg-desktop-portal-gtk"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "1.15.3-2"
+      }
+    ]
+  },
+  {
+    "shard": 2,
+    "job": 151868120976,
+    "results": [
+      {
+        "base": "archlinux-keyring",
+        "base_priority": true,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "archlinux-keyring"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "20261204-1"
+      },
+      {
+        "base": "bash",
+        "base_priority": true,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "bash"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "5.3.20-1"
+      },
+      {
+        "base": "coreutils",
+        "base_priority": true,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "coreutils"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "9.12-3"
+      },
+      {
+        "base": "e2fsprogs",
+        "base_priority": true,
+        "bytes": 46456048,
+        "corresponding_arm_source_proven": false,
+        "filename": "e2fsprogs-1.47.4-1.src.tar.gz",
+        "metadata": "SRCINFO_MATCH",
+        "packages": [
+          "e2fsprogs"
+        ],
+        "recipe_sha256": "380ce960c4559610fae7341a835a59a22aa20076c6a11832464ece5b48ecde7b",
+        "regular_payload_members": 24,
+        "sha256": "186d3bfe29e7512c3307533ec1b92cbb0027ac81a3d298f1e7e1fbf6b35d5874",
+        "status": "ARCH_SOURCEBALL_OBTAINED_REVIEW_REQUIRED",
+        "url": "https://sources.archlinux.org/sources/packages/e2fsprogs-1.47.4-1.src.tar.gz",
+        "version": "1.47.4-1"
+      },
+      {
+        "base": "gcc",
+        "base_priority": true,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "gcc-libs",
+          "libasan",
+          "libatomic",
+          "libgcc",
+          "libgfortran",
+          "libgomp",
+          "liblsan",
+          "libobjc",
+          "libquadmath",
+          "libstdc++",
+          "libtsan",
+          "libubsan"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "16.1.1+r12+g301eb08fa2c5-1"
+      },
+      {
+        "base": "gnulib-l10n",
+        "base_priority": true,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "gnulib-l10n"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "20241231-1"
+      },
+      {
+        "base": "grep",
+        "base_priority": true,
+        "bytes": 102274064,
+        "corresponding_arm_source_proven": false,
+        "filename": "grep-3.12-2.src.tar.gz",
+        "metadata": "SRCINFO_MATCH",
+        "packages": [
+          "grep"
+        ],
+        "recipe_sha256": "abcebc1d3dc2c5b57fde1bd69ed472997a1d1dd231d6dee49d3d1f52d5fc98c3",
+        "regular_payload_members": 47,
+        "sha256": "52387e19a55bb41bddac76920f47f4a70a2ad7575c7256cc5cd2a0b649b1367d",
+        "status": "ARCH_SOURCEBALL_OBTAINED_REVIEW_REQUIRED",
+        "url": "https://sources.archlinux.org/sources/packages/grep-3.12-2.src.tar.gz",
+        "version": "3.12-2"
+      },
+      {
+        "base": "iw",
+        "base_priority": true,
+        "bytes": 981766,
+        "corresponding_arm_source_proven": false,
+        "filename": "iw-6.17-1.src.tar.gz",
+        "metadata": "SRCINFO_MATCH",
+        "packages": [
+          "iw"
+        ],
+        "recipe_sha256": "535d1efa8f8dce01b50f24d860b1c8dfaf6a83b7fd7fa758d99819468420580b",
+        "regular_payload_members": 24,
+        "sha256": "77f27dfc93998a6df8338a5a08b95b919baedf4e72b08a1cc6f44d4e28d63c0c",
+        "status": "ARCH_SOURCEBALL_OBTAINED_REVIEW_REQUIRED",
+        "url": "https://sources.archlinux.org/sources/packages/iw-6.17-1.src.tar.gz",
+        "version": "6.17-1"
+      },
+      {
+        "base": "libassuan",
+        "base_priority": true,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "libassuan"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "3.0.0-1"
+      },
+      {
+        "base": "libgpg-error",
+        "base_priority": true,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "libgpg-error"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "1.61-1"
+      },
+      {
+        "base": "libnetfilter_conntrack",
+        "base_priority": true,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "libnetfilter_conntrack"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "1.1.1-1"
+      },
+      {
+        "base": "libpgm",
+        "base_priority": true,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "libpgm"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "5.3.128-4"
+      },
+      {
+        "base": "liburcu",
+        "base_priority": true,
+        "bytes": 688067,
+        "corresponding_arm_source_proven": false,
+        "filename": "liburcu-0.15.7-1.src.tar.gz",
+        "metadata": "SRCINFO_MATCH",
+        "packages": [
+          "liburcu"
+        ],
+        "recipe_sha256": "ed512ae2f3c6761dc585c939f49fcac15a5efef8cea03edd30c37e5b9248410e",
+        "regular_payload_members": 3,
+        "sha256": "ac8000dace1ca18eac98e4f1b10cb6b2bb93591ca55a894acd9fdb907b3f89de",
+        "status": "ARCH_SOURCEBALL_OBTAINED_REVIEW_REQUIRED",
+        "url": "https://sources.archlinux.org/sources/packages/liburcu-0.15.7-1.src.tar.gz",
+        "version": "0.15.7-1"
+      },
+      {
+        "base": "lzo",
+        "base_priority": true,
+        "bytes": 600961,
+        "corresponding_arm_source_proven": false,
+        "filename": "lzo-2.10-5.src.tar.gz",
+        "metadata": "SRCINFO_MATCH",
+        "packages": [
+          "lzo"
+        ],
+        "recipe_sha256": "ddc84bdc4fab5fb21cec7bb8611c61fb80a0b4b6fd3ec33d2ffa12503e5bdc5e",
+        "regular_payload_members": 1,
+        "sha256": "d383bc0d2409e4125290b5052f19c756d65fe8d1d62443a000148587928963f6",
+        "status": "ARCH_SOURCEBALL_OBTAINED_REVIEW_REQUIRED",
+        "url": "https://sources.archlinux.org/sources/packages/lzo-2.10-5.src.tar.gz",
+        "version": "2.10-5"
+      },
+      {
+        "base": "net-tools",
+        "base_priority": true,
+        "bytes": 230831,
+        "corresponding_arm_source_proven": false,
+        "filename": "net-tools-2.10-3.src.tar.gz",
+        "metadata": "SRCINFO_MATCH",
+        "packages": [
+          "net-tools"
+        ],
+        "recipe_sha256": "ea767fc9d3b8fcbcb1dce244b0de7ee91c7530e54626017d9e7f905d6a9ff669",
+        "regular_payload_members": 1,
+        "sha256": "b297d857397c002175a5df9619f4706a736e33e4c475b29aeb23a4ef7ca04c55",
+        "status": "ARCH_SOURCEBALL_OBTAINED_REVIEW_REQUIRED",
+        "url": "https://sources.archlinux.org/sources/packages/net-tools-2.10-3.src.tar.gz",
+        "version": "2.10-3"
+      },
+      {
+        "base": "nspr",
+        "base_priority": true,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "nspr"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "4.41-1"
+      },
+      {
+        "base": "pambase",
+        "base_priority": true,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "pambase"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "20260616-1"
+      },
+      {
+        "base": "psmisc",
+        "base_priority": true,
+        "bytes": 4610899,
+        "corresponding_arm_source_proven": false,
+        "filename": "psmisc-23.7-2.src.tar.gz",
+        "metadata": "SRCINFO_MATCH",
+        "packages": [
+          "psmisc"
+        ],
+        "recipe_sha256": "babb4572ef59791eb1c5390fd891f74adfa6b993e80d4b54aa56ca4176111c7a",
+        "regular_payload_members": 24,
+        "sha256": "a31e3db376bfb48e99b7521e736fcea97fbc78443e7d89b7b8c8b955bf273cac",
+        "status": "ARCH_SOURCEBALL_OBTAINED_REVIEW_REQUIRED",
+        "url": "https://sources.archlinux.org/sources/packages/psmisc-23.7-2.src.tar.gz",
+        "version": "23.7-2"
+      },
+      {
+        "base": "tar",
+        "base_priority": true,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "tar"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "1.35-5"
+      },
+      {
+        "base": "zstd",
+        "base_priority": true,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "zstd"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "1.6.0-1"
+      },
+      {
+        "base": "alsa-utils",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "alsa-utils"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "1.2.16-1"
+      },
+      {
+        "base": "callaudiod",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "callaudiod"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "0.1.99-3"
+      },
+      {
+        "base": "cups-pk-helper",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "cups-pk-helper"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "0.2.7-2"
+      },
+      {
+        "base": "evolution-data-server",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "evolution-data-server"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "3.62.2-1"
+      },
+      {
+        "base": "freetype2",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "freetype2"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "2.15.0-1"
+      },
+      {
+        "base": "gdm",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "gdm",
+          "libgdm"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "51.2-1"
+      },
+      {
+        "base": "glycin",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "glycin",
+          "glycin-gtk4"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "2.2.6-2"
+      },
+      {
+        "base": "gnome-desktop",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "gnome-desktop",
+          "gnome-desktop-4",
+          "gnome-desktop-common"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "1:51.0-1"
+      },
+      {
+        "base": "gnu-free-fonts",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "gnu-free-fonts"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "20120503-9"
+      },
+      {
+        "base": "gsound",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "gsound"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "1.0.3-4"
+      },
+      {
+        "base": "gtksourceview5",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "gtksourceview5"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "5.22.0-1"
+      },
+      {
+        "base": "gweather-locations",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "gweather-locations"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "2026.2-1"
+      },
+      {
+        "base": "iso-codes",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "iso-codes"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "4.20.1-1"
+      },
+      {
+        "base": "lame",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "lame"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "4.0-1"
+      },
+      {
+        "base": "libbluray",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "libbluray"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "1.5.1-1"
+      },
+      {
+        "base": "libcue",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "libcue"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "2.4.4-1"
+      },
+      {
+        "base": "libdvdread",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "libdvdread"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "7.1.1-1"
+      },
+      {
+        "base": "libgudev",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "libgudev"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "238-4"
+      },
+      {
+        "base": "libical",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "libical"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "4.0.8-1"
+      },
+      {
+        "base": "libiptcdata",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "libiptcdata"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "1.0.5-5"
+      },
+      {
+        "base": "libnma",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "libnma",
+          "libnma-common",
+          "libnma-gtk4"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "1.10.6-3"
+      },
+      {
+        "base": "libplist",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "libplist"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "2.7.0-3"
+      },
+      {
+        "base": "libraw1394",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "libraw1394"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "2.1.2-4"
+      },
+      {
+        "base": "libsoxr",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "libsoxr"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "0.1.3-5"
+      },
+      {
+        "base": "libthai",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "libthai"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "0.1.30-1"
+      },
+      {
+        "base": "lm_sensors",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "lm_sensors"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "1:3.6.2-1"
+      },
+      {
+        "base": "mpv",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "mpv"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "1:0.42.0-3"
+      },
+      {
+        "base": "openal",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "openal"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "1.25.2-2"
+      },
+      {
+        "base": "phoc",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "phoc"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "0.59.0-1"
+      },
+      {
+        "base": "pulseaudio",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "libpulse"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "17.0+r134+g77d25a1e6-2"
+      },
+      {
+        "base": "sound-theme-freedesktop",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "sound-theme-freedesktop"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "0.8-6"
+      },
+      {
+        "base": "talloc",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "talloc"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "2.5.0-2"
+      },
+      {
+        "base": "totem-pl-parser",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "totem-pl-parser"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "3.26.7-1"
+      },
+      {
+        "base": "vapoursynth",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "vapoursynth"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "81-1"
+      },
+      {
+        "base": "x264",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "x264"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "3:0.165.r3222.b35605a-2"
+      },
+      {
+        "base": "xdg-desktop-portal-phosh",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "xdg-desktop-portal-phosh"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "0.59.0-1"
+      }
+    ]
+  },
+  {
+    "shard": 3,
+    "job": 151868121212,
+    "results": [
+      {
+        "base": "archlinuxarm-keyring",
+        "base_priority": true,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "archlinuxarm-keyring"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "20240419-2"
+      },
+      {
+        "base": "bind",
+        "base_priority": true,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "bind"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "9.20.31-1"
+      },
+      {
+        "base": "cryptsetup",
+        "base_priority": true,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "cryptsetup"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "2.8.9-1"
+      },
+      {
+        "base": "elfutils",
+        "base_priority": true,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "libelf"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "0.197-1"
+      },
+      {
+        "base": "gdbm",
+        "base_priority": true,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "gdbm"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "1.26-2"
+      },
+      {
+        "base": "gnupg",
+        "base_priority": true,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "gnupg"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "2.4.9-4"
+      },
+      {
+        "base": "gzip",
+        "base_priority": true,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "gzip"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "1.15-1"
+      },
+      {
+        "base": "kbd",
+        "base_priority": true,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "kbd"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "2.10.0-1"
+      },
+      {
+        "base": "libbpf",
+        "base_priority": true,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "libbpf"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "1.8.0-1"
+      },
+      {
+        "base": "libidn2",
+        "base_priority": true,
+        "bytes": 2218627,
+        "corresponding_arm_source_proven": false,
+        "filename": "libidn2-2.3.8-1.src.tar.gz",
+        "metadata": "SRCINFO_MATCH",
+        "packages": [
+          "libidn2"
+        ],
+        "recipe_sha256": "d575802946cc3ad7af4dcc46827d3d789f6641daf7e7350ee711dc5bc87f438a",
+        "regular_payload_members": 3,
+        "sha256": "d0e5d3e9c0708d7dd14fec44e59f34160329ea63968b6acdeed2a80a27c816fc",
+        "status": "ARCH_SOURCEBALL_OBTAINED_REVIEW_REQUIRED",
+        "url": "https://sources.archlinux.org/sources/packages/libidn2-2.3.8-1.src.tar.gz",
+        "version": "2.3.8-1"
+      },
+      {
+        "base": "libnewt",
+        "base_priority": true,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "libnewt"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "0.52.25-2"
+      },
+      {
+        "base": "libseccomp",
+        "base_priority": true,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "libseccomp"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "2.6.2-1"
+      },
+      {
+        "base": "libusb",
+        "base_priority": true,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "libusb"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "1.0.30-1"
+      },
+      {
+        "base": "mkinitcpio",
+        "base_priority": true,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "mkinitcpio"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "42.2-1"
+      },
+      {
+        "base": "netctl",
+        "base_priority": true,
+        "bytes": 60617,
+        "corresponding_arm_source_proven": false,
+        "filename": "netctl-1.29-2.src.tar.gz",
+        "metadata": "SRCINFO_MATCH",
+        "packages": [
+          "netctl"
+        ],
+        "recipe_sha256": "1cc92ede68c93c2dd5c0e85778eeed8870ad915cf53044b535a4019d1d559087",
+        "regular_payload_members": 4,
+        "sha256": "ab7031a7d4842c7b8fd75684c511b4d1cbf07ef89b745b37903c8aa8365bfc94",
+        "status": "ARCH_SOURCEBALL_OBTAINED_REVIEW_REQUIRED",
+        "url": "https://sources.archlinux.org/sources/packages/netctl-1.29-2.src.tar.gz",
+        "version": "1.29-2"
+      },
+      {
+        "base": "nss",
+        "base_priority": true,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "ca-certificates-mozilla",
+          "nss"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "3.135-1"
+      },
+      {
+        "base": "pciutils",
+        "base_priority": true,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "pciutils"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "3.15.0-1"
+      },
+      {
+        "base": "readline",
+        "base_priority": true,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "readline"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "8.3.6-1"
+      },
+      {
+        "base": "util-linux",
+        "base_priority": true,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "util-linux",
+          "util-linux-libs"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "2.42.4-1"
+      },
+      {
+        "base": "aalib",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "aalib"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "1.4rc5-19"
+      },
+      {
+        "base": "appstream",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "appstream"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "1.2.3-1"
+      },
+      {
+        "base": "cellbroadcastd",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "cellbroadcastd"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "0.0.3-2"
+      },
+      {
+        "base": "dconf",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "dconf"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "51.0-1"
+      },
+      {
+        "base": "exiv2",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "exiv2"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "0.28.9-1"
+      },
+      {
+        "base": "fribidi",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "fribidi"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "1.0.18-1"
+      },
+      {
+        "base": "geoclue",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "geoclue"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "2.8.2-2"
+      },
+      {
+        "base": "gnome-autoar",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "gnome-autoar"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "0.5.2-1"
+      },
+      {
+        "base": "gnome-keyring",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "gnome-keyring"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "1:51.1-1"
+      },
+      {
+        "base": "gobject-introspection",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "gobject-introspection-runtime",
+          "libgirepository"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "1.86.0-2"
+      },
+      {
+        "base": "gspell",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "gspell"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "1.14.6-1"
+      },
+      {
+        "base": "gts",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "gts"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "0.7.6.121130-5"
+      },
+      {
+        "base": "hicolor-icon-theme",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "hicolor-icon-theme"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "0.18-1"
+      },
+      {
+        "base": "jack2",
+        "base_priority": false,
+        "bytes": 28568779,
+        "corresponding_arm_source_proven": false,
+        "filename": "jack2-1.9.22-2.src.tar.gz",
+        "metadata": "SRCINFO_MATCH",
+        "packages": [
+          "jack2"
+        ],
+        "recipe_sha256": "bcf71099497fd7ab372f2f9504b3e1e520ca17f5b64cf56ad26058f539583695",
+        "regular_payload_members": 25,
+        "sha256": "58127c4f9f2a83c0bda26f8f15a7ece9c29436ce1382c058bff515cd8e547d46",
+        "status": "ARCH_SOURCEBALL_OBTAINED_REVIEW_REQUIRED",
+        "url": "https://sources.archlinux.org/sources/packages/jack2-1.9.22-2.src.tar.gz",
+        "version": "1.9.22-2"
+      },
+      {
+        "base": "libadwaita",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "libadwaita"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "1:1.10.0-1"
+      },
+      {
+        "base": "libbytesize",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "libbytesize"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "2.12-3"
+      },
+      {
+        "base": "libdatrie",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "libdatrie"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "0.2.14-1"
+      },
+      {
+        "base": "libexif",
+        "base_priority": false,
+        "bytes": 2074511,
+        "corresponding_arm_source_proven": false,
+        "filename": "libexif-0.6.26-1.src.tar.gz",
+        "metadata": "SRCINFO_MATCH",
+        "packages": [
+          "libexif"
+        ],
+        "recipe_sha256": "3500bbc63e443320ccb3aa7301a2d466363d66469fda91f65535d5afb9399ce1",
+        "regular_payload_members": 3,
+        "sha256": "eab82ac4e50e77a6673213a7df5eb5dfcc92b944fdd385714c55624e8a88a0d0",
+        "status": "ARCH_SOURCEBALL_OBTAINED_REVIEW_REQUIRED",
+        "url": "https://sources.archlinux.org/sources/packages/libexif-0.6.26-1.src.tar.gz",
+        "version": "0.6.26-1"
+      },
+      {
+        "base": "libgusb",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "libgusb"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "0.4.9-2"
+      },
+      {
+        "base": "libidn",
+        "base_priority": false,
+        "bytes": 2525368,
+        "corresponding_arm_source_proven": false,
+        "filename": "libidn-1.44-1.src.tar.gz",
+        "metadata": "SRCINFO_MATCH",
+        "packages": [
+          "libidn"
+        ],
+        "recipe_sha256": "e1391cfb05bd2f705b77c91ba5e0e9941056d73c6a05cda021a53f12eb655660",
+        "regular_payload_members": 5,
+        "sha256": "6ea4c024702ab9b4cb6894b932b08b511243385a43ac832919c6a3ef7f66a68d",
+        "status": "ARCH_SOURCEBALL_OBTAINED_REVIEW_REQUIRED",
+        "url": "https://sources.archlinux.org/sources/packages/libidn-1.44-1.src.tar.gz",
+        "version": "1.44-1"
+      },
+      {
+        "base": "libmanette",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "libmanette"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "0.2.13-2"
+      },
+      {
+        "base": "libnotify",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "libnotify"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "0.8.9-1"
+      },
+      {
+        "base": "libportal",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "libportal",
+          "libportal-gtk4"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "0.11.0-1"
+      },
+      {
+        "base": "librest",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "librest"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "0.10.2-2"
+      },
+      {
+        "base": "libspectre",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "libspectre"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "0.2.12-2"
+      },
+      {
+        "base": "libtool",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "libtool"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "2.6.0+r23+gb08cb0a0-1"
+      },
+      {
+        "base": "localsearch",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "localsearch"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "3.12.0-1"
+      },
+      {
+        "base": "mutter",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "mutter"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "51.2-1"
+      },
+      {
+        "base": "osinfo-db",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "osinfo-db"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "20260812-1"
+      },
+      {
+        "base": "phosh",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "phosh"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "0.59.0-1"
+      },
+      {
+        "base": "pygobject",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "python-gobject"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "3.58.1-1"
+      },
+      {
+        "base": "spandsp",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "spandsp"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "3.1.2-1"
+      },
+      {
+        "base": "tdb",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "tdb"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "1.4.15-2"
+      },
+      {
+        "base": "twolame",
+        "base_priority": false,
+        "bytes": 891134,
+        "corresponding_arm_source_proven": false,
+        "filename": "twolame-0.4.0-4.src.tar.gz",
+        "metadata": "SRCINFO_MATCH",
+        "packages": [
+          "twolame"
+        ],
+        "recipe_sha256": "4b11bc2abf8a4c51e5f4d4fcf73b8e3f589ef30a3b7f0f1bf68e79fa1ff2188c",
+        "regular_payload_members": 1,
+        "sha256": "12e6f155136984cf6a46faf75a99b84aa677bbaa597b9d3d9a5e2b2cc83fedda",
+        "status": "ARCH_SOURCEBALL_OBTAINED_REVIEW_REQUIRED",
+        "url": "https://sources.archlinux.org/sources/packages/twolame-0.4.0-4.src.tar.gz",
+        "version": "0.4.0-4"
+      },
+      {
+        "base": "vid.stab",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "vid.stab"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "1.1.2-1"
+      },
+      {
+        "base": "x265",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "x265"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "4.3-1"
+      },
+      {
+        "base": "xdg-user-dirs",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "xdg-user-dirs"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "0.20-1"
+      }
+    ]
+  },
+  {
+    "shard": 4,
+    "job": 151868120968,
+    "results": [
+      {
+        "base": "attr",
+        "base_priority": true,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "attr"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "2.6.0-1"
+      },
+      {
+        "base": "binutils",
+        "base_priority": true,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "binutils"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "2.46+r70+g155188ea10a7-1"
+      },
+      {
+        "base": "dbus",
+        "base_priority": true,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "dbus"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "1.16.4-1"
+      },
+      {
+        "base": "ethtool",
+        "base_priority": true,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "ethtool"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "1:7.2-1"
+      },
+      {
+        "base": "gettext",
+        "base_priority": true,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "gettext"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "1.0-2"
+      },
+      {
+        "base": "gnutls",
+        "base_priority": true,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "gnutls"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "3.8.14-1"
+      },
+      {
+        "base": "hwdata",
+        "base_priority": true,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "hwdata"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "0.412-1"
+      },
+      {
+        "base": "keyutils",
+        "base_priority": true,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "keyutils"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "1.6.3-4"
+      },
+      {
+        "base": "libcap",
+        "base_priority": true,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "libcap"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "2.78-1"
+      },
+      {
+        "base": "libksba",
+        "base_priority": true,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "libksba"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "1.8.1-1"
+      },
+      {
+        "base": "libnfnetlink",
+        "base_priority": true,
+        "bytes": 303812,
+        "corresponding_arm_source_proven": false,
+        "filename": "libnfnetlink-1.0.2-2.src.tar.gz",
+        "metadata": "SRCINFO_MATCH",
+        "packages": [
+          "libnfnetlink"
+        ],
+        "recipe_sha256": "638fac54a7aadfb0d4c870a1641ec26c2795a32b5dd2ebbc1ce3686b81404d3c",
+        "regular_payload_members": 3,
+        "sha256": "e8705f057a3bb892a16c1cce7950bdad6c3055b3b845481d95b4490505247725",
+        "status": "ARCH_SOURCEBALL_OBTAINED_REVIEW_REQUIRED",
+        "url": "https://sources.archlinux.org/sources/packages/libnfnetlink-1.0.2-2.src.tar.gz",
+        "version": "1.0.2-2"
+      },
+      {
+        "base": "libsecret",
+        "base_priority": true,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "libsecret"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "0.21.8.2-1"
+      },
+      {
+        "base": "libxcrypt",
+        "base_priority": true,
+        "bytes": 681369,
+        "corresponding_arm_source_proven": false,
+        "filename": "libxcrypt-4.5.2-1.src.tar.gz",
+        "metadata": "SRCINFO_MATCH",
+        "packages": [
+          "libxcrypt"
+        ],
+        "recipe_sha256": "db145f4d491ae06887464516800ffef3837e2a7356c74de2664100cc77839439",
+        "regular_payload_members": 4,
+        "sha256": "c4102b7a013ff9290ce9e5dd2e3007cd0cf70a517630548037cca53e5b49b4f3",
+        "status": "ARCH_SOURCEBALL_OBTAINED_REVIEW_REQUIRED",
+        "url": "https://sources.archlinux.org/sources/packages/libxcrypt-4.5.2-1.src.tar.gz",
+        "version": "4.5.2-1"
+      },
+      {
+        "base": "mkinitcpio-busybox",
+        "base_priority": true,
+        "bytes": 2500590,
+        "corresponding_arm_source_proven": false,
+        "filename": "mkinitcpio-busybox-1.36.1-1.src.tar.gz",
+        "metadata": "SRCINFO_MATCH",
+        "packages": [
+          "mkinitcpio-busybox"
+        ],
+        "recipe_sha256": "448a8e7ed9ab2de18ac999a5dd099e55e4bfbde99f7e67f258f00fbae537f230",
+        "regular_payload_members": 3,
+        "sha256": "26a38bc33af7c71a21b522f9aae98aa70a17b9d13b17c9f170a0a62d35d19697",
+        "status": "ARCH_SOURCEBALL_OBTAINED_REVIEW_REQUIRED",
+        "url": "https://sources.archlinux.org/sources/packages/mkinitcpio-busybox-1.36.1-1.src.tar.gz",
+        "version": "1.36.1-1"
+      },
+      {
+        "base": "nettle",
+        "base_priority": true,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "nettle"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "4.0-1"
+      },
+      {
+        "base": "pacman",
+        "base_priority": true,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "pacman"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "7.1.0.r9.g54d9411-4"
+      },
+      {
+        "base": "pcsclite",
+        "base_priority": true,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "pcsclite"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "2.5.5-1"
+      },
+      {
+        "base": "rsync",
+        "base_priority": true,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "rsync"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "3.5.2-3"
+      },
+      {
+        "base": "which",
+        "base_priority": true,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "which"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "2.25-1"
+      },
+      {
+        "base": "accountsservice",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "accountsservice"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "26.27.3-1"
+      },
+      {
+        "base": "at-spi2-core",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "at-spi2-core"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "2.62.2-1"
+      },
+      {
+        "base": "cifs-utils",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "cifs-utils"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "7.9-1"
+      },
+      {
+        "base": "desktop-file-utils",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "desktop-file-utils"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "0.29-1"
+      },
+      {
+        "base": "feedbackd",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "feedbackd"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "0.8.9-2"
+      },
+      {
+        "base": "fuse3",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "fuse-common",
+          "fuse3"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "3.18.3-1"
+      },
+      {
+        "base": "geocode-glib",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "geocode-glib"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "3.26.4-6"
+      },
+      {
+        "base": "gnome-bluetooth-3.0",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "gnome-bluetooth-3.0"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "47.2-1"
+      },
+      {
+        "base": "gnome-online-accounts",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "gnome-online-accounts",
+          "libgoa"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "3.58.1-1"
+      },
+      {
+        "base": "gpgmepp",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "gpgmepp"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "2.2.0-1"
+      },
+      {
+        "base": "gssdp",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "gssdp"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "1.6.6-1"
+      },
+      {
+        "base": "gupnp",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "gupnp"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "1:1.6.10-1"
+      },
+      {
+        "base": "hidapi",
+        "base_priority": false,
+        "bytes": 344878,
+        "corresponding_arm_source_proven": false,
+        "filename": "hidapi-0.15.0-1.src.tar.gz",
+        "metadata": "SRCINFO_MATCH",
+        "packages": [
+          "hidapi"
+        ],
+        "recipe_sha256": "ea23348cf9fbfc744766adfb7e5f408c968822ac048c5251fa51a8600b330878",
+        "regular_payload_members": 1,
+        "sha256": "48e5ccd210bdf38e562037e9aa56df73e679aaaa784931f2c488148393a8c97a",
+        "status": "ARCH_SOURCEBALL_OBTAINED_REVIEW_REQUIRED",
+        "url": "https://sources.archlinux.org/sources/packages/hidapi-0.15.0-1.src.tar.gz",
+        "version": "0.15.0-1"
+      },
+      {
+        "base": "jbig2dec",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "jbig2dec"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "0.20-1"
+      },
+      {
+        "base": "libasyncns",
+        "base_priority": false,
+        "bytes": 145464,
+        "corresponding_arm_source_proven": false,
+        "filename": "libasyncns-1:0.8+r3+g68cd5af-3.src.tar.gz",
+        "metadata": "SRCINFO_MATCH",
+        "packages": [
+          "libasyncns"
+        ],
+        "recipe_sha256": "4956bbe70e57ab2c53d9cd329e871d0181f05ebc56d9411e49365f12b2b14c6c",
+        "regular_payload_members": 23,
+        "sha256": "e2779db4be65a77e9c0c42d5fed0f09bdffa2c1263a1e761559c7d6996f2d9f9",
+        "status": "ARCH_SOURCEBALL_OBTAINED_REVIEW_REQUIRED",
+        "url": "https://sources.archlinux.org/sources/packages/libasyncns-1%3A0.8+r3+g68cd5af-3.src.tar.gz",
+        "version": "1:0.8+r3+g68cd5af-3"
+      },
+      {
+        "base": "libcanberra",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "libcanberra"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "1:0.30+r2+gc0620e4-6"
+      },
+      {
+        "base": "libdbusmenu",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "libdbusmenu-glib",
+          "libdbusmenu-gtk3"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "18.10.20180917-2"
+      },
+      {
+        "base": "libfreeaptx",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "libfreeaptx"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "0.2.2-1"
+      },
+      {
+        "base": "libgweather-4",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "libgweather-4"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "4.6.0-1"
+      },
+      {
+        "base": "libiec61883",
+        "base_priority": false,
+        "bytes": 234924,
+        "corresponding_arm_source_proven": false,
+        "filename": "libiec61883-1.2.0-9.src.tar.gz",
+        "metadata": "SRCINFO_MATCH",
+        "packages": [
+          "libiec61883"
+        ],
+        "recipe_sha256": "52036403231cda4539d7847a4c3d756e60a09218783e304ee09fff507e67e9b0",
+        "regular_payload_members": 1,
+        "sha256": "2f1835ccf94ce2be93b282a1b34b273134add2c90f1ef78c232f5f235e3280ae",
+        "status": "ARCH_SOURCEBALL_OBTAINED_REVIEW_REQUIRED",
+        "url": "https://sources.archlinux.org/sources/packages/libiec61883-1.2.0-9.src.tar.gz",
+        "version": "1.2.0-9"
+      },
+      {
+        "base": "libmbim",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "libmbim"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "1.34.0-2"
+      },
+      {
+        "base": "libnvme",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "libnvme"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "1.16.2-3"
+      },
+      {
+        "base": "libproxy",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "libproxy"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "0.5.12-1"
+      },
+      {
+        "base": "librsvg",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "librsvg"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "2:2.63.4-1"
+      },
+      {
+        "base": "libspelling",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "libspelling"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "0.4.11-1"
+      },
+      {
+        "base": "liburing",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "liburing"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "2.15-1"
+      },
+      {
+        "base": "malcontent",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "libmalcontent"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "0.14.0-4"
+      },
+      {
+        "base": "nautilus",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "libnautilus-extension",
+          "nautilus"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "51.2-1"
+      },
+      {
+        "base": "pango",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "pango"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "1:1.59.0-1"
+      },
+      {
+        "base": "phosh-mobile-settings",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "phosh-mobile-settings"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "0.59.0-1"
+      },
+      {
+        "base": "rubberband",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "rubberband"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "4.0.0-2"
+      },
+      {
+        "base": "squeekboard",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "squeekboard"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "1.43.1-6"
+      },
+      {
+        "base": "tecla",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "tecla"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "51.0-1"
+      },
+      {
+        "base": "uchardet",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "uchardet"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "0.0.8-4"
+      },
+      {
+        "base": "volume_key",
+        "base_priority": false,
+        "bytes": 492464,
+        "corresponding_arm_source_proven": false,
+        "filename": "volume_key-0.3.12-12.src.tar.gz",
+        "metadata": "SRCINFO_MATCH",
+        "packages": [
+          "volume_key"
+        ],
+        "recipe_sha256": "902192844a10907404b2ce6aee248912a6d9668b3bbadc738a8dfed2c7b8f10c",
+        "regular_payload_members": 1,
+        "sha256": "4ad1d238d07b419a064114f20ced741038745d7c46bf5c3bfbe4b8d69572b7b5",
+        "status": "ARCH_SOURCEBALL_OBTAINED_REVIEW_REQUIRED",
+        "url": "https://sources.archlinux.org/sources/packages/volume_key-0.3.12-12.src.tar.gz",
+        "version": "0.3.12-12"
+      },
+      {
+        "base": "xdg-dbus-proxy",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "xdg-dbus-proxy"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "0.1.9-1"
+      },
+      {
+        "base": "xdg-user-dirs-gtk",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "xdg-user-dirs-gtk"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "0.16-1"
+      }
+    ]
+  },
+  {
+    "shard": 5,
+    "job": 151868120998,
+    "results": [
+      {
+        "base": "audit",
+        "base_priority": true,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "audit"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "4.2.2-1"
+      },
+      {
+        "base": "bluez",
+        "base_priority": true,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "bluez",
+          "bluez-libs",
+          "bluez-obex",
+          "bluez-utils"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "5.88-1"
+      },
+      {
+        "base": "dialog",
+        "base_priority": true,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "dialog"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "1:1.3_20260721-1"
+      },
+      {
+        "base": "fakeroot",
+        "base_priority": true,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "fakeroot"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "2:1.37.2-1"
+      },
+      {
+        "base": "glib2",
+        "base_priority": true,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "glib2"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "2.90.2-1"
+      },
+      {
+        "base": "gpgme",
+        "base_priority": true,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "gpgme"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "2.3.1-1"
+      },
+      {
+        "base": "iproute2",
+        "base_priority": true,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "iproute2"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "7.3.0-1"
+      },
+      {
+        "base": "kitty",
+        "base_priority": true,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "kitty-terminfo"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "0.51.1-1"
+      },
+      {
+        "base": "libcap-ng",
+        "base_priority": true,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "libcap-ng"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "1.0-1"
+      },
+      {
+        "base": "libmakepkg-dropins",
+        "base_priority": true,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "libmakepkg-dropins"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "20-2"
+      },
+      {
+        "base": "libnftnl",
+        "base_priority": true,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "libnftnl"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "1.3.2-1"
+      },
+      {
+        "base": "libtasn1",
+        "base_priority": true,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "libtasn1"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "4.21.0-1"
+      },
+      {
+        "base": "linux-api-headers",
+        "base_priority": true,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "linux-api-headers"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "7.3-1"
+      },
+      {
+        "base": "modemmanager",
+        "base_priority": true,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "libmm-glib"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "1.24.2-2"
+      },
+      {
+        "base": "networkmanager",
+        "base_priority": true,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "libnm",
+          "networkmanager"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "1.58.1-3"
+      },
+      {
+        "base": "pacman-contrib",
+        "base_priority": true,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "pacman-contrib"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "1.13.1-1"
+      },
+      {
+        "base": "pinentry",
+        "base_priority": true,
+        "bytes": 624284,
+        "corresponding_arm_source_proven": false,
+        "filename": "pinentry-1.3.3-1.src.tar.gz",
+        "metadata": "SRCINFO_MATCH",
+        "packages": [
+          "pinentry"
+        ],
+        "recipe_sha256": "32d31fd28080753b468dfa2db492df6861ab2a78c3122e59cebb53bcd4f9be21",
+        "regular_payload_members": 6,
+        "sha256": "76c42f4831798c32477340bc67eb7661f93d681f4dfc1988472e0c99353edd07",
+        "status": "ARCH_SOURCEBALL_OBTAINED_REVIEW_REQUIRED",
+        "url": "https://sources.archlinux.org/sources/packages/pinentry-1.3.3-1.src.tar.gz",
+        "version": "1.3.3-1"
+      },
+      {
+        "base": "sed",
+        "base_priority": true,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "sed"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "4.10-2"
+      },
+      {
+        "base": "xxhash",
+        "base_priority": true,
+        "bytes": 6601282,
+        "corresponding_arm_source_proven": false,
+        "filename": "xxhash-0.8.4-1.src.tar.gz",
+        "metadata": "SRCINFO_MATCH",
+        "packages": [
+          "xxhash"
+        ],
+        "recipe_sha256": "22d08718706bc9b4994563c8ac84bc5153819a4d250d468b7b33c0d99481dac2",
+        "regular_payload_members": 23,
+        "sha256": "45a05a0dcf81a5bae7552b044051044329c397fe56c822671b3523b28aa5b3b1",
+        "status": "ARCH_SOURCEBALL_OBTAINED_REVIEW_REQUIRED",
+        "url": "https://sources.archlinux.org/sources/packages/xxhash-0.8.4-1.src.tar.gz",
+        "version": "0.8.4-1"
+      },
+      {
+        "base": "adwaita-fonts",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "adwaita-fonts"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "51.0-2"
+      },
+      {
+        "base": "bolt",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "bolt"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "0.9.11-3"
+      },
+      {
+        "base": "colord",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "colord",
+          "libcolord"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "1.4.8-2"
+      },
+      {
+        "base": "djvulibre",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "djvulibre"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "3.5.30.1-1"
+      },
+      {
+        "base": "ffmpeg",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "ffmpeg"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "2:9.1-2"
+      },
+      {
+        "base": "gcr",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "gcr"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "3.41.2-2"
+      },
+      {
+        "base": "gexiv2",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "gexiv2",
+          "gexiv2-common"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "0.16.2-2"
+      },
+      {
+        "base": "gnome-color-manager",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "gnome-color-manager"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "3.36.2-2"
+      },
+      {
+        "base": "gnome-session",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "gnome-session"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "51.0-1"
+      },
+      {
+        "base": "graphite",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "graphite"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "1:1.3.15-1"
+      },
+      {
+        "base": "gstreamer",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "gst-plugins-bad-libs",
+          "gst-plugins-base-libs",
+          "gst-plugins-good",
+          "gstreamer"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "1.28.9-3"
+      },
+      {
+        "base": "gupnp-dlna",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "gupnp-dlna"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "0.12.0-5"
+      },
+      {
+        "base": "hyphen",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "hyphen"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "2.8.10-1"
+      },
+      {
+        "base": "jbigkit",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "jbigkit"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "2.2-1"
+      },
+      {
+        "base": "libatasmart",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "libatasmart"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "0.19-8"
+      },
+      {
+        "base": "libcdio",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "libcdio"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "2.4.0-1"
+      },
+      {
+        "base": "libde265",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "libde265"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "1.1.3-1"
+      },
+      {
+        "base": "libgmobile",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "libgmobile"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "0.7.5-1"
+      },
+      {
+        "base": "libgxps",
+        "base_priority": false,
+        "bytes": 414335,
+        "corresponding_arm_source_proven": false,
+        "filename": "libgxps-0.3.2-5.src.tar.gz",
+        "metadata": "SRCINFO_MATCH",
+        "packages": [
+          "libgxps"
+        ],
+        "recipe_sha256": "fb306d6e7690f1e73a779a4731777fdc414b44dddffa0f9aba05644df5cb7514",
+        "regular_payload_members": 23,
+        "sha256": "c46397409e0e7887c9a31c64fd66b731a136cb9bdcd259e9a1f7c2bfda1111ed",
+        "status": "ARCH_SOURCEBALL_OBTAINED_REVIEW_REQUIRED",
+        "url": "https://sources.archlinux.org/sources/packages/libgxps-0.3.2-5.src.tar.gz",
+        "version": "0.3.2-5"
+      },
+      {
+        "base": "libimagequant",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "libimagequant"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "4.4.1-2"
+      },
+      {
+        "base": "libmicrohttpd",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "libmicrohttpd"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "1.0.11-1"
+      },
+      {
+        "base": "libosinfo",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "libosinfo"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "1.12.0-3"
+      },
+      {
+        "base": "libpwquality",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "libpwquality"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "1.4.5-7"
+      },
+      {
+        "base": "libshout",
+        "base_priority": false,
+        "bytes": 1439802,
+        "corresponding_arm_source_proven": false,
+        "filename": "libshout-1:2.4.6-6.src.tar.gz",
+        "metadata": "SRCINFO_MATCH",
+        "packages": [
+          "libshout"
+        ],
+        "recipe_sha256": "e731d29d7b61e2e4f715588fa4b45437786934f286a5538211665fb972db4086",
+        "regular_payload_members": 69,
+        "sha256": "1c79d3f6fbe47b71ba2e53d6be4943119637b5370fee67fe545482c56228f58f",
+        "status": "ARCH_SOURCEBALL_OBTAINED_REVIEW_REQUIRED",
+        "url": "https://sources.archlinux.org/sources/packages/libshout-1%3A2.4.6-6.src.tar.gz",
+        "version": "1:2.4.6-6"
+      },
+      {
+        "base": "libssc",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "libssc"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "0.4.4-1"
+      },
+      {
+        "base": "libusbmuxd",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "libusbmuxd"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "2.1.1-2"
+      },
+      {
+        "base": "mdadm",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "mdadm"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "4.6-2"
+      },
+      {
+        "base": "netpbm",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "netpbm"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "10.86.51-2"
+      },
+      {
+        "base": "papers",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "papers"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "51.1-1"
+      },
+      {
+        "base": "plymouth",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "plymouth"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "26.134.222-3"
+      },
+      {
+        "base": "samba",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "ldb",
+          "libwbclient",
+          "smbclient"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "2:4.25.1-1"
+      },
+      {
+        "base": "srt",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "srt"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "1.5.7-3"
+      },
+      {
+        "base": "tevent",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "tevent"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "1:0.17.2-2"
+      },
+      {
+        "base": "udisks2",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "udisks2"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "2.12.0-1"
+      },
+      {
+        "base": "vte3",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "vte-common",
+          "vte4"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "0.84.2-1"
+      },
+      {
+        "base": "xdg-desktop-portal",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "xdg-desktop-portal"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "1.22.1-2"
+      },
+      {
+        "base": "xvidcore",
+        "base_priority": false,
+        "corresponding_arm_source_proven": false,
+        "packages": [
+          "xvidcore"
+        ],
+        "status": "NOT_INDEXED",
+        "version": "1.3.7-4"
+      }
+    ]
+  }
+]

@@ -19,7 +19,10 @@ import uuid
 SPEC = importlib.util.spec_from_file_location("acquire", Path(__file__).with_name("acquire-sourceballs.py"))
 acquire = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(acquire)
-MAX_SHARD = 1024 * 1024**2
+MAX_SHARD = 1536 * 1024**2
+MAX_SOURCE = 768 * 1024**2
+ARM_COMMIT = 'ee2be08f90d9796e4df99b4adae6fb5047dd1d94'
+ARM_BASES = {'archlinuxarm-keyring', 'pacman-mirrorlist'}
 MAX_RECIPE = 32 * 1024**2
 IMAGE = "opiarch-source-acquire:ci"
 
@@ -61,7 +64,8 @@ def collect(row, dest, worker, budget, deadline):
     if budget <= 0 or time.monotonic() >= deadline:
         result["status"] = "SHARD_LIMIT"
         return result
-    origin = f"https://gitlab.archlinux.org/archlinux/packaging/packages/{base}.git"
+    is_arm = base in ARM_BASES
+    origin = "https://github.com/archlinuxarm/PKGBUILDs.git" if is_arm else f"https://gitlab.archlinux.org/archlinux/packaging/packages/{base}.git"
     env = {**os.environ, "GIT_TERMINAL_PROMPT": "0", "GIT_CONFIG_NOSYSTEM": "1",
            "GIT_CONFIG_GLOBAL": "/dev/null"}
     with tempfile.TemporaryDirectory(prefix="opiarch-source-") as temp:
@@ -69,28 +73,34 @@ def collect(row, dest, worker, budget, deadline):
         tree = tmp / "tree"
         archive = dest / "recipe.tar.gz"
         tag = None
-        for candidate in dict.fromkeys((version.replace(":", "-"), version.split(":", 1)[-1])):
-            # Tags, not arbitrary default-branch recipes.
-            rc = run(["git", "-c", "protocol.file.allow=never", "clone", "--quiet",
-                      "--no-checkout", "--depth=1", "--single-branch", "--branch", candidate,
-                      origin, str(tree)], log, 45, env=env)
+        if is_arm:
+            assert row["prior_status"] == "RECIPE_TAG_UNAVAILABLE"
+            rc = run(["git", "init", "--quiet", str(tree)], log, 15, env=env)
             if rc == 0:
-                try:
-                    commit = subprocess.check_output(
-                        ["git", "-C", str(tree), "rev-parse", f"refs/tags/{candidate}^{{commit}}"],
-                        stderr=subprocess.DEVNULL, text=True, timeout=10).strip()
-                    head = subprocess.check_output(
-                        ["git", "-C", str(tree), "rev-parse", "HEAD"], text=True, timeout=10).strip()
-                    if commit == head and re.fullmatch(r"[0-9a-f]{40}", commit):
-                        tag = candidate
-                        break
-                except (subprocess.SubprocessError, OSError):
-                    pass
-            shutil.rmtree(tree, ignore_errors=True)
-        if tag is None:
-            return result
-        rc = run(["git", "-C", str(tree), "archive", "--format=tar.gz", "-o", str(archive), commit],
-                 log, 30, env=env)
+                rc = run(["git", "-C", str(tree), "-c", "protocol.file.allow=never", "fetch",
+                          "--depth=1", origin, ARM_COMMIT], log, 120, env=env)
+            if rc:
+                result["status"] = "ARM_RECIPE_FETCH_FAILED"
+                return result
+            commit = subprocess.check_output(["git", "-C", str(tree), "rev-parse", "FETCH_HEAD"], text=True).strip()
+            assert commit == ARM_COMMIT
+            tag = "pinned-arm-tree"
+            rc = run(["git", "-C", str(tree), "archive", "--format=tar.gz", "-o", str(archive),
+                      f"{commit}:core/{base}"], log, 30, env=env)
+        else:
+            commit = row["prior_recipe_commit"]
+            assert re.fullmatch(r"[0-9a-f]{40}", commit)
+            tag = row["prior_recipe_tag"]
+            rc = run(["git", "init", "--quiet", str(tree)], log, 15, env=env)
+            if rc == 0:
+                rc = run(["git", "-C", str(tree), "-c", "protocol.file.allow=never", "fetch",
+                          "--depth=1", origin, commit], log, 90, env=env)
+            if rc:
+                result["status"] = "PINNED_RECIPE_FETCH_FAILED"
+                return result
+            assert subprocess.check_output(["git", "-C", str(tree), "rev-parse", "FETCH_HEAD"], text=True).strip() == commit
+            rc = run(["git", "-C", str(tree), "archive", "--format=tar.gz", "-o", str(archive), commit],
+                     log, 30, env=env)
         if rc or not archive.is_file() or archive.stat().st_size > MAX_RECIPE:
             archive.unlink(missing_ok=True)
             result["status"] = "RECIPE_ARCHIVE_ERROR"
@@ -100,6 +110,9 @@ def collect(row, dest, worker, budget, deadline):
         except (ValueError, tarfile.TarError, OSError) as exc:
             result.update(status="RECIPE_ARCHIVE_ERROR", error=str(exc))
             return result
+        if not is_arm and digest != row["prior_recipe_sha256"]:
+            result["status"] = "PINNED_RECIPE_HASH_MISMATCH"
+            return result
         result.update(recipe_url=origin, recipe_tag=tag, recipe_commit=commit,
                       recipe_sha256=digest, recipe_archive_sha256=sha(archive))
         # The container sees a single read-only recipe and disposable output only.
@@ -108,13 +121,13 @@ def collect(row, dest, worker, budget, deadline):
         payload.mkdir(mode=0o777)
         payload.chmod(0o777)
         container = "opiarch-src-" + uuid.uuid4().hex
-        timeout = min(210, max(1, int(deadline - time.monotonic())))
+        timeout = min(720, max(1, int(deadline - time.monotonic())))
         try:
             rc = run(["docker", "run", "--rm", "--name", container, "--platform", "linux/arm64",
                       "--user", "1000:1000", "--cap-drop", "ALL",
                       "--security-opt", "no-new-privileges", "--read-only",
-                      "--memory", "4g", "--cpus", "2", "--pids-limit", "192",
-                      "--tmpfs", "/tmp:rw,nosuid,nodev,mode=1777,size=3g",
+                      "--memory", "8g", "--cpus", "2", "--pids-limit", "192",
+                      "--tmpfs", "/tmp:rw,nosuid,nodev,mode=1777,size=6g",
                       "--mount", f"type=bind,source={archive.resolve()},target=/input/recipe.tar.gz,readonly",
                       "--mount", f"type=bind,source={worker},target=/worker.sh,readonly",
                       "--mount", f"type=bind,source={payload},target=/output",
@@ -132,6 +145,9 @@ def collect(row, dest, worker, budget, deadline):
         if info.exists() and info.stat().st_size <= 1048576:
             shutil.copyfile(info, dest / "SRCINFO")
         if rc:
+            with log.open("rb") as f:
+                f.seek(max(0, log.stat().st_size - 8192))
+                result["diagnostic_tail"] = f.read().decode(errors="replace")[-4000:]
             result["status"] = {41: "RECIPE_IDENTITY_MISMATCH", 124: "SOURCE_TIMEOUT"}.get(rc, "SOURCE_ACQUISITION_FAILED")
             return result
         sources = [p for p in entries if p.name.endswith(".src.tar.gz")]
@@ -140,7 +156,7 @@ def collect(row, dest, worker, budget, deadline):
             return result
         source, = sources
         size = source.stat().st_size
-        if not 0 < size <= min(acquire.MAX_ONE, budget):
+        if not 0 < size <= min(MAX_SOURCE, budget):
             result["status"] = "SOURCE_SIZE_LIMIT"
             return result
         try:
@@ -159,7 +175,7 @@ def collect(row, dest, worker, budget, deadline):
 def main():
     plan, out, worker = map(Path, sys.argv[1:4])
     shard, count = map(int, sys.argv[4:])
-    assert count == 12 and 0 <= shard < count
+    assert count == 8 and 0 <= shard < count
     rows = json.loads(plan.read_text())[shard::count]
     out = out.resolve()
     out.mkdir()
