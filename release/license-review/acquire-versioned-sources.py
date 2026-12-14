@@ -19,8 +19,8 @@ import uuid
 SPEC = importlib.util.spec_from_file_location("acquire", Path(__file__).with_name("acquire-sourceballs.py"))
 acquire = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(acquire)
-MAX_SHARD = 1536 * 1024**2
-MAX_SOURCE = 768 * 1024**2
+MAX_SHARD = 3584 * 1024**2
+MAX_SOURCE = 1792 * 1024**2
 ARM_COMMIT = 'ee2be08f90d9796e4df99b4adae6fb5047dd1d94'
 ARM_BASES = {'archlinuxarm-keyring', 'pacman-mirrorlist'}
 MAX_RECIPE = 32 * 1024**2
@@ -120,14 +120,17 @@ def collect(row, dest, worker, budget, deadline):
         payload = tmp / "output"
         payload.mkdir(mode=0o777)
         payload.chmod(0o777)
+        scratch = tmp / "scratch"
+        scratch.mkdir(mode=0o777)
+        scratch.chmod(0o777)
         container = "opiarch-src-" + uuid.uuid4().hex
-        timeout = min(720, max(1, int(deadline - time.monotonic())))
+        timeout = min(1500, max(1, int(deadline - time.monotonic())))
         try:
             rc = run(["docker", "run", "--rm", "--name", container, "--platform", "linux/arm64",
                       "--user", "1000:1000", "--cap-drop", "ALL",
                       "--security-opt", "no-new-privileges", "--read-only",
                       "--memory", "8g", "--cpus", "2", "--pids-limit", "192",
-                      "--tmpfs", "/tmp:rw,nosuid,nodev,mode=1777,size=6g",
+                      "--mount", f"type=bind,source={scratch},target=/tmp",
                       "--mount", f"type=bind,source={archive.resolve()},target=/input/recipe.tar.gz,readonly",
                       "--mount", f"type=bind,source={worker},target=/worker.sh,readonly",
                       "--mount", f"type=bind,source={payload},target=/output",
@@ -136,6 +139,9 @@ def collect(row, dest, worker, budget, deadline):
         finally:
             subprocess.run(["docker", "rm", "-f", container],
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False, timeout=15)
+            # The container UID differs from the hosted runner. Remove only this private
+            # temporary directory, without following symlinks or changing other paths.
+            subprocess.run(["sudo", "rm", "-rf", "--", str(scratch)], check=True, timeout=120)
         result["source_command_exit"] = rc
         entries = list(payload.iterdir())
         if any(not regular(p) for p in entries):

@@ -1,4 +1,4 @@
-name: OPI-025 source catalogue and targeted recovery of 43 groups
+name: OPI-025 recover final 16 source candidates
 on:
   push:
     branches: [opi-025]
@@ -13,28 +13,24 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - name: Verify previous artifact identities and fetch only the two small plans
+      - name: Extend accepted catalogue without downloading retained source archives
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           mkdir pinned
-          pins=release/license-review/source-receipts/artifact-pins.json
-          while read -r run; do
-            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/artifacts?per_page=100" > "pinned/$run.json"
-          done < <(jq -r '[.[].run]|unique[]' "$pins")
-          while IFS=$'\t' read -r label id run commit digest; do
+          pins=release/license-review/source-receipts/recovery-pins.json
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/49360041402/artifacts?per_page=100" > pinned/metadata.json
+          while IFS=$'\t' read -r label id commit digest; do
             [[ "$digest" =~ ^[a-f0-9]{64}$ && "$commit" =~ ^[a-f0-9]{40}$ ]]
-            jq -e --argjson id "$id" --argjson run "$run" --arg commit "$commit" --arg digest "sha256:$digest" \
-              '[.artifacts[]|select(.id==$id)]|length==1 and .[0].digest==$digest and .[0].workflow_run.id==$run and .[0].workflow_run.head_sha==$commit and .[0].expired==false' "pinned/$run.json"
-            case "$label" in
-              plan|missing-plan)
-                gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "pinned/$label.zip"
-                printf '%s  %s\n' "$digest" "pinned/$label.zip" | sha256sum -c -
-                ;;
-            esac
-          done < <(jq -r 'to_entries[]|[.key,.value.id,.value.run,.value.commit,.value.sha256]|@tsv' "$pins")
-          python3 release/license-review/prepare-source-catalogue.py pinned plan
+            jq -e --argjson id "$id" --arg commit "$commit" --arg digest "sha256:$digest" \
+              '[.artifacts[]|select(.id==$id)]|length==1 and .[0].digest==$digest and .[0].workflow_run.id==49360041402 and .[0].workflow_run.head_sha==$commit and .[0].expired==false' pinned/metadata.json
+            if [[ "$label" == catalogue ]]; then
+              gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > pinned/catalogue.zip
+              printf '%s  pinned/catalogue.zip\n' "$digest" | sha256sum -c -
+            fi
+          done < <(jq -r 'to_entries[]|[.key,.value.id,.value.commit,.value.sha256]|@tsv' "$pins")
+          python3 release/license-review/extend-source-catalogue.py pinned/catalogue.zip plan
           (cd plan; sha256sum -- *.json > SHA256SUMS)
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
@@ -45,7 +41,7 @@ jobs:
   acquire:
     needs: catalog
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 85
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
@@ -62,7 +58,7 @@ jobs:
         run: |
           set -euo pipefail
           (cd plan; sha256sum -c SHA256SUMS)
-          test "$(jq length plan/missing.json)" = 43
+          test "$(jq length plan/missing.json)" = 16
           bash -n release/license-review/acquire-versioned-worker.sh
           python3 -m py_compile release/license-review/{acquire-versioned-sources,acquire-sourceballs,plan-missing-sources}.py
       - name: Import signature-verified Arch Linux ARM
@@ -160,7 +156,7 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: opi-025-recovered-sources-${{ matrix.shard }}-${{ github.sha }}
+          name: opi-025-final-source-candidates-${{ matrix.shard }}-${{ github.sha }}
           path: sources/
           compression-level: 0
           retention-days: 90
