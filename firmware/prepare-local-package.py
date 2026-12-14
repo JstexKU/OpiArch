@@ -36,7 +36,7 @@ def prepare(source, destination):
         names = " ".join("'" + n + "'" for n in NAMES)
         sums = " ".join("'" + h + "'" for h in hashes)
         recipe = f"""# Local private firmware build; do not publish.
-pkgname=opiarch-firmware
+pkgname=opiarch-firmware-ap6256
 pkgver=0.1.{identity}
 pkgrel=1
 pkgdesc='Local AP6256 firmware for Orange Pi 3B v2.1'
@@ -44,7 +44,7 @@ arch=('any')
 url='https://github.com/JstexKU/OpiArch'
 license=('unknown')
 depends=('wireless-regdb')
-conflicts=('ap6256-firmware')
+conflicts=('ap6256-firmware' 'opiarch-firmware')
 options=('!strip' '!debug')
 source=({names})
 sha256sums=({sums})

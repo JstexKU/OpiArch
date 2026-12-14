@@ -22,6 +22,26 @@ class RootfsCleanupTests(unittest.TestCase):
             self.assertTrue(all(not (root / p).exists() for p in markers))
             self.assertEqual(keep.read_text(), "keep")
 
+    def test_removes_only_empty_offline_ssh_directory(self):
+        script = str(repo / "scripts/clean-rootfs.sh")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp) / "image"
+            for directory in ("etc", "usr", "root/.ssh"):
+                (root / directory).mkdir(parents=True)
+            ssh = root / "root/.ssh"
+            subprocess.run(["bash", script, str(root)], check=True)
+            self.assertFalse(ssh.exists())
+            ssh.mkdir()
+            marker = ssh / "test-fixture"
+            marker.write_text("test data")
+            self.assertNotEqual(subprocess.run(["bash", script, str(root)]).returncode, 0)
+            self.assertEqual(marker.read_text(), "test data")
+            marker.unlink()
+            ssh.rmdir()
+            ssh.symlink_to(root / "etc", target_is_directory=True)
+            self.assertNotEqual(subprocess.run(["bash", script, str(root)]).returncode, 0)
+            self.assertTrue(ssh.is_symlink())
+
     def test_reject_host_and_escaping_parent(self):
         script = str(repo / "scripts/clean-rootfs.sh")
         self.assertNotEqual(subprocess.run(["bash", script, "/"]).returncode, 0)

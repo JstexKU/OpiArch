@@ -23,6 +23,18 @@ class LayoutTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 layout.layout(size, length)
 
+    def test_offline_image_uses_requested_capacity_and_boot_partition(self):
+        for size, boot_mib in ((3, 512), (16, 1024), (32, 2048)):
+            data = layout.layout(size, 4 * 1024**2, boot_mib=boot_mib)
+            self.assertEqual(data["bytes"], size * 1024**3)
+            self.assertEqual(data["root_start"], 32768 + boot_mib * 2048)
+            self.assertEqual(data["boot_end"], data["root_start"] - 1)
+        for size, boot_mib in ((3, 256), (2, 1024), (4, 4096), (1000, 512)):
+            with self.assertRaises(ValueError):
+                layout.layout(size, 4 * 1024**2, boot_mib=boot_mib)
+        with self.assertRaises(ValueError):
+            layout.layout(16, 4 * 1024**2)
+
     def test_boot_configs(self):
         uid = "12345678-1234-1234-1234-123456789abc"
         fstab, extlinux = layout.configs(uid, "AB12-CD34")

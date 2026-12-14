@@ -33,6 +33,18 @@ SPI_CONFIG_SHA256 = "6d553ec40f121f94cbee616d2681ca2478ce6fddaa5397e4e8fcb0210f0
 SPI_MAP_SHA256 = "814ff60f316f756f8ad73b75e8b156005fe34f47058fee0c2349aafb007d971c"
 # Separate reviewed physical safety gate: enrollment alone cannot enable mutation.
 SPI_PHYSICAL_WRITE_QUALIFIED = False
+# Separate, reviewed, per-board first-write ceremony. Never enable in a public
+# package, via CLI, or merely because engineering read-only checks passed.
+SPI_FIRST_WRITE_ENABLED = False
+SPI_FIRST_WRITE_CASES = ()  # (qualified_board_id, original_sha256, candidate_sha256)
+SPI_FIRST_WRITE_SIGNERS = ()
+# Pin the exact freshly reviewed public keyring, including revocations.
+SPI_KEYRING_SHA256 = None
+SPI_KEYRING_REVIEWED_AT = None
+SPI_KEYRING_VALID_UNTIL = None
+SPI_APPROVAL_MAX_AGE = 900
+SPI_CLOCK_SKEW = 15
+SPI_SNAPSHOT_PARENT = Path("/var/lib/opiarch/backups")
 RECOVERY_VERSION = "2026.01-opiarch-ram-recovery-1c4495317d5c+"
 # Physical recovery access passed; release/owner authorization has NOT been enrolled.
 # No command-line key, fingerprint or bypass. Enroll only in a reviewed commit.
@@ -40,8 +52,16 @@ TRUSTED_SPI_SIGNERS = ()
 # No board identity source has been qualified on hardware.
 QUALIFIED_SPI_BOARD_IDS = ()
 SPI_USED_APPROVALS = Path("/var/lib/opiarch/spi-used-approvals")
+SPI_LEDGER_MOUNT = Path("/var/lib/opiarch-spi-ledger")
+# A reviewed deployment must enroll the UUID of its dedicated ext4 USB volume.
+SPI_LEDGER_UUID = None
 SPI_KEYRING = Path("/usr/share/opiarch/keys/spi-release.gpg")
 SPI_LOCK = Path("/run/lock/opiarch-spi.lock")
+SPI_QUALIFIER = Path("/usr/bin/opiarch-spi-qualify")
+SPI_EVIDENCE = Path("/usr/lib/opiarch/spi-evidence.py")
+ISOLATION_STAGES = {"B"} | {"B." + name for name in (
+    "inventory", "namespaces", "access", "mounts", "btrfs", "swap", "holders",
+    "block", "controllers", "generic", "mtd", "fd", "repeat")}
 
 
 def read_text(path):
@@ -67,7 +87,15 @@ def inventory(dt=Path("/sys/firmware/devicetree/base"), mtd=Path("/sys/class/mtd
             "mtd": devices, "writes_enabled": False,
             "reference_recovery_access_qualified": True,
             "physical_write_qualified": SPI_PHYSICAL_WRITE_QUALIFIED,
-            "write_policy_configured": bool(SPI_PHYSICAL_WRITE_QUALIFIED and TRUSTED_SPI_SIGNERS and QUALIFIED_SPI_BOARD_IDS)}
+            "write_policy_configured": bool(SPI_PHYSICAL_WRITE_QUALIFIED and TRUSTED_SPI_SIGNERS
+                                            and QUALIFIED_SPI_BOARD_IDS and SPI_LEDGER_UUID and APPROVED_SPI_LAYOUTS
+                                            and SPI_KEYRING_SHA256 and SPI_KEYRING_REVIEWED_AT and SPI_KEYRING_VALID_UNTIL),
+            "first_write_qualification_enabled": SPI_FIRST_WRITE_ENABLED,
+            "first_write_policy_configured": bool(SPI_FIRST_WRITE_ENABLED and SPI_FIRST_WRITE_CASES
+                                                   and SPI_FIRST_WRITE_SIGNERS and QUALIFIED_SPI_BOARD_IDS
+                                                   and SPI_LEDGER_UUID and APPROVED_SPI_LAYOUTS
+                                                   and SPI_KEYRING_SHA256 and SPI_KEYRING_REVIEWED_AT
+                                                   and SPI_KEYRING_VALID_UNTIL)}
 
 
 def digest(path):
@@ -197,13 +225,7 @@ def backup(device, output):
     info = {"schema": 1, "target": target, "bytes": target["size"],
             "sha256": expected, "file": image.name,
             "scope": "exact MTD device extent; not necessarily whole SPI flash"}
-    with (output / "backup.json").open("x") as f:
-        os.fchmod(f.fileno(), 0o600)
-        json.dump(info, f, indent=2)
-        f.write("\n")
-        f.flush()
-        os.fsync(f.fileno())
-    sync_directory(output)
+    publish_json(output, "backup.json", info)
     sync_directory(output.parent)
     return info
 
@@ -249,7 +271,7 @@ def update_plan(directory, medium, device=None, backup_dir=None):
         target = spi_target(device)
         if candidate["bytes"] > target["size"]:
             blockers.append("image exceeds target capacity")
-        if (target["name"], target["size"], target["erasesize"], target["offset"]) not in APPROVED_SPI_LAYOUTS:
+        if not layout_approved(target):
             blockers.append("no approved SPI layout for this target")
         if backup_dir is None:
             blockers.append("verified backup required")
@@ -445,6 +467,10 @@ def trusted_path(path, directory=False):
     return path
 
 
+def layout_approved(target):
+    return (target["name"], target["size"], target["erasesize"], target["offset"]) in APPROVED_SPI_LAYOUTS
+
+
 def qualified_target(target):
     # This is the single whole NOR extent observed in the physical qualification.
     if (target["board"], target["device"], target["name"], target["type"],
@@ -471,6 +497,27 @@ def recovery_runtime():
         return any(node.get("mountpoints") or []) or any(mounted(c) for c in node.get("children", []))
     if any(mounted(n) for n in tree["blockdevices"] if n["name"].startswith("nvme")):
         raise ValueError("NVMe must remain unmounted")
+
+
+def runtime_isolation():
+    """Require the complete installed B probe before a writable MTD open."""
+    try:
+        qualifier = trusted_path(SPI_QUALIFIER)
+        result = subprocess.run(
+            ["/usr/bin/bash", "-p", str(qualifier), "--isolation-only"],
+            capture_output=True, text=True, timeout=240,
+            env={"PATH": "/usr/bin:/bin", "LC_ALL": "C"})
+        seen = set()
+        for line in result.stdout.splitlines():
+            fields = line.split(" | ", 2)
+            if (len(fields) != 3 or fields[0] not in ISOLATION_STAGES
+                    or fields[0] in seen or fields[1] != "PASS" or not fields[2]):
+                raise ValueError("SPI runtime isolation evidence incomplete or unsafe")
+            seen.add(fields[0])
+        if result.returncode or seen != ISOLATION_STAGES:
+            raise ValueError("SPI runtime isolation evidence incomplete or unsafe")
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise ValueError("SPI runtime isolation probe unavailable") from exc
 
 
 def unique_json(data):
@@ -522,25 +569,94 @@ def read_privileged_file(path, limit, *, private=False):
 def local_console():
     try:
         fd = sys.stdin.fileno()
-        local = (re.fullmatch(r"/dev/tty[1-9][0-9]*", os.ttyname(fd))
+        term = os.ttyname(fd)
+        local = (re.fullmatch(r"/dev/tty[1-9][0-9]*", term)
+                 and read_text(Path("/sys/class/tty/tty0/active")) == Path(term).name
                  and os.tcgetpgrp(fd) == os.getpgrp()
                  and not any(os.environ.get(key) for key in ("SSH_CONNECTION", "SSH_CLIENT", "SSH_TTY")))
     except (OSError, ValueError):
         local = False
     if not local:
-        raise ValueError("SPI writes require a foreground local virtual console")
+        raise ValueError("SPI writes require the active foreground local virtual console")
 
 
 def qualified_board_id():
-    serial = read_text(Path("/sys/firmware/devicetree/base/serial-number"))
-    identity = sha(serial.encode()) if serial else None
+    path = Path("/sys/firmware/devicetree/base/serial-number")
+    serial = read_text(path)
+    identity = sha(serial.encode()) if serial and re.fullmatch(r"[a-f0-9]{16}", serial) else None
     if identity is None or identity not in QUALIFIED_SPI_BOARD_IDS:
         raise ValueError("no qualified identity for this physical board")
+    # Execute a root-controlled snapshot of the installed two-read OTP helper.
+    try:
+        code = read_privileged_file(SPI_EVIDENCE, 262144)
+        result = subprocess.run(
+            ["/usr/bin/python3", "-I", "-S", "-B", "-", "otp"],
+            input=code, capture_output=True, timeout=30,
+            env={"PATH": "/usr/bin:/bin", "LC_ALL": "C"})
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise ValueError("hardware OTP identity probe unavailable") from exc
+    if (result.returncode or result.stderr
+            or result.stdout.splitlines() != [
+                b"D.otp | PASS | Two cell reads agree and reproduce the expected U-Boot DT derivation."]
+            or read_text(path) != serial):
+        raise ValueError("hardware OTP identity does not match the qualified board")
     return identity
 
 
-def signed_approval(directory):
-    if not TRUSTED_SPI_SIGNERS:
+def approval_signers(qualification=False):
+    if set(TRUSTED_SPI_SIGNERS) & set(SPI_FIRST_WRITE_SIGNERS):
+        raise ValueError("production and first-write signers must be distinct")
+    return SPI_FIRST_WRITE_SIGNERS if qualification else TRUSTED_SPI_SIGNERS
+
+
+def gate_blocker(qualification=False):
+    if qualification:
+        if not SPI_FIRST_WRITE_ENABLED or not SPI_FIRST_WRITE_CASES:
+            return "first-write engineering qualification not authorized"
+    elif not SPI_PHYSICAL_WRITE_QUALIFIED:
+        return "physical write safety qualification not approved"
+    return None
+
+
+def first_write_case(board_id, original):
+    if (board_id, sha(original), SPI_SHA256) not in SPI_FIRST_WRITE_CASES:
+        raise ValueError("board/original/candidate not enrolled for first-write qualification")
+
+
+def clock_sample():
+    boot_id = read_text(Path("/proc/sys/kernel/random/boot_id"))
+    if not boot_id or not re.fullmatch(r"[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}", boot_id):
+        raise ValueError("recovery boot identity unavailable")
+    return {"boot_id": boot_id, "boottime_ns": time.clock_gettime_ns(time.CLOCK_BOOTTIME)}
+
+
+def trusted_approval_time(clock, expires):
+    """Signed owner-observed UTC anchor, tied to this recovery boot and uptime."""
+    if (not isinstance(clock, dict) or set(clock) != {"boot_id", "boottime_ns", "utc"}
+            or type(clock["utc"]) is not int or clock["utc"] <= 0
+            or type(clock["boottime_ns"]) is not int or clock["boottime_ns"] < 0
+            or type(expires) is not int):
+        raise ValueError("invalid signed SPI clock anchor")
+    sample = clock_sample()
+    elapsed = sample["boottime_ns"] - clock["boottime_ns"]
+    if (sample["boot_id"] != clock["boot_id"] or not 0 <= elapsed <= SPI_APPROVAL_MAX_AGE * 10**9
+            or not clock["utc"] < expires <= clock["utc"] + SPI_APPROVAL_MAX_AGE):
+        raise ValueError("stale or different-boot SPI clock anchor")
+    now = clock["utc"] + elapsed / 10**9
+    # The board's wall time must agree with the signed externally observed
+    # anchor. This is not a trusted RTC or proof against a hostile kernel.
+    if abs(time.time() - now) > SPI_CLOCK_SKEW or now >= expires:
+        raise ValueError("untrusted recovery time or expired SPI approval")
+    if (type(SPI_KEYRING_REVIEWED_AT) is not int or type(SPI_KEYRING_VALID_UNTIL) is not int
+            or not SPI_KEYRING_REVIEWED_AT <= now < SPI_KEYRING_VALID_UNTIL
+            or not 0 < SPI_KEYRING_VALID_UNTIL - SPI_KEYRING_REVIEWED_AT <= 86400):
+        raise ValueError("SPI revocation/keyring review missing or stale")
+    return now
+
+
+def signed_approval(directory, *, qualification=False):
+    signers = approval_signers(qualification)
+    if not signers:
         raise ValueError("no pinned SPI release/owner signer enrolled")
     if os.geteuid() != 0:
         raise ValueError("SPI authorization requires root")
@@ -548,6 +664,8 @@ def signed_approval(directory):
     data = read_privileged_file(directory / "approval.json", 65536)
     signature = read_privileged_file(directory / "approval.json.sig", 65536)
     keyring = read_privileged_file(SPI_KEYRING, 1024 * 1024)
+    if not isinstance(SPI_KEYRING_SHA256, str) or not hmac.compare_digest(sha(keyring), SPI_KEYRING_SHA256):
+        raise ValueError("SPI keyring is not the pinned reviewed snapshot")
     with tempfile.TemporaryDirectory(prefix="opiarch-spi-verify-") as home:
         payload = Path(home) / "approval.json"
         sig = Path(home) / "approval.json.sig"
@@ -566,33 +684,37 @@ def signed_approval(directory):
     bad = {"BADSIG", "ERRSIG", "EXPSIG", "EXPKEYSIG", "REVKEYSIG", "KEYEXPIRED",
            "SIGEXPIRED", "NO_PUBKEY", "KEYREVOKED"}
     if (result.returncode or len(valid) != 1 or len(valid[0]) != 11
-            or valid[0][1] not in TRUSTED_SPI_SIGNERS or valid[0][10] != valid[0][1]
+            or valid[0][1] not in signers or valid[0][10] != valid[0][1]
             or valid[0][7] != "22" or valid[0][8] not in {"8", "9", "10"}
             or valid[0][9] != "00" or any(r and r[0] in bad for r in records)):
         raise ValueError("SPI approval signature or signer rejected")
     return unique_json(data)
 
 
-def validate_approval(approval, target, original, operation, plan, board_id):
-    expected = {"schema": 2, "target": target, "board_id": board_id,
+def validate_approval(approval, target, original, operation, plan, board_id, *, qualification=False):
+    expected = {"schema": 3, "purpose": "first-write" if qualification else "production",
+                "target": target, "board_id": board_id,
                 "original_sha256": sha(original), "candidate_sha256": SPI_SHA256,
                 "recovery_version": RECOVERY_VERSION, "operation": operation,
                 "before_sha256": plan["before_sha256"], "desired_sha256": plan["desired_sha256"],
                 "erase_start": plan["erase_start"], "erase_extent": plan["erase_extent"],
                 "layout_reviewed": True, "offboard_backup_verified": True}
-    if not isinstance(approval, dict) or set(approval) != set(expected) | {"id", "expires_at"}:
+    if not isinstance(approval, dict) or set(approval) != set(expected) | {"id", "expires_at", "clock"}:
         raise ValueError("unexpected SPI approval fields")
     for key, value in expected.items():
         # Canonical serialization distinguishes booleans, integers and floats, including nested fields.
         if json.dumps(approval[key], sort_keys=True) != json.dumps(value, sort_keys=True):
             raise ValueError("signed SPI approval mismatch: " + key)
     approval_id = approval["id"]
-    now = int(time.time())
-    expires = approval["expires_at"]
-    if (not isinstance(approval_id, str) or not re.fullmatch(r"[a-f0-9]{32}", approval_id)
-            or type(expires) is not int or not now < expires <= now + 86400):
-        raise ValueError("invalid or expired SPI approval")
+    if not isinstance(approval_id, str) or not re.fullmatch(r"[a-f0-9]{32}", approval_id):
+        raise ValueError("invalid SPI approval ID")
+    trusted_approval_time(approval["clock"], approval["expires_at"])
     return approval_id
+
+
+def authorize_transaction(directory, target, original, operation, plan, board_id, *, qualification=False):
+    return validate_approval(signed_approval(directory, qualification=qualification),
+                             target, original, operation, plan, board_id, qualification=qualification)
 
 
 def sync_directory(path):
@@ -603,24 +725,108 @@ def sync_directory(path):
         os.close(fd)
 
 
-def approval_receipt(approval_id, *, consume=False):
-    directory = trusted_path(SPI_USED_APPROVALS, directory=True)
-    if directory.stat().st_mode & 0o077:
-        raise ValueError("SPI approval state must be private")
-    receipt = directory / approval_id
-    if consume:
-        fd = os.open(receipt, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600)
+def fd_mount_id(fd):
+    info = Path(f"/proc/self/fdinfo/{fd}").read_text()
+    match = re.search(r"^mnt_id:[ \t]+([0-9]+)$", info, re.M)
+    if not match:
+        raise ValueError("SPI approval ledger mount ID unavailable")
+    return match[1]
+
+
+def validate_ledger_mount(fd):
+    mount_id = fd_mount_id(fd)
+    pinned = os.fstat(fd)
+    live = os.stat(SPI_LEDGER_MOUNT, follow_symlinks=False)
+    if not os.path.samestat(pinned, live) or not stat.S_ISDIR(live.st_mode):
+        raise ValueError("SPI approval ledger mount changed")
+    dev = pinned.st_dev
+    devnum = f"{os.major(dev)}:{os.minor(dev)}"
+    for line in Path("/proc/self/mountinfo").read_text().splitlines():
+        mount, _, superblock = line.partition(" - ")
+        fields = mount.split()
+        if fields[0] == mount_id:
+            if (fields[2:5] == [devnum, "/", str(SPI_LEDGER_MOUNT)]
+                    and "rw" in fields[5].split(",") and superblock.split()[0:1] == ["ext4"]):
+                break
+            raise ValueError("SPI approval ledger requires a dedicated writable ext4 mount")
+    else:
+        raise ValueError("SPI approval ledger mount is unavailable")
+
+    block = (Path("/sys/dev/block") / devnum).resolve(strict=True)
+    if not any((parent / "subsystem").resolve().name == "usb" for parent in block.parents):
+        raise ValueError("SPI approval ledger must be on a direct USB block device")
+    identity = (Path("/dev/disk/by-uuid") / SPI_LEDGER_UUID).stat()
+    if not stat.S_ISBLK(identity.st_mode) or identity.st_rdev != dev:
+        raise ValueError("SPI approval ledger UUID does not match the mounted device")
+    return mount_id
+
+
+@contextlib.contextmanager
+def approval_ledger():
+    if not isinstance(SPI_LEDGER_UUID, str) or not re.fullmatch(
+            r"[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}", SPI_LEDGER_UUID):
+        raise ValueError("external SPI approval ledger is not enrolled")
+    if os.path.lexists(SPI_USED_APPROVALS) and any(trusted_path(SPI_USED_APPROVALS, directory=True).iterdir()):
+        raise ValueError("legacy SPI approval receipts require reviewed offline migration")
+    flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC
+    mount_fd = os.open(trusted_path(SPI_LEDGER_MOUNT, directory=True), flags)
+    try:
+        root = os.fstat(mount_fd)
+        if root.st_uid != 0 or root.st_mode & 0o022:
+            raise ValueError("unsafe SPI approval ledger root")
+        mount_id = validate_ledger_mount(mount_fd)
+        receipts_fd = os.open("receipts", flags, dir_fd=mount_fd)
         try:
-            os.fsync(fd)
+            receipts = os.fstat(receipts_fd)
+            if receipts.st_uid != 0 or stat.S_IMODE(receipts.st_mode) != 0o700:
+                raise ValueError("SPI approval receipts directory must be private and root-owned")
+            if fd_mount_id(receipts_fd) != mount_id:
+                raise ValueError("SPI approval receipts directory is on another mount")
+            yield mount_fd, receipts_fd
+            live = os.stat("receipts", dir_fd=mount_fd, follow_symlinks=False)
+            if (validate_ledger_mount(mount_fd) != mount_id
+                    or fd_mount_id(receipts_fd) != mount_id
+                    or not os.path.samestat(receipts, live)
+                    or live.st_uid != 0 or stat.S_IMODE(live.st_mode) != 0o700):
+                raise ValueError("SPI approval ledger changed during receipt access")
         finally:
-            os.close(fd)
-        sync_directory(directory)
-        sync_directory(directory.parent)
-    elif receipt.exists() or receipt.is_symlink():
-        raise ValueError("SPI approval already consumed")
+            os.close(receipts_fd)
+    finally:
+        os.close(mount_fd)
 
 
-def transaction_plan(operation, device, backup_dir, approval_dir, directory=INSTALLED):
+def approval_receipt(approval_id, *, consume=False, require_consumed=False):
+    if consume and require_consumed:
+        raise ValueError("conflicting SPI receipt request")
+    if not isinstance(approval_id, str) or not re.fullmatch(r"[a-f0-9]{32}", approval_id):
+        raise ValueError("invalid SPI approval ID")
+    with approval_ledger() as (mount_fd, receipts_fd):
+        if consume:
+            fd = os.open(approval_id, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC,
+                         0o600, dir_fd=receipts_fd)
+            try:
+                os.fsync(fd)
+            finally:
+                os.close(fd)
+            os.fsync(receipts_fd)
+            os.fsync(mount_fd)
+        else:
+            try:
+                receipt = os.stat(approval_id, dir_fd=receipts_fd, follow_symlinks=False)
+            except FileNotFoundError:
+                if require_consumed:
+                    raise ValueError("consumed SPI receipt disappeared")
+                return
+            if require_consumed:
+                if (not stat.S_ISREG(receipt.st_mode) or receipt.st_uid != 0
+                        or stat.S_IMODE(receipt.st_mode) != 0o600 or receipt.st_nlink != 1
+                        or receipt.st_size != 0):
+                    raise ValueError("consumed SPI receipt is unsafe")
+                return
+            raise ValueError("SPI approval already consumed")
+
+
+def transaction_plan(operation, device, backup_dir, approval_dir, directory=INSTALLED, *, qualification=False):
     if operation not in ("update", "restore"):
         raise ValueError("unknown SPI operation")
     target = spi_target(device)
@@ -636,11 +842,22 @@ def transaction_plan(operation, device, backup_dir, approval_dir, directory=INST
     else:
         payload = original
     plan, desired = plan_bytes(before, payload, target["erasesize"], restore=operation == "restore")
+    if qualification and operation == "restore":
+        # First-write restore is limited to the reviewed update erase envelope.
+        # An unexpected changed byte outside it requires a different review.
+        if len(before) != 16 * 1024 * 1024 or before[SPI_UPDATE_EXTENT:] != original[SPI_UPDATE_EXTENT:]:
+            raise ValueError("first-write restore has unexpected changes outside approved envelope")
+        plan["erase_extent"] = SPI_UPDATE_EXTENT
+    if qualification and before == desired:
+        raise ValueError("first-write qualification cannot be a no-op")
     if operation == "update" and (plan["erase_start"], plan["erase_extent"]) != (0, SPI_UPDATE_EXTENT):
         raise ValueError("unexpected SPI update erase range")
     blockers = []
-    if not SPI_PHYSICAL_WRITE_QUALIFIED:
-        blockers.append("physical write safety qualification not approved")
+    if not layout_approved(target):
+        blockers.append("no approved SPI layout for this target")
+    gate = gate_blocker(qualification)
+    if gate:
+        blockers.append(gate)
     try:
         local_console()
         recovery_runtime()
@@ -651,22 +868,31 @@ def transaction_plan(operation, device, backup_dir, approval_dir, directory=INST
         board_id = qualified_board_id()
     except ValueError as exc:
         blockers.append(str(exc))
-    if not TRUSTED_SPI_SIGNERS:
+    if qualification and board_id is not None:
+        try:
+            first_write_case(board_id, original)
+        except ValueError as exc:
+            blockers.append(str(exc))
+    if not approval_signers(qualification):
         blockers.append("no pinned SPI release/owner signer enrolled")
     elif approval_dir is None:
         blockers.append("signed SPI authorization required")
-    elif board_id is not None:
-        approval_id = validate_approval(signed_approval(approval_dir), target, original, operation, plan, board_id)
+    elif board_id is not None and not blockers:
+        approval_id = authorize_transaction(approval_dir, target, original, operation, plan,
+                                            board_id, qualification=qualification)
         approval_receipt(approval_id)
+    if not SPI_LEDGER_UUID:
+        blockers.append("external SPI approval ledger is not enrolled")
     if os.geteuid() != 0:
         blockers.append("root required")
-    token_data = {"operation": operation, "target": target, "before": sha(before),
+    purpose = "first-write" if qualification else "production"
+    token_data = {"purpose": purpose, "operation": operation, "target": target, "before": sha(before),
                   "desired": sha(desired), "original": info["sha256"], "approval_id": approval_id,
                   "board_id": board_id}
     token = sha(json.dumps(token_data, sort_keys=True, separators=(",", ":")).encode())
-    report = {"operation": operation, "target": target, "plan": plan,
+    report = {"purpose": purpose, "operation": operation, "target": target, "plan": plan,
               "blockers": blockers, "ready": not blockers, "approval_id": approval_id,
-              "confirmation": None if blockers else "SPI-" + operation.upper() + "-" + token}
+              "confirmation": None if blockers else "SPI-" + ("FIRST-" if qualification else "") + operation.upper() + "-" + token}
     return report, before, desired
 
 
@@ -773,44 +999,107 @@ def apply_sectors(backend, before, desired, extent, erase):
     return count
 
 
+def publish_json(directory, name, value):
+    """Publish a complete record without clobbering an earlier one."""
+    fd = os.open(directory, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC)
+    pending = "." + name + "." + os.urandom(8).hex()
+    try:
+        temporary = os.open(pending, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC,
+                            0o600, dir_fd=fd)
+        try:
+            with os.fdopen(temporary, "w") as stream:
+                json.dump(value, stream, indent=2)
+                stream.write("\n")
+                stream.flush()
+                os.fsync(stream.fileno())
+            os.link(pending, name, src_dir_fd=fd, dst_dir_fd=fd, follow_symlinks=False)
+        finally:
+            os.unlink(pending, dir_fd=fd)
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
 def journal(directory, report, phase, failure=None):
-    # Keep completed phase records even after a later failure or interruption.
-    with (directory / (phase + ".json")).open("x") as f:
-        os.fchmod(f.fileno(), 0o600)
-        json.dump({"phase": phase, "transaction": report, "failure": failure}, f, indent=2)
-        f.write("\n")
-        f.flush()
-        os.fsync(f.fileno())
-    sync_directory(directory)
+    publish_json(directory, phase + ".json", {"phase": phase, "transaction": report, "failure": failure})
 
 
-def execute_transaction(operation, device, backup_dir, approval_dir, snapshot, confirmation, directory=INSTALLED):
+def runtime_storage(path):
+    """Verify the qualified private single-member SD path and its live mount."""
+    path = Path(path)
+    if path != SPI_SNAPSHOT_PARENT and path.parent != SPI_SNAPSHOT_PARENT:
+        raise ValueError("SPI snapshot must be a direct child of the qualified backup directory")
+    path = trusted_path(path, directory=True)
+    flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC
+    fd = os.open(path, flags)
+    try:
+        info = os.fstat(fd)
+        mount_id = fd_mount_id(fd)
+        free = os.fstatvfs(fd)
+        if (info.st_uid != 0 or info.st_mode & 0o077
+                or free.f_flag & os.ST_RDONLY or free.f_bavail * free.f_frsize < 32 * 1024 * 1024):
+            raise ValueError("SPI snapshot storage must be private, writable and have free space")
+        result = subprocess.run(
+            ["/usr/bin/bash", "-p", str(trusted_path(SPI_QUALIFIER)), "--storage-only", str(path)],
+            capture_output=True, text=True, timeout=60,
+            env={"PATH": "/usr/bin:/bin", "LC_ALL": "C"})
+        if result.returncode or result.stdout.splitlines() != ["E.runtime | PASS | Qualified private SD storage."]:
+            raise ValueError("SPI snapshot storage is not the qualified single-member SD filesystem")
+        live_fd = os.open(path, flags)
+        try:
+            live = os.fstat(live_fd)
+            if (not os.path.samestat(info, live) or fd_mount_id(live_fd) != mount_id
+                    or live.st_uid != 0 or live.st_mode & 0o077):
+                raise ValueError("SPI snapshot storage changed")
+        finally:
+            os.close(live_fd)
+        return info.st_dev, info.st_ino, mount_id
+    finally:
+        os.close(fd)
+
+
+def execute_transaction(operation, device, backup_dir, approval_dir, snapshot, confirmation, directory=INSTALLED,
+                        *, qualification=False):
     # Missing trust is rejected before opening *any* writable device.
-    if not TRUSTED_SPI_SIGNERS:
+    if not approval_signers(qualification):
         raise ValueError("no pinned SPI release/owner signer enrolled; write disabled")
-    if not SPI_PHYSICAL_WRITE_QUALIFIED:
-        raise ValueError("physical write safety qualification not approved; write disabled")
+    gate = gate_blocker(qualification)
+    if gate:
+        raise ValueError(gate + "; write disabled")
     local_console()
     board_id = qualified_board_id()
     with spi_lock():
-        report, before, desired = transaction_plan(operation, device, backup_dir, approval_dir, directory)
+        report, before, desired = transaction_plan(operation, device, backup_dir, approval_dir, directory,
+                                                   qualification=qualification)
         if not report["ready"]:
             raise ValueError("SPI write blocked: " + "; ".join(report["blockers"]))
         if not hmac.compare_digest(confirmation, report["confirmation"]):
             raise ValueError("confirmation does not match exact transaction")
         snapshot = Path(os.path.abspath(snapshot))
-        trusted_path(snapshot.parent, directory=True)
+        parent_identity = runtime_storage(snapshot.parent)
         if snapshot.exists() or snapshot.is_symlink():
             raise ValueError("pre-operation snapshot must be a new directory")
         target = report["target"]
         info = backup(device, snapshot)
         if info["target"] != target or info["sha256"] != sha(before):
             raise ValueError("pre-operation snapshot does not match approved plan")
+        snapshot_identity = runtime_storage(snapshot)
+        if (snapshot_identity[0], snapshot_identity[2]) != (parent_identity[0], parent_identity[2]):
+            raise ValueError("SPI snapshot is not on its qualified parent mount")
         journal(snapshot, report, "prepared")
+
+        def check_storage():
+            if (runtime_storage(snapshot.parent) != parent_identity
+                    or runtime_storage(snapshot) != snapshot_identity):
+                raise ValueError("SPI snapshot or parent changed")
+
         try:
             recovery_runtime()
+            runtime_isolation()  # No receipt is spent on a failed preliminary B.
+            check_storage()
             # Recheck signature and runtime state after durable backup and before erase.
-            new_report, new_before, new_desired = transaction_plan(operation, device, backup_dir, approval_dir, directory)
+            new_report, new_before, new_desired = transaction_plan(operation, device, backup_dir, approval_dir, directory,
+                                                                  qualification=qualification)
             if not new_report["ready"] or new_report != report or new_before != before or new_desired != desired:
                 raise ValueError("transaction changed after snapshot")
             approval_receipt(report["approval_id"], consume=True)
@@ -819,17 +1108,29 @@ def execute_transaction(operation, device, backup_dir, approval_dir, snapshot, c
             if qualified_board_id() != board_id:
                 raise ValueError("physical board identity changed")
             recovery_runtime()
+            runtime_isolation()
+            # The isolation sweep can take time. Revalidate the exact signed
+            # authorization and time anchor, consumed receipt and storage.
+            original = before if operation == "update" else desired
+            if authorize_transaction(approval_dir, target, original, operation, report["plan"], board_id,
+                                     qualification=qualification) != report["approval_id"]:
+                raise ValueError("SPI authorization changed before writable open")
+            approval_receipt(report["approval_id"], require_consumed=True)
+            check_storage()
+            local_console()
             with MtdWriter(target) as backend:
                 count = apply_sectors(backend, before, desired, report["plan"]["erase_extent"], target["erasesize"])
             if current_bytes(target) != desired or current_bytes(target) != desired:
                 raise ValueError("independent post-close readback mismatch")
+            check_storage()
             journal(snapshot, report, "verified")
             return {"operation": operation, "changed_sectors": count, "readback": "pass",
                     "sha256": sha(desired), "snapshot": str(snapshot)}
         except BaseException as exc:
             try:
+                check_storage()
                 journal(snapshot, report, "failed-stop-and-recover", f"{type(exc).__name__}: {exc}")
-            except OSError as journal_error:
+            except (OSError, ValueError, subprocess.SubprocessError) as journal_error:
                 exc.add_note(f"Could not persist failure record: {journal_error}")
                 print(f"SPI failure journal unavailable: {journal_error}", file=sys.stderr)
             raise
@@ -839,6 +1140,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("status")
+    sub.add_parser("clock-sample", help="private current boot ID and monotonic sample; no device writes")
     m = sub.add_parser("manifest", help="CI: create candidate manifest")
     m.add_argument("directory", type=Path)
     c = sub.add_parser("check", help="verify candidate integrity without writing devices")
@@ -865,6 +1167,8 @@ def main():
         a = sub.add_parser(name, help="guarded SPI transaction; no writes without signed approval")
         if name == "write-plan":
             a.add_argument("--operation", choices=("update", "restore"), required=True)
+        a.add_argument("--qualification", action="store_true",
+                       help="select separate, disabled-by-default first-write policy; not an override")
         a.add_argument("--device", required=True)
         a.add_argument("--backup", type=Path, required=True)
         a.add_argument("--approval", type=Path, required=name != "write-plan")
@@ -882,6 +1186,8 @@ def main():
                     text=True))
             except (OSError, subprocess.SubprocessError, ValueError):
                 result["storage"] = None
+        elif args.command == "clock-sample":
+            result = clock_sample()
         elif args.command == "manifest":
             result = manifest(args.directory)
             (args.directory / "manifest.json").write_text(json.dumps(result, indent=2) + "\n")
@@ -899,10 +1205,12 @@ def main():
         elif args.command == "restore-plan":
             result = restore_plan(args.device, args.backup)
         elif args.command == "write-plan":
-            result, _, _ = transaction_plan(args.operation, args.device, args.backup, args.approval, args.candidate)
+            result, _, _ = transaction_plan(args.operation, args.device, args.backup, args.approval, args.candidate,
+                                            qualification=args.qualification)
         elif args.command in ("update", "restore"):
             result = execute_transaction(args.command, args.device, args.backup, args.approval,
-                                         args.snapshot, args.confirm, args.candidate)
+                                         args.snapshot, args.confirm, args.candidate,
+                                         qualification=args.qualification)
         print(json.dumps(result, indent=2))
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
         parser.exit(1, f"ERROR: {exc}\n")

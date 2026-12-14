@@ -69,3 +69,17 @@ Owner-reported physical acceptance on Orange Pi 3B v2.1: FIX-04.1 commit `18852b
 Freeze feature scope at FIX-04.1; only confirmed release blockers, safety and documentation changes permitted. Final candidate images are overlays of FIX-04 CI 48198812938 (Base 16235590613, Touch 16236051575), no target package transactions or kernel/bootloader rebuild. Clean first boot of final images, Base physical acceptance, physical NVMe transfer/recovery, focused independent Codex review and existing public release gates remain open. No public release authorized by this checkpoint.
 
 [NVMe migration preparation](nvme-acceptance.md).
+
+### OPI-011C follow-up
+
+See [recorded hardware evidence and the focused retest](hardware-integration.md). The new implementation has a separate hardware acceptance step.
+
+## OPI-016 delta only
+
+On a spare SD, use the private Touch build and check that all four AP6256 files
+are reported verified before setup. Check RTC synchronization after an offline
+cold start followed by NTP availability. Preview a display change and wait for
+rollback. Stage and restart a recovery, confirm the recovered root, select the
+original root and verify the completed operation is archived. Check the GDM
+keyboard and Phosh unlock row at the actual logical resolution. Earlier OPI-015
+boot, Ethernet, audio, OpenGL, V4L2 and manual recovery remain recorded evidence.

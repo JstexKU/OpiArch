@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=OpiArch Phosh
+Comment=OpiArch touch session
+Comment[ru]=Сенсорная сессия OpiArch
+Exec=/usr/bin/opiarch-phosh-session
+TryExec=phosh-session
+Type=Application
+DesktopNames=Phosh;GNOME;

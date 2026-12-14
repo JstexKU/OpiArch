@@ -59,3 +59,9 @@ The validator recognizes Rockchip BOOT and NEWIDB LDR containers, validates the 
 ## Physical evidence — 2026-12-09
 
 Owner-provided console evidence: 11/11 checks passed on one Orange Pi 3B v2.1. Candidate commit 1c4495317d5c3319bde309fc29f365b2d77f2ada, [CI 48213690090](https://github.com/JstexKU/OpiArch/actions/runs/48213690090), artifact 16241518103, ZIP SHA256 6f84afad2dbdf765e7b380144a38bca04a075cccb3051805251cd9bece513917. MaskROM 2207:350a, successful DownloadBoot, runtime version 2026.01-opiarch-ram-recovery-1c4495317d5c+, root /dev/mmcblk1p2[/@], boot /dev/mmcblk1p1, NOR 16 MiB / 4096 B erase, NVMe unmounted, writes disabled. Full raw MTD SHA256 matched the private backup before, during and after recovery. Cold normal boot returned to the original Armbian U-Boot and SD root; SSH worked. No physical SPI/NVMe write performed. This qualifies independent read/access and boot, not write/restore or public release. Private backup digest and contents omitted.
+
+For system snapshots on microSD, use
+[OPI-016 recovery controls](management.md#opi-016-recovery-and-hardware-controls).
+The offline `opiarch-snapshot-recovery` plan and stage commands work on Arch
+x86_64 with the SD's FAT32 boot partition and the Btrfs top level mounted.
+They operate on the card's files and need no ARM chroot.

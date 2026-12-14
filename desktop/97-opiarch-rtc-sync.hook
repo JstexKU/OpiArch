@@ -1,0 +1,10 @@
+[Trigger]
+Type = Package
+Operation = Install
+Operation = Upgrade
+Target = opiarch-management
+
+[Action]
+Description = Enabling the OpiArch RTC synchronization timer
+When = PostTransaction
+Exec = /usr/lib/opiarch/sync-rtc --enable-timer

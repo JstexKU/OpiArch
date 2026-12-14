@@ -29,7 +29,7 @@ class LocalPackageTests(unittest.TestCase):
             recipe = (dst / "PKGBUILD").read_text()
             self.assertIn("license=('unknown')", recipe)
             self.assertIn("depends=('wireless-regdb')", recipe)
-            self.assertIn("conflicts=('ap6256-firmware')", recipe)
+            self.assertIn("conflicts=('ap6256-firmware' 'opiarch-firmware')", recipe)
             subprocess.run(["bash", "-n", str(dst / "PKGBUILD")], check=True)
             with self.assertRaises(ValueError):
                 fw.prepare(src, dst)

@@ -1,0 +1,29 @@
+#!/usr/bin/python -I
+# SPDX-License-Identifier: GPL-3.0-only
+import json
+import signal
+import subprocess
+import sys
+
+sys.path.insert(0, "/usr/lib/opiarch")
+from management import backup
+from management.core import Error
+
+signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
+
+try:
+    args = sys.argv[1:]
+    if args == ["scheduled"]:
+        backup.timed()
+    elif len(args) == 2 and len(args[1]) <= 8192:
+        options = json.loads(args[1])
+        if not isinstance(options, dict) or set(options) - {"profile", "token", "snapshot", "path", "value", "seconds", "configuration"}:
+            raise Error("INVALID_ARGUMENT")
+        result = backup.request(args[0], **options)
+        print("OPIARCH_RESULT " + json.dumps(result, ensure_ascii=False))
+    else:
+        raise Error("INVALID_ARGUMENT")
+except Error as exc:
+    sys.exit("OPIARCH_ERROR " + (exc.reason or exc.code))
+except (OSError, ValueError, TypeError, subprocess.SubprocessError):
+    sys.exit("OPIARCH_ERROR BACKUP_REPOSITORY")

@@ -11,14 +11,19 @@ on:
       - 'tests/test_image_layout.py'
       - '.github/workflows/sd-images.yml'
   workflow_dispatch:
+    inputs:
+      engineering_kernel_run:
+        description: Successful engineering kernel run for this exact branch commit
+        type: string
+        default: ''
 permissions:
   contents: read
   actions: read
 jobs:
   image:
-    if: github.ref == 'refs/heads/main'
+    if: (github.ref == 'refs/heads/main' && !inputs.engineering_kernel_run) || (github.repository == 'JstexKU/OpiArch' && github.ref_type == 'branch' && github.ref != 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.engineering_kernel_run != '')
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 45
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -35,6 +40,7 @@ jobs:
           python3 tests/test_image_layout.py
           python3 tests/test_image_space.py
       - name: Fetch exact rootfs input
+        if: '!inputs.engineering_kernel_run'
         env:
           GH_TOKEN: ${{ github.token }}
           VARIANT: ${{ matrix.variant }}
@@ -51,16 +57,57 @@ jobs:
           unzip -q /tmp/opiarch-input.zip -d sd-input
           rm /tmp/opiarch-input.zip
           (cd sd-input; sha256sum -c SHA256SUMS)
+      - name: Fetch exact engineering packages and accepted FIX-04 input
+        if: inputs.engineering_kernel_run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KERNEL_RUN: ${{ inputs.engineering_kernel_run }}
+          VARIANT: ${{ matrix.variant }}
+        run: |
+          set -euo pipefail
+          [[ "$KERNEL_RUN" =~ ^[0-9]+$ ]]
+          mkdir -p kernel-input sd-input sd-logs
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$KERNEL_RUN" |
+            jq -e --arg sha "$GITHUB_SHA" --arg branch "$GITHUB_REF_NAME" '
+              .conclusion == "success" and .event == "workflow_dispatch" and
+              .head_sha == $sha and .head_branch == $branch and
+              .path == ".github/workflows/kernel-arm64.yml"
+            '
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$KERNEL_RUN/artifacts" |
+            jq -e --arg name "linux-opiarch-arm64-$GITHUB_SHA" '
+              [.artifacts[] | select(.name == $name and (.expired | not))] |
+              if length == 1 then .[0] | {id, digest} else error("Expected one validated artifact") end
+            ' > "$RUNNER_TEMP/kernel-artifact.json"
+          read -r kernel_id kernel_digest < <(jq -r '[.id, (.digest | sub("^sha256:"; ""))] | @tsv' "$RUNNER_TEMP/kernel-artifact.json")
+          read -r image_id image_digest < <(jq -r --arg variant "$VARIANT" '.variants[$variant] | [.artifact_id, .zip_sha256] | @tsv' installer/ux-inputs.json)
+          fetch() {
+            local id=$1 digest=$2 dest=$3 zip="$RUNNER_TEMP/opiarch-input.zip"
+            [[ "$id" =~ ^[0-9]+$ && "$digest" =~ ^[a-f0-9]{64}$ ]]
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$zip"
+            echo "$digest  $zip" | sha256sum -c -
+            unzip -q "$zip" -d "$dest"
+            rm "$zip"
+            (cd "$dest"; sha256sum -c SHA256SUMS)
+          }
+          fetch "$kernel_id" "$kernel_digest" kernel-input
+          test "$(cat kernel-input/validation-commit.txt)" = "$GITHUB_SHA"
+          test -s kernel-input/uboot-input-provenance.txt
+          jq -n --arg run "$KERNEL_RUN" --arg id "$kernel_id" --arg sha "$GITHUB_SHA" --arg digest "$kernel_digest" \
+            '{run_id: $run, artifact_id: $id, head_sha: $sha, zip_sha256: $digest}' > kernel-input/input-provenance.json
+          fetch "$image_id" "$image_digest" sd-input
       - name: Assemble and verify fresh image file
         env:
           VARIANT: ${{ matrix.variant }}
+          KERNEL_RUN: ${{ inputs.engineering_kernel_run }}
         run: |
           set -o pipefail
-          sudo env GITHUB_ACTIONS=true bash installer/build-sd-image.sh "$VARIANT" 2>&1 | tee sd-logs/build.log
+          mode=accepted
+          if [[ -n "$KERNEL_RUN" ]]; then mode=engineering; fi
+          sudo env GITHUB_ACTIONS=true bash installer/build-sd-image.sh "$VARIANT" "$mode" 2>&1 | tee sd-logs/build.log
       - name: Preserve checked microSD candidate
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: opiarch-${{ matrix.variant }}-sd-candidate-${{ github.sha }}
+          name: opiarch-${{ matrix.variant }}-sd-${{ inputs.engineering_kernel_run && 'engineering' || 'candidate' }}-${{ github.sha }}
           path: sd-output/
           if-no-files-found: error
           retention-days: 7

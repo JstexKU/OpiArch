@@ -1,0 +1,276 @@
+name: OpiArch management and Control Center
+on:
+  push:
+    branches:
+      - codex/opi-011b-management
+      - codex/opi-011c-hardware
+      - codex/opi-012
+      - codex/opi-013
+      - codex/opi-014
+      - codex/opi-010-spi-final-qualification
+      - main
+    paths:
+      - '.github/workflows/management.yml'
+      - 'desktop/**'
+      - 'release/generations.py'
+      - 'release/import-artifact.py'
+      - 'release/stage-pacman-repo.sh'
+      - '!desktop/**/*.md'
+      - '!desktop/README.md'
+      - 'config/opiarch-config.py'
+      - 'config/opiarch-firstboot.py'
+      - 'profiles/base/packages.json'
+      - 'profiles/touch/packages.txt'
+      - '.github/workflows/image-refresh.yml'
+      - 'installer/*engineering*'
+      - 'installer/alpha-*.py'
+      - 'installer/alpha-freeze.json'
+      - 'scripts/clean-rootfs.sh'
+      - 'tests/test_rootfs_cleanup.py'
+      - 'release/alpha-*.json'
+      - 'installer/*migration*'
+      - 'installer/backup-recovery.py'
+      - 'installer/test-managed-storage.sh'
+      - 'installer/copy-system.py'
+      - 'tests/test_storage_installer.py'
+      - 'installer/check-desktop-packages.sh'
+      - 'installer/build-sd-image.sh'
+      - 'installer/install-console-inputs.sh'
+      - 'scripts/*engineering-refresh*.sh'
+      - 'tests/test_desktop_profiles.py'
+      - 'installer/check-image-package-delta.py'
+      - 'installer/resolve-image-inputs.sh'
+      - 'tests/test_image_refresh.py'
+      - 'tests/test_hardware_integration.py'
+      - 'tests/test_local_firmware_package.py'
+      - 'firmware/*ap6256-package*'
+      - 'firmware/prepare-local-package.py'
+      - 'branding/os-identity'
+      - 'branding/*.hook'
+      - 'branding/profile.sh'
+      - 'branding/fish/**'
+      - 'branding/logo.svg'
+      - 'packaging/opiarch-management/**'
+      - 'packaging/opiarch-control-center/**'
+      - 'packaging/opiarch-branding/**'
+      - 'packaging/management-alpha-overlays.json'
+      - 'scripts/package-management.sh'
+      - 'scripts/build-touch-update.sh'
+      - 'scripts/sign-touch-update.sh'
+      - 'scripts/migrate-management.py'
+      - 'tests/test_management*.py'
+      - 'tests/test_control_center*.py'
+      - 'tests/test_config*.py'
+      - 'tests/test_desktop.py'
+      - 'tests/test_firstboot.py'
+      - 'tests/test_inventory.py'
+      - 'security/audit-source.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  adoption:
+    if: github.event_name == 'push' && github.ref_name == 'codex/opi-010-spi-final-qualification'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    outputs:
+      validated: ${{ steps.lookup.outputs.validated }}
+    steps:
+      - id: lookup
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh api --method GET "repos/$GITHUB_REPOSITORY/actions/workflows/management.yml/runs" \
+            -f head_sha="$GITHUB_SHA" -f event=push -f status=success |
+              jq -e --arg sha "$GITHUB_SHA" '.workflow_runs | any(.head_sha == $sha and (.head_branch == "codex/opi-012" or .head_branch == "codex/opi-013" or .head_branch == "codex/opi-014") and .conclusion == "success")'; then
+            echo validated=true >> "$GITHUB_OUTPUT"
+          fi
+  management:
+    needs: adoption
+    if: always() && needs.adoption.outputs.validated != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      refresh: ${{ steps.refresh.outputs.needed }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Detect the pinned engineering refresh
+        id: refresh
+        if: github.event_name == 'push' && github.ref == 'refs/heads/codex/opi-010-spi-final-qualification'
+        env:
+          PREVIOUS: ${{ github.event.before }}
+        run: |
+          # A replaced tip must not hide changes from the replacement commit.
+          if ! git merge-base --is-ancestor "$PREVIOUS" HEAD 2>/dev/null; then
+            PREVIOUS=$(git rev-parse HEAD^)
+          fi
+          if ! git diff --quiet "$PREVIOUS" HEAD -- scripts/build-touch-update.sh \
+            packaging/opiarch-management/PKGBUILD packaging/opiarch-control-center/PKGBUILD; then
+            echo touch_update=true >> "$GITHUB_OUTPUT"
+          fi
+          if ! git diff --quiet "$PREVIOUS" HEAD -- desktop/management/installer.py installer/migrate-offline-image.sh; then
+            echo storage_installer=true >> "$GITHUB_OUTPUT"
+          fi
+          if ! git diff --quiet "$PREVIOUS" HEAD -- installer/engineering-refresh-inputs.json &&
+            jq -e 'if has("refresh_public_ci") then .refresh_public_ci else true end' installer/engineering-refresh-inputs.json; then
+            echo needed=true >> "$GITHUB_OUTPUT"
+          fi
+          if ! git diff --quiet "$PREVIOUS" HEAD -- release/generations.py desktop/management/repository.py tests/test_management_repository.py; then
+            echo repository=true >> "$GITHUB_OUTPUT"
+          fi
+          if ! git diff --quiet "$PREVIOUS" HEAD -- desktop/management/backup.py installer/backup-recovery.py tests/test_management_backup.py; then
+            echo backup=true >> "$GITHUB_OUTPUT"
+          fi
+          if ! git diff --quiet "$PREVIOUS" HEAD -- desktop/management/recovery.py desktop/management/snapshots.py tests/test_management_snapshots.py; then
+            echo recovery=true >> "$GITHUB_OUTPUT"
+          fi
+      - name: Verify the Touch update and compact display changes
+        if: steps.refresh.outputs.touch_update == 'true'
+        run: |
+          set -euo pipefail
+          if [[ "${{ steps.refresh.outputs.storage_installer }}" == true ]]; then
+            python3 tests/test_storage_installer.py
+            python3 tests/test_migration_target.py
+            python3 tests/test_config_tui.py
+          fi
+          python3 tests/test_touch_update.py
+          python3 tests/test_management_hardware_lifecycle.py
+          python3 tests/test_control_center_policy.py
+          python3 tests/test_control_center_translation.py
+          python3 tests/test_management.py
+          python3 security/audit-source.py
+      - name: Protocol, permissions and console compatibility
+        if: steps.refresh.outputs.touch_update != 'true'
+        run: |
+          set -euo pipefail
+          python3 tests/test_management.py
+          python3 tests/test_management_updates.py
+          python3 tests/test_management_snapshots.py
+          python3 tests/test_management_performance.py
+          python3 tests/test_management_hardware_lifecycle.py
+          python3 tests/test_local_firmware_package.py
+          python3 tests/test_control_center_translation.py
+          python3 tests/test_image_refresh.py
+          python3 tests/test_desktop_profiles.py
+          python3 security/audit-source.py
+          for suite in desktop config config_tui firstboot setup_tui fix02 inventory control_center_policy branding bootloader spi_approval; do
+            python3 "tests/test_$suite.py"
+          done
+          for file in desktop/install-management.sh desktop/install-control-center.sh desktop/apply-desktop desktop/install-desktop scripts/package-management.sh; do
+            bash -n "$file"
+          done
+      - name: Assemble and verify isolated package payloads
+        run: |
+          set -euo pipefail
+          bash scripts/package-management.sh stage "$RUNNER_TEMP/opiarch-packages"
+          management="$RUNNER_TEMP/opiarch-packages/opiarch-management"
+          gui="$RUNNER_TEMP/opiarch-packages/opiarch-control-center"
+          test -x "$management/usr/bin/opiarchctl"
+          test -x "$management/usr/bin/opiarch-config"
+          test -x "$gui/usr/bin/opiarch-control-center"
+          test ! -e "$management/usr/bin/opiarch-control-center"
+          test ! -e "$gui/usr/bin/opiarchctl"
+          cmp branding/logo.svg "$gui/usr/share/icons/hicolor/scalable/apps/org.opiarch.ControlCenter.svg"
+          PYTHONPATH="$management/usr/lib/opiarch" python3 -m management.cli --json modules |
+            jq -e '.ok and .schema_version == 1 and (.data.modules | length == 13)'
+          ! grep -Eq '^depends=.*(gtk4|libadwaita|python-gobject)' packaging/opiarch-management/PKGBUILD
+      - name: Real isolated Pacman migration with signed test packages
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends pacman-package-manager libarchive-tools
+          if [[ "${{ steps.refresh.outputs.touch_update }}" == true ]]; then
+            sudo /usr/bin/python3 tests/test_management_migration.py --sign -v -k opi015_touch_upgrade
+          else
+            sudo /usr/bin/python3 tests/test_management_migration.py --sign -v
+          fi
+      - name: Verify signed repository generations on an isolated Pacman root
+        if: steps.refresh.outputs.repository == 'true' || github.ref_name == 'main'
+        run: |
+          sudo apt-get install -y --no-install-recommends makepkg
+          python3 tests/test_management_updates.py
+          sudo /usr/bin/python3 tests/test_management_repository.py --sign -v
+      - name: Verify offline recovery on disposable filesystems
+        if: github.ref_name == 'codex/opi-013' || steps.refresh.outputs.recovery == 'true'
+        run: |
+          sudo apt-get install -y --no-install-recommends btrfs-progs dosfstools
+          sudo env OPIARCH_TEST_BTRFS=1 python3 tests/test_management_snapshots.py -v
+      - name: Verify encrypted backup, isolated SFTP and recovery image
+        if: steps.refresh.outputs.backup == 'true' || github.ref_name == 'main'
+        run: |
+          sudo apt-get install -y --no-install-recommends btrfs-progs dosfstools gdisk rsync openssh-server bzip2
+          mkdir -p "$RUNNER_TEMP/alpha-tools"
+          with_sha="$RUNNER_TEMP/alpha-tools/restic.bz2"
+          curl --fail --silent --show-error --location --retry 2 --max-time 180 \
+            https://github.com/restic/restic/releases/download/v0.20.0/restic_0.20.0_linux_amd64.bz2 -o "$with_sha"
+          printf '%s  %s\n' 0ccd9fa7885074a24603b051e01bf9bd8b5e45d6a1791e9d9887e9e9372107f7 "$with_sha" | sha256sum -c -
+          bunzip2 -c "$with_sha" > "$RUNNER_TEMP/alpha-tools/restic"
+          chmod 755 "$RUNNER_TEMP/alpha-tools/restic"
+          sudo install -d -m 755 /run/sshd
+          sudo env OPIARCH_TEST_RESTIC="$RUNNER_TEMP/alpha-tools/restic" OPIARCH_TEST_BACKUP_SFTP=1 \
+            /usr/bin/python3 tests/test_management_backup.py -v
+          sudo env PATH="$RUNNER_TEMP/alpha-tools:/usr/bin:/bin:/usr/sbin:/sbin" GITHUB_ACTIONS=true \
+            bash installer/test-managed-storage.sh --backup
+      - name: Verify the storage installer on disposable loop images
+        if: steps.refresh.outputs.storage_installer == 'true'
+        run: |
+          sudo apt-get install -y --no-install-recommends btrfs-progs dosfstools gdisk rsync
+          sudo env GITHUB_ACTIONS=true bash installer/test-managed-storage.sh
+      - name: GTK4 and Libadwaita smoke in English and Russian
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 gir1.2-nm-1.0 dialog xvfb xauth dbus
+          export PYTHONPATH="$PWD/desktop"
+          export OPIARCH_TEST_MANAGEMENT=1
+          export GTK_A11Y=none
+          OPIARCH_REQUIRE_DESKTOP_TESTS=1 /usr/bin/python3 tests/test_hardware_integration.py -v
+          for lang in en ru; do
+            OPIARCH_TEST_LANGUAGE="$lang" xvfb-run -a dbus-run-session -- /usr/bin/python3 tests/test_control_center_gtk.py
+          done
+      - name: Build compact Touch update
+        if: steps.refresh.outputs.touch_update == 'true'
+        run: |
+          sudo apt-get install -y --no-install-recommends makepkg fakeroot zstd
+          bash scripts/build-touch-update.sh "$RUNNER_TEMP/opiarch-touch-update"
+      - name: Publish Touch update for owner signing
+        if: steps.refresh.outputs.touch_update == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: opiarch-touch-update-${{ github.sha }}
+          path: ${{ runner.temp }}/opiarch-touch-update/
+          retention-days: 30
+          if-no-files-found: error
+      - name: Prepare repository indices for the image package delta
+        if: steps.refresh.outputs.needed == 'true' || github.event_name == 'workflow_dispatch'
+        run: |
+          python3 tests/test_image_refresh.py
+          python3 tests/test_rootfs_cleanup.py
+          python3 tests/test_management_updates.py
+          bash installer/check-desktop-packages.sh --sync-only desktop-package-resolution
+          if ! curl --fail --silent --show-error --location --max-time 30 \
+              https://security.archlinux.org/all.json -o desktop-package-resolution/advisories.json ||
+            ! jq -e 'type == "array" and length > 0' desktop-package-resolution/advisories.json >/dev/null; then
+            rm -f desktop-package-resolution/advisories.json
+            printf '%s\n' 'Advisory feed unavailable. Manual review remains open.' >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Preserve the exact resolution and repository snapshot
+        if: steps.refresh.outputs.needed == 'true' || github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: desktop-package-resolution-${{ github.sha }}
+          path: desktop-package-resolution/
+          retention-days: 30
+          if-no-files-found: error
+  engineering:
+    needs: management
+    if: needs.management.outputs.refresh == 'true'
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/image-refresh.yml

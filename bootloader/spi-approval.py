@@ -79,20 +79,39 @@ def scan(raw):
             "warning": "Heuristic only: aligned offsets and listed sizes; no match does not prove absence. No variable values or private hashes emitted."}
 
 
-def template(audit, metadata, raw):
+def validate_capture(metadata, raw, target=None):
     if len(raw) != CAPACITY:
         raise ValueError("expected whole NOR backup")
     original = hashlib.sha256(raw).hexdigest()
-    target = audit["target"]
+    if target is None:
+        target = metadata["target"]
     expected = {"board": "Orange Pi 3B v2.1", "device": "mtd0", "name": "spi4.0", "type": "nor",
                 "size": CAPACITY, "erasesize": ERASE, "offset": None,
                 "sysfs": "/sys/devices/platform/fe300000.spi/spi_master/spi4/spi4.0/mtd/mtd0"}
-    if set(target) != set(expected) | {"dev"} or any(target[k] != v for k,v in expected.items()) or not re.fullmatch(r"90:\d+", target["dev"]):
+    if (set(target) != set(expected) | {"dev"}
+            or any(type(target[k]) is not type(v) or target[k] != v for k,v in expected.items())
+            or target["dev"] != "90:0"):
         raise ValueError("unqualified target")
-    if (metadata.get("schema") != 1 or metadata.get("target") != target or
-        metadata.get("file") != "spi-backup.bin" or metadata.get("bytes") != CAPACITY or
-        metadata.get("sha256") != original):
+    if (type(metadata.get("schema")) is not int or metadata["schema"] != 1
+        or metadata.get("target") != target or metadata.get("file") != "spi-backup.bin"
+        or type(metadata.get("bytes")) is not int or metadata["bytes"] != CAPACITY
+        or metadata.get("sha256") != original):
         raise ValueError("backup metadata mismatch")
+    return target, original
+
+
+def unsigned_approval(target, original, operation, before, desired, extent, qualification):
+    return {"schema": 3, "purpose": "first-write" if qualification else "production",
+            "target": target, "board_id": None, "original_sha256": original,
+            "candidate_sha256": CANDIDATE, "recovery_version": RECOVERY,
+            "operation": operation, "before_sha256": before, "desired_sha256": desired,
+            "erase_start": 0, "erase_extent": extent,
+            "id": None, "expires_at": None, "clock": None,
+            "layout_reviewed": False, "offboard_backup_verified": False}
+
+
+def template(audit, metadata, raw, *, qualification=False):
+    target, original = validate_capture(metadata, raw, audit["target"])
     candidate = audit["layout"]["candidate"]
     plan = audit["plan"]
     if (audit["layout"].get("structure") != "pass" or candidate.get("sha256") != CANDIDATE or
@@ -100,12 +119,35 @@ def template(audit, metadata, raw):
         plan.get("before_sha256") != original or plan.get("erase_start") != 0 or
         plan.get("erase_extent") != EXTENT or audit.get("backup_matches_current") is not True):
         raise ValueError("audit does not bind exact candidate/current backup")
-    return {"schema": 2, "target": target, "board_id": None, "original_sha256": original,
-            "candidate_sha256": CANDIDATE, "recovery_version": RECOVERY,
-            "operation": "update", "before_sha256": original,
-            "desired_sha256": plan["desired_sha256"], "erase_start": 0, "erase_extent": EXTENT,
-            "id": None, "expires_at": None,
-            "layout_reviewed": False, "offboard_backup_verified": False}
+    desired = plan.get("desired_sha256")
+    if not isinstance(desired, str) or not re.fullmatch(r"[a-f0-9]{64}", desired):
+        raise ValueError("invalid desired digest")
+    if qualification and desired == original:
+        raise ValueError("first-write qualification cannot be a no-op")
+    return unsigned_approval(target, original, "update", original, desired, EXTENT, qualification)
+
+
+def restore_template(metadata, raw, current_metadata, current, *, qualification=False):
+    """Derive both hashes from separate complete captures; never access hardware."""
+    target, original = validate_capture(metadata, raw)
+    _, before = validate_capture(current_metadata, current, target)
+    if qualification and (current == raw or current[EXTENT:] != raw[EXTENT:]):
+        raise ValueError("first-write restore is a no-op or changes outside the approved envelope")
+    return unsigned_approval(target, original, "restore", before, original,
+                             EXTENT if qualification else CAPACITY, qualification)
+
+
+def read_json(path, limit):
+    def pairs(items):
+        result = dict(items)
+        if len(result) != len(items):
+            raise ValueError("duplicate JSON field")
+        return result
+    return json.loads(read_regular(path, limit), object_pairs_hook=pairs)
+
+
+def read_capture(path):
+    return read_json(path / "backup.json", 65536), read_regular(path / "spi-backup.bin", CAPACITY)
 
 
 def main():
@@ -117,14 +159,25 @@ def main():
     t.add_argument("audit", type=Path)
     t.add_argument("backup", type=Path)
     t.add_argument("output", type=Path)
+    t.add_argument("--qualification", action="store_true")
+    r = sub.add_parser("restore-template", help="unsigned restore template from original and current full captures")
+    r.add_argument("backup", type=Path)
+    r.add_argument("current", type=Path)
+    r.add_argument("output", type=Path)
+    r.add_argument("--qualification", action="store_true")
     a = parser.parse_args()
     try:
         if a.command == "scan":
             print(json.dumps(scan(read_regular(a.raw, CAPACITY)), indent=2))
         else:
-            result = template(json.loads(read_regular(a.audit, 1024*1024)),
-                              json.loads(read_regular(a.backup / "backup.json", 65536)),
-                              read_regular(a.backup / "spi-backup.bin", CAPACITY))
+            metadata, raw = read_capture(a.backup)
+            if a.command == "template":
+                result = template(read_json(a.audit, 1024*1024), metadata, raw,
+                                  qualification=a.qualification)
+            else:
+                current_metadata, current = read_capture(a.current)
+                result = restore_template(metadata, raw, current_metadata, current,
+                                          qualification=a.qualification)
             fd = os.open(a.output, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600)
             with os.fdopen(fd, "w") as out:
                 json.dump(result, out, indent=2)

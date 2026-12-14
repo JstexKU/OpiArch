@@ -11,9 +11,14 @@ class PolicyTests(unittest.TestCase):
     def test_distinct_admin_actions(self):
         root = ET.parse(ROOT / "desktop/org.opiarch.desktop.policy").getroot()
         actions = {a.attrib["id"]: a for a in root.findall("action")}
-        self.assertEqual(set(actions), {"org.opiarch.desktop.apply", "org.opiarch.desktop.install"})
-        for suffix, executable in (("apply", "apply-desktop"), ("install", "install-desktop")):
-            action = actions["org.opiarch.desktop." + suffix]
+        expected = {"desktop.apply": "apply-desktop", "desktop.install": "install-desktop",
+                    "updates.apply": "apply-updates", "updates.repository": "apply-repository", "snapshots.manage": "manage-snapshots", "backup.manage": "manage-backup",
+                    "performance.apply": "apply-performance", "regional.sync-rtc": "sync-rtc",
+                    "appearance.boot-edid": "manage-boot-edid",
+                    "storage.prepare-image": "manage-install"}
+        self.assertEqual(set(actions), {"org.opiarch." + action for action in expected})
+        for suffix, executable in expected.items():
+            action = actions["org.opiarch." + suffix]
             self.assertEqual(action.findtext("defaults/allow_any"), "no")
             self.assertEqual(action.findtext("defaults/allow_inactive"), "no")
             self.assertEqual(action.findtext("defaults/allow_active"), "auth_admin")

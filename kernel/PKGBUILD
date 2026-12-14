@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 pkgname=linux-opiarch
 pkgver=7.3.8
-pkgrel=1
+pkgrel=2
 pkgdesc='Experimental Orange Pi 3B v2.1 Linux kernel'
 arch=('aarch64')
 url='https://github.com/JstexKU/OpiArch'
@@ -13,7 +13,7 @@ backup=('etc/mkinitcpio.d/linux-opiarch.preset')
 source=("https://cdn.kernel.org/pub/linux/kernel/v7.x/linux-$pkgver.tar.xz"
         'config-final' 'rockchip-pcie-fix.patch' 'linux-opiarch.preset')
 sha256sums=('92e118f37ec9971bb20f91144cc5907fac4af7899f60109681ce2462e0e22eec'
-            'af377402b6fb4e2c2b8fbfb4e2bee28c24accb21527e86a265ea22c757bcdf9c'
+            '27870916c8f40d7c9e30dd70ae36bffe957d329a525b4381d373c662f9d12bb9'
             '697a6fc0b1086aaede1ebd091e9308a4c92ac72b2153096738a6fc11a64405e3'
             'ee770e04456f21d1c9c45b7a091055d1fe47231f28730a9b84eb83587bfb5b36')
 prepare() {
@@ -25,6 +25,7 @@ prepare() {
         export KBUILD_BUILD_TIMESTAMP="$(date -u -d "@$SOURCE_DATE_EPOCH" '+%Y-%m-%d %H:%M:%S UTC')"
     fi
     make ARCH=arm64 olddefconfig
+    grep -Fx 'CONFIG_NVMEM_ROCKCHIP_OTP=m' .config
     test "$(make -s ARCH=arm64 kernelrelease)" = "$pkgver-opiarch-pciefix"
 }
 build() {

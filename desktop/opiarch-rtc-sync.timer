@@ -1,0 +1,9 @@
+[Unit]
+Description=Check the RK808 clock after boot and while running
+
+[Timer]
+OnBootSec=2min
+OnUnitInactiveSec=15min
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,7 @@
+[Unit]
+Description=Save synchronized system time to the RK808 clock
+After=systemd-timesyncd.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/opiarch/sync-rtc --automatic

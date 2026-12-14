@@ -1,0 +1,25 @@
+#!/usr/bin/python -I
+# SPDX-License-Identifier: GPL-3.0-only
+import base64
+import binascii
+import json
+import sys
+
+sys.path.insert(0, "/usr/lib/opiarch")
+from management import boot_edid
+from management.core import Error
+
+try:
+    if len(sys.argv) != 5:
+        raise Error("INVALID_ARGUMENT")
+    action, device, payload, token = sys.argv[1:]
+    if len(payload) > 5464 or (action, device, payload) != ("clear", "-", "-") and (
+            action != "set" or not boot_edid.edid.CONNECTOR.fullmatch(device) or payload == "-"):
+        raise Error("INVALID_ARGUMENT")
+    data = base64.b64decode(payload, validate=True) if action == "set" else None
+    result = boot_edid.run(action, None if device == "-" else device, data, None if token == "-" else token)
+    print("OPIARCH_RESULT " + json.dumps(result))
+except Error as exc:
+    sys.exit("OPIARCH_ERROR " + (exc.reason or exc.code))
+except (OSError, ValueError, KeyError, binascii.Error):
+    sys.exit("OPIARCH_ERROR EDID_BUILD")
