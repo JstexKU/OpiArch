@@ -1,0 +1,65 @@
+{
+  "stage-inputs": {
+    "id": 16776056793,
+    "run": 49329240759,
+    "commit": "c6183f2ed1e1df7a863d3985e593b06790910754",
+    "sha256": "e42896f2724854469cacb9729938b6ff272369218256ddc1fd4a0299b9b9a7ff",
+    "size": 16788563
+  },
+  "review": {
+    "id": 16789095310,
+    "run": 49344378355,
+    "commit": "00bd657fbe45858583029b6bc04f94638cf84443",
+    "sha256": "c0549af57588ea331e0fd4237e315776da992ecc6fa22d01d7b83971dc3241ea",
+    "size": 33511
+  },
+  "libraw": {
+    "id": 16786365078,
+    "run": 49341534122,
+    "commit": "919d10d2dbaf29e434260af630045448cd68bee1",
+    "sha256": "c534dbfff0b4abd3882fec914bb341060e9b7358ddc46351ee2fd95b883f70c0",
+    "size": 19179291
+  },
+  "ghostscript": {
+    "id": 16785112136,
+    "run": 49341534122,
+    "commit": "919d10d2dbaf29e434260af630045448cd68bee1",
+    "sha256": "91789fbe7adf570097317d2bea78a5422d22c0dc19a68ea138a7bfade3eb5946",
+    "size": 92656887
+  },
+  "ijs": {
+    "id": 16785021481,
+    "run": 49341534122,
+    "commit": "919d10d2dbaf29e434260af630045448cd68bee1",
+    "sha256": "1ea2ce76ac3e0a1159a4a7eefaf7c7ce973ebd625d4d5a97402d994f44c54069",
+    "size": 396990
+  },
+  "gsfonts": {
+    "id": 16784737111,
+    "run": 49341534122,
+    "commit": "919d10d2dbaf29e434260af630045448cd68bee1",
+    "sha256": "5fc7d542e65e98eab052dc45facd2c49a0bbf1285ab7ee6db745d033792104ef",
+    "size": 13129795
+  },
+  "newt": {
+    "id": 16799208047,
+    "run": 49371320711,
+    "commit": "10415ac8cca312ea2e73190128acd91df99f9630",
+    "sha256": "07854fd09bd010ef64fcefa0ab3984afbe06321a163df98dd202beae6f9f5afb",
+    "size": 487263
+  },
+  "touch": {
+    "id": 16804177128,
+    "run": 49381072884,
+    "commit": "195c602c28be56ed743111ee35768700505544bd",
+    "sha256": "a6d07d9bce8935d6279d669eeb026d98276ccd29352281b29ed83fe6bf083f89",
+    "size": 2537928
+  },
+  "base": {
+    "id": 16802239357,
+    "run": 49381072884,
+    "commit": "195c602c28be56ed743111ee35768700505544bd",
+    "sha256": "3f5773ef1f8d24872a2a427950b84855ba318670a85ce49c08e09732c4f99541",
+    "size": 1651758
+  }
+}

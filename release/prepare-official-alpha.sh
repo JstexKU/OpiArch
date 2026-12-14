@@ -24,6 +24,7 @@ fetch() {
 }
 mkdir "$work/verified-opi-025"
 bash release/check-opi-025-inputs.sh "$work/verified-opi-025"
+bash release/fetch-alpha-final-replacements.sh "$work/verified-opi-025"
 bash release/check-pinned-management.sh "$work/management"
 management_commit=$(jq -er .management.commit "$inputs")
 management_package="$work/management/opiarch-management-0.1.0-17-any.pkg.tar.zst"

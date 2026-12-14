@@ -46,16 +46,23 @@ class PolicyTests(unittest.TestCase):
 
     def test_final_delta(self):
         before = {"linux-aarch64": "7.3.8-1", "linux-opiarch": "7.3.8-2",
-                  "libfdk-aac": "old", "wget": "old", "libpipewire": "old", "other": "1"}
+                  "libfdk-aac": "old", "wget": "old", "libpipewire": "old",
+                  "libnewt": "0.52.25-2", "libxml2": "2.15.4-1", "other": "1"}
         selected, after = final.expected_inventory(before, "base")
-        self.assertEqual(selected, {"wget", "libpipewire"})
+        self.assertEqual(selected, {"wget", "libpipewire", "libnewt"})
         self.assertEqual(after, {"linux-opiarch": "7.3.8-2", "wget": "1.25.0-6.1",
-                                 "libpipewire": "1:1.6.12-1.1", "other": "1"})
-        selected, after = final.expected_inventory(before, "touch")
+                                 "libpipewire": "1:1.6.12-1.1", "libnewt": "0.52.25-2.1",
+                                 "libxml2": "2.15.4-1", "other": "1"})
+        touch = before | {n: "old" for n in final.VERSIONS if n not in before}
+        selected, after = final.expected_inventory(touch, "touch")
         self.assertEqual(selected, set(final.VERSIONS))
-        self.assertEqual(after, {"linux-opiarch": "7.3.8-2", "other": "1"} | final.VERSIONS)
+        self.assertEqual(after, {"linux-opiarch": "7.3.8-2", "libxml2": "2.15.4-1", "other": "1"} | final.VERSIONS)
         with self.assertRaises(ValueError):
             final.expected_inventory({}, "base")
+        with self.assertRaises(ValueError):
+            final.expected_inventory(touch, "base")
+        with self.assertRaises(ValueError):
+            final.expected_inventory(before | {"libxml2": "unknown"}, "base")
 
 
 if __name__ == "__main__":

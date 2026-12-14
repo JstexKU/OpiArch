@@ -252,7 +252,7 @@ git -c safe.directory="$repo" rev-parse HEAD > "$output/git-commit.txt"
 if [[ "$mode" == engineering ]]; then
     printf 'Firmware input: %s\n' "${OPIARCH_IMAGE_VISIBILITY:-public}" > "$output/STATUS.txt"
     if [[ "${OPIARCH_OFFICIAL_ALPHA:-}" == true ]]; then
-        printf '%s\n' 'Official Alpha candidate from main. Owner signing and public release are pending. CI checked the file, installed inventory and loop expansion. Public SPI writes are disabled.' >> "$output/STATUS.txt"
+        printf '%s\n' 'Alpha release candidate (see git-commit.txt for exact source). Owner signing and public release are pending. CI checked the file, installed inventory and loop expansion. Public SPI writes are disabled.' >> "$output/STATUS.txt"
     else
         printf '%s\n' 'Unsigned PR #11 engineering image. CI file checks and loop expansion only. Physical acceptance of this image and migration remain pending. Reference-board FW-01–FW-06 recorded separately; both public SPI write gates closed.' >> "$output/STATUS.txt"
     fi

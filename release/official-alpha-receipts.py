@@ -103,6 +103,10 @@ def prepare(evidence, testing, compact, sources, output):
     third_party_names = {"third-party/wget-1.25.0-6.1-aarch64.pkg.tar.zst"} | {
         f"third-party/{name}-1-1.6.12-1.1-aarch64.pkg.tar.zst" for name in
         ("alsa-card-profiles", "libpipewire", "pipewire", "pipewire-audio", "pipewire-pulse")}
+    extra_versions = {"libnewt": "0.52.25-2.1", "ghostscript": "10.08.0-1.1",
+                      "ijs": "0.35-7.1", "gsfonts": "20200910-6.1", "libraw": "0.22.3-1.1"}
+    third_party_names |= {f"third-party/{name}-{version}-{'any' if name == 'gsfonts' else 'aarch64'}.pkg.tar.zst"
+                          for name, version in extra_versions.items()}
     for variant in ("base", "touch"):
         folder = evidence / f"official-image-receipt-{variant}"
         receipt = read(folder / "receipt.json")
@@ -128,6 +132,11 @@ def prepare(evidence, testing, compact, sources, output):
         for name in ("alsa-card-profiles", "libpipewire", "pipewire", "pipewire-audio", "pipewire-pulse"):
             if (variant == "touch" or name in inventory) and inventory.get(name) != "1:1.6.12-1.1":
                 raise ValueError(f"Incorrect PipeWire version: {variant}: {name}")
+        if inventory.get("libxml2") != "2.15.4-1" or inventory.get("libnewt") != extra_versions["libnewt"]:
+            raise ValueError(f"Incorrect baseline library version: {variant}")
+        for name in extra_versions.keys() - {"libnewt"}:
+            if (variant == "touch" and inventory.get(name) != extra_versions[name]) or (variant == "base" and name in inventory):
+                raise ValueError(f"Incorrect Touch replacement: {variant}: {name}")
         receipt["image_sha256"] = digest(receipt["image_sha256"])
         receipt["zip_sha256"] = digest(receipt["zip_sha256"])
         images.append(receipt)

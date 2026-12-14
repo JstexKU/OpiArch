@@ -43,7 +43,9 @@ if [[ -n "$verified" ]]; then
     (cd "$verified"; sha256sum -c SHA256SUMS)
     mkdir "$out/third-party"
     for package in wget-1.25.0-6.1-aarch64.pkg.tar.zst \
-        {alsa-card-profiles,libpipewire,pipewire,pipewire-audio,pipewire-pulse}-1-1.6.12-1.1-aarch64.pkg.tar.zst; do
+        {alsa-card-profiles,libpipewire,pipewire,pipewire-audio,pipewire-pulse}-1-1.6.12-1.1-aarch64.pkg.tar.zst \
+        libnewt-0.52.25-2.1-aarch64.pkg.tar.zst ghostscript-10.08.0-1.1-aarch64.pkg.tar.zst \
+        ijs-0.35-7.1-aarch64.pkg.tar.zst gsfonts-20200910-6.1-any.pkg.tar.zst libraw-0.22.3-1.1-aarch64.pkg.tar.zst; do
         install -m644 -- "$verified/$package" "$out/third-party/$package"
     done
 fi
