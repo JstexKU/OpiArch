@@ -1,0 +1,226 @@
+package	version	arch	pkgbase	declared_license	notice_files	notice_links	corresponding_source_status	prior_signed_arm_recipe_sha256
+acl	2.4.0-1	aarch64	acl	LGPL-2.1-or-later AND GPL-2.0-or-later	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+alsa-lib	1.2.16.1-1	aarch64	alsa-lib	LGPL-2.1-or-later	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+alsa-topology-conf	1.2.5.1-4	any	alsa-topology-conf	BSD	1	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+alsa-ucm-conf	1.2.16.1-1	any	alsa-ucm-conf	BSD-3-Clause	1	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+archlinux-keyring	20261204-1	any	archlinux-keyring	GPL-3.0-or-later	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+archlinuxarm-keyring	20240419-2	any	archlinuxarm-keyring	GPL	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+attr	2.6.0-1	aarch64	attr	LGPL-2.1-or-later AND GPL-2.0-or-later	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+audit	4.2.2-1	aarch64	audit	GPL-2.0-or-later; LGPL-2.0-or-later	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+avahi	1:0.9rc5-2	aarch64	avahi	LGPL-2.1-or-later	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+base	3-3	any	base	GPL	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+bash	5.3.20-1	aarch64	bash	GPL-3.0-or-later	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+bind	9.20.31-1	aarch64	bind	MPL2	2	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+binutils	2.46+r70+g155188ea10a7-1	aarch64	binutils	GPL-2.0-or-later; GPL-3.0-or-later; LGPL-2.0-or-later; LGPL-3.0-or-later; GFDL-1.3; FSFAP	1	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+bluez	5.88-1	aarch64	bluez	GPL-2.0-only	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+bluez-utils	5.88-1	aarch64	bluez	GPL-2.0-only	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+brotli	1.2.1-1	aarch64	brotli	MIT	1	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+btrfs-progs	7.3-1	aarch64	btrfs-progs	GPL-2.0-only	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+bzip2	1.0.8-6	aarch64	bzip2	BSD	1	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+ca-certificates	20240618-1	any	ca-certificates	GPL-2.0-or-later	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+ca-certificates-mozilla	3.135-1	aarch64	nss	MPL-2.0	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+ca-certificates-utils	20240618-1	any	ca-certificates	GPL-2.0-or-later	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+coreutils	9.12-3	aarch64	coreutils	GPL-3.0-or-later; GFDL-1.3-or-later	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	87955f9cccec34954b32d0fd65bad9bc81f26c70e0d97d684ba947fec102f5a8
+cryptsetup	2.8.9-1	aarch64	cryptsetup	GPL-2.0-or-later	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+curl	8.23.0-2	aarch64	curl	curl	1	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+dbus	1.16.4-1	aarch64	dbus	AFL-2.1 OR GPL-2.0-or-later	2	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+dbus-broker	37-3	aarch64	dbus-broker	Apache-2.0	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+dbus-broker-units	37-3	aarch64	dbus-broker	Apache-2.0	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+dbus-units	37-3	aarch64	dbus-broker	CC0-1.0	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+device-mapper	2.03.44-1	aarch64	lvm2	GPL-2.0-only; LGPL-2.1-only	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+dhcpcd	10.5.3-1	aarch64	dhcpcd	BSD-2-Clause	1	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+dialog	1:1.3_20260721-1	aarch64	dialog	LGPL-2.1-or-later	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+diffutils	3.12-2	aarch64	diffutils	GPL-3.0-or-later	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+dnssec-anchors	20250524-1	any	dnssec-anchors	custom:none	1	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+dosfstools	4.2-5	aarch64	dosfstools	GPL-3.0-or-later	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+duktape	2.7.0-7	aarch64	duktape	MIT	1	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+e2fsprogs	1.47.4-1	aarch64	e2fsprogs	GPL; LGPL; MIT	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+ethtool	1:7.2-1	aarch64	ethtool	GPL-2.0-or-later	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+ex-vi-compat	3-1	any	ex-vi-compat	0BSD	1	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+expat	2.11.0-1	aarch64	expat	MIT	1	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+fakeroot	2:1.37.2-1	aarch64	fakeroot	GPL-3.0-or-later	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+fastfetch	2.72.0-1	aarch64	fastfetch	MIT	1	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+file	5.48-1	aarch64	file	BSD-2-Clause-Darwin	1	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+filesystem	2025.10.12-1	any	filesystem	0BSD	1	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+findutils	4.11.0-1	aarch64	findutils	GPL-3.0-or-later	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+gawk	5.4.1-1	aarch64	gawk	GPL-3.0-or-later	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+gcc-libs	16.1.1+r12+g301eb08fa2c5-1	aarch64	gcc	GPL-3.0-or-later WITH GCC-exception-3.1; GFDL-1.3-or-later	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+gdbm	1.26-2	aarch64	gdbm	GPL-3.0-or-later	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+gettext	1.0-2	aarch64	gettext	GFDL-1.2-only; GPL-2.0-only; GPL-2.0-or-later; LGPL-2.0-only	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+glib2	2.90.2-1	aarch64	glib2	LGPL-2.1-or-later	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+glibc	2.43+r22+g8362e8ce10b2-2	aarch64	glibc	GPL-2.0-or-later; LGPL-2.1-or-later	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+gmp	6.3.0-3	aarch64	gmp	GPL-2.0-or-later; LGPL-3.0-or-later	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+gnulib-l10n	20241231-1	any	gnulib-l10n	LGPL-2.0-or-later	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+gnupg	2.4.9-4	aarch64	gnupg	BSD-2-Clause; BSD-3-Clause; BSD-4-Clause; CC0-1.0; GPL-2.0-or-later; GPL-3.0-or-later; LGPL-2.1-or-later; LGPL-3.0-or-later OR GPL-2.0-or-later; MIT; Unicode-TOU	5	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+gnutls	3.8.14-1	aarch64	gnutls	GPL-3.0-or-later AND LGPL-2.1-or-later	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+gpgme	2.3.1-1	aarch64	gpgme	GPL-2.0-or-later; LGPL-2.0-or-later; LGPL-2.1-or-later; MIT	1	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+gpm	1.20.7.r38.ge82d1a6-7	aarch64	gpm	GPL	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+gptfdisk	1.0.10-2	aarch64	gptfdisk	GPL2	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+grep	3.12-2	aarch64	grep	GPL3	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+gzip	1.15-1	aarch64	gzip	GPL-3.0-or-later	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+hwdata	0.412-1	any	hwdata	GPL-2.0-or-later	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+iana-etc	20260617-1	any	iana-etc	custom:none	1	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+icu	78.3-1	aarch64	icu	LicenseRef-Unicode-3.0; BSD-2-Clause; BSD-3-Clause; NAIST-2003	1	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+iproute2	7.3.0-1	aarch64	iproute2	GPL-2.0-or-later	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+iptables	1:1.8.13-1	aarch64	iptables	GPL-2.0-only	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+iputils	20250605-1	aarch64	iputils	BSD-3-Clause; GPL-2.0-or-later	1	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+iw	6.17-1	aarch64	iw	GPL	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+jansson	2.15.1-1	aarch64	jansson	MIT	1	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+jemalloc	1:5.4.0-1	aarch64	jemalloc	BSD-2-Clause	1	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+json-c	0.19-1	aarch64	json-c	MIT	1	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+kbd	2.10.0-1	aarch64	kbd	GPL-2.0-or-later	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+keyutils	1.6.3-4	aarch64	keyutils	GPL-2.0-or-later; LGPL-2.1-or-later	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+kitty-terminfo	0.51.1-1	aarch64	kitty	GPL-3.0-only	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+kmod	34.4-1	aarch64	kmod	LGPL-2.1-or-later; GPL-2.0-or-later	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+krb5	1.22.2-2	aarch64	krb5	custom	1	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+leancrypto	1.9.1-1	aarch64	leancrypto	GPL-2.0-or-later; LicenseRef-BSDvariant; LicenseRef-leancrypto	3	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+libarchive	3.8.11-2	aarch64	libarchive	BSD-2-Clause; BSD-4-Clause-UC; Apache-2.0 OR CC0-1.0 OR OpenSSL	2	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+libasan	16.1.1+r12+g301eb08fa2c5-1	aarch64	gcc	GPL-3.0-or-later WITH GCC-exception-3.1; GFDL-1.3-or-later	1	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+libassuan	3.0.0-1	aarch64	libassuan	FSFULLR; GPL-2.0-or-later; LGPL-2.1-or-later	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+libatomic	16.1.1+r12+g301eb08fa2c5-1	aarch64	gcc	GPL-3.0-or-later WITH GCC-exception-3.1; GFDL-1.3-or-later	1	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+libbpf	1.8.0-1	aarch64	libbpf	LGPL-2.1-only OR BSD-2-Clause	1	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+libcap	2.78-1	aarch64	libcap	BSD-3-Clause OR GPL-2.0-only	1	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+libcap-ng	1.0-1	aarch64	libcap-ng	GPL-2.0-or-later; LGPL-2.1-or-later	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+libdaemon	0.14-6	aarch64	libdaemon	LGPL	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+libedit	20260512_3.1-1	aarch64	libedit	BSD-3-Clause	1	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+libelf	0.197-1	aarch64	elfutils	GPL-2.0-or-later OR LGPL-3.0-or-later	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+libevent	2.1.13-3	aarch64	libevent	BSD-3-Clause-Modification	1	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+libffi	3.8.3-1	aarch64	libffi	MIT	1	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+libgcc	16.1.1+r12+g301eb08fa2c5-1	aarch64	gcc	GPL-3.0-or-later WITH GCC-exception-3.1; GFDL-1.3-or-later	1	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+libgcrypt	1.12.4-1	aarch64	libgcrypt	BSD-3-Clause; BSD-3-Clause OR GPL-2.0-only; GPL-2.0-or-later; LGPL-2.0-or-later; LGPL-2.1-or-later; X11; LicenseRef-scancode-public-domain; LicenseRef-OCB1	2	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+libgfortran	16.1.1+r12+g301eb08fa2c5-1	aarch64	gcc	GPL-3.0-or-later WITH GCC-exception-3.1; GFDL-1.3-or-later	1	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+libgomp	16.1.1+r12+g301eb08fa2c5-1	aarch64	gcc	GPL-3.0-or-later WITH GCC-exception-3.1; GFDL-1.3-or-later	1	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+libgpg-error	1.61-1	aarch64	libgpg-error	LGPL-2.1-or-later; BSD-3-Clause OR LGPL-2.1-or-later; FSFULLR; GPL-2.0-or-later	2	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+libidn2	2.3.8-1	aarch64	libidn2	GPL2; LGPL3	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+libksba	1.8.1-1	aarch64	libksba	GPL-2.0-only; GPL-3.0-only; LGPL-3.0-only	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+libldap	2.7.2-3	aarch64	openldap	OLDAP-2.8	1	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+liblsan	16.1.1+r12+g301eb08fa2c5-1	aarch64	gcc	GPL-3.0-or-later WITH GCC-exception-3.1; GFDL-1.3-or-later	1	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+libmakepkg-dropins	20-2	any	libmakepkg-dropins	GPL-2.0-or-later	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+libmaxminddb	1.14.1-1	aarch64	libmaxminddb	Apache-2.0	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+libmm-glib	1.24.2-2	aarch64	modemmanager	LGPL-2.1-or-later	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+libmnl	1.0.5-2	aarch64	libmnl	LGPL2.1	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+libndp	1.9-1	aarch64	libndp	LGPL-2.1-or-later	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+libnetfilter_conntrack	1.1.1-1	aarch64	libnetfilter_conntrack	GPL-2.0-or-later	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+libnewt	0.52.25-2	aarch64	libnewt	GPL-2.0-only	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+libnfnetlink	1.0.2-2	aarch64	libnfnetlink	GPL	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+libnftnl	1.3.2-1	aarch64	libnftnl	GPL-2.0-or-later	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+libnghttp2	1.71.0-1	aarch64	libnghttp2	MIT	1	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+libnghttp3	1.19.0-1	aarch64	libnghttp3	MIT	1	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+libngtcp2	1.26.0-2	aarch64	libngtcp2	MIT	1	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+libnl	3.12.0-1	aarch64	libnl	LGPL-2.1-only	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+libnm	1.58.1-3	aarch64	networkmanager	LGPL-2.1-or-later	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+libnsl	2.0.1-2	aarch64	libnsl	LGPL-2.1-only	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+libobjc	16.1.1+r12+g301eb08fa2c5-1	aarch64	gcc	GPL-3.0-or-later WITH GCC-exception-3.1; GFDL-1.3-or-later	1	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+libp11-kit	0.26.6-1	aarch64	p11-kit	BSD-3-Clause	1	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+libpcap	1.11.1-1	aarch64	libpcap	BSD-3-Clause	1	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+libpgm	5.3.128-4	aarch64	libpgm	LGPL-2.1-or-later	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+libpsl	0.21.5-2	aarch64	libpsl	MIT	1	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+libquadmath	16.1.1+r12+g301eb08fa2c5-1	aarch64	gcc	GPL-3.0-or-later WITH GCC-exception-3.1; GFDL-1.3-or-later	1	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+libsasl	2.1.28-6	aarch64	libsasl	BSD-3-Clause-Attribution	1	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+libseccomp	2.6.2-1	aarch64	libseccomp	LGPL-2.1-only	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+libsecret	0.21.8.2-1	aarch64	libsecret	LGPL-2.1-or-later	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+libsodium	1.0.22-1	aarch64	libsodium	custom:ISC	1	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+libssh2	1.11.1-8	aarch64	libssh2	BSD-3-Clause	1	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+libstdc++	16.1.1+r12+g301eb08fa2c5-1	aarch64	gcc	GPL-3.0-or-later WITH GCC-exception-3.1; GFDL-1.3-or-later	1	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+libsysprof-capture	51.0-1	aarch64	sysprof	BSD-2-Clause-Patent	1	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+libtasn1	4.21.0-1	aarch64	libtasn1	GPL-3.0-or-later; LGPL-2.1-or-later; GFDL-1.3-or-later	1	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+libteam	1.32-3	aarch64	libteam	LGPL-2.1-or-later	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+libtirpc	1.3.8-1	aarch64	libtirpc	SISSL; BSD-3-Clause	1	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+libtsan	16.1.1+r12+g301eb08fa2c5-1	aarch64	gcc	GPL-3.0-or-later WITH GCC-exception-3.1; GFDL-1.3-or-later	1	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+libubsan	16.1.1+r12+g301eb08fa2c5-1	aarch64	gcc	GPL-3.0-or-later WITH GCC-exception-3.1; GFDL-1.3-or-later	1	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+libunistring	1.5-1	aarch64	libunistring	GPL-2.0-or-later; LGPL-3.0-or-later	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+liburcu	0.15.7-1	aarch64	liburcu	LGPL2.1	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+libusb	1.0.30-1	aarch64	libusb	LGPL-2.1-or-later	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+libuv	1.53.0-1	aarch64	libuv	MIT; BSD-2-Clause; ISC; CC-BY-4.0	3	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+libverto	0.3.2-6	aarch64	libverto	MIT	1	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+libxcrypt	4.5.2-1	aarch64	libxcrypt	LGPL	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+libxml2	2.15.4-1	aarch64	libxml2	MIT	1	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	6c7363e509f2825f3d21c3d32ead3c00225513e10ef3528ec1e1023ba05eebf9
+licenses	20240728-1	any	licenses	LicenseRef-None	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+linux-aarch64	7.3.8-1	aarch64	linux-aarch64	GPL-2.0-only	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	e6354e5c9ff17a86e42eb22a504825f2371351f616ea58d6785f2f1b07989cd2
+linux-api-headers	7.3-1	aarch64	linux-api-headers	GPL-2.0-only	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+linux-firmware	20261124-1	any	linux-firmware	CC0-1.0	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	7c0a4f10fc6468ae6cbd8571bd4955fb7998f93c400414c7b87c8442c336028a
+linux-firmware-amd	20261124-1	any	linux-firmware	LicenseRef-WHENCE; LicenseRef-amd	3	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+linux-firmware-amdgpu	20261124-1	any	linux-firmware	LicenseRef-WHENCE; LicenseRef-amdgpu; MIT	2	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+linux-firmware-atheros	20261124-1	any	linux-firmware	LicenseRef-WHENCE; GPL-2.0-only; LicenseRef-atheros	7	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+linux-firmware-broadcom	20261124-1	any	linux-firmware	LicenseRef-WHENCE; LicenseRef-broadcom	5	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+linux-firmware-cirrus	20261124-1	any	linux-firmware	LicenseRef-WHENCE; LicenseRef-cirrus	1	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+linux-firmware-intel	20261124-1	any	linux-firmware	LicenseRef-WHENCE; Apache-2.0; GPL-2.0-only; LicenseRef-intel	20	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+linux-firmware-mediatek	20261124-1	any	linux-firmware	LicenseRef-WHENCE; LicenseRef-mediatek	3	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+linux-firmware-nvidia	20261124-1	any	linux-firmware	LicenseRef-WHENCE; LicenseRef-nvidia	1	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+linux-firmware-other	20261124-1	any	linux-firmware	LicenseRef-WHENCE	128	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+linux-firmware-radeon	20261124-1	any	linux-firmware	LicenseRef-WHENCE; LicenseRef-radeon	1	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+linux-firmware-realtek	20261124-1	any	linux-firmware	LicenseRef-WHENCE; LicenseRef-realtek	1	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+linux-firmware-ti	20261124-1	any	linux-firmware	LicenseRef-WHENCE; GPL-2.0-or-later; LicenseRef-ti	3	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+linux-firmware-whence	20261124-1	any	linux-firmware	LicenseRef-WHENCE	1	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+linux-opiarch	7.3.8-2	aarch64	linux-opiarch	GPL-2.0-only	0	0	OPIARCH_SOURCE_BUNDLE	-
+lmdb	0.9.35-1	aarch64	lmdb	custom:OpenLDAP	1	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+lz4	1:1.11.1-1	aarch64	lz4	GPL-2.0-or-later	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+lzo	2.10-5	aarch64	lzo	GPL	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+mkinitcpio	42.2-1	any	mkinitcpio	GPL-2.0-only	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+mkinitcpio-busybox	1.36.1-1	aarch64	mkinitcpio-busybox	GPL	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+mobile-broadband-provider-info	20261111-1	any	mobile-broadband-provider-info	CC-PDDC	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+mpdecimal	4.0.1-3	aarch64	mpdecimal	BSD-2-Clause	1	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+mpfr	4.2.2-1	aarch64	mpfr	GPL-3.0-or-later; LGPL-3.0-or-later	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+nano	9.3-1	aarch64	nano	GPL-3.0-or-later	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+ncurses	6.6-2	aarch64	ncurses	MIT-open-group	1	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+net-tools	2.10-3	aarch64	net-tools	GPL2	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+netctl	1.29-2	any	netctl	GPL	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+nettle	4.0-1	aarch64	nettle	LGPL-3.0-or-later OR GPL-2.0-or-later	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+networkmanager	1.58.1-3	aarch64	networkmanager	LGPL-2.1-or-later; GPL-2.0-or-later	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+nftables	1:1.1.7-3	aarch64	nftables	GPL-2.0-only	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+npth	1.8-1	aarch64	npth	LGPL-2.1-or-later	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+nspr	4.41-1	aarch64	nspr	MPL-2.0	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+nss	3.135-1	aarch64	nss	MPL-2.0	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+openssh	10.6p2-1	aarch64	openssh	0BSD; BSD-2-Clause; BSD-3-Clause; ISC; LicenseRef-Public-Domain; MIT	11	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+openssl-3	3.5.10-1	aarch64	openssl-3	Apache-2.0	1	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+openssl	4.1.1-1	aarch64	openssl	Apache-2.0	1	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	90fc1e65b4c9875217eba6d170269071cea9d97f076b547fe1b47acfb420e96c
+opiarch-branding	0.1.0-8	any	opiarch-branding	GPL-3.0-only	0	0	OPIARCH_SOURCE_BUNDLE	-
+opiarch-kernel-hooks	1-1	any	opiarch-kernel-hooks	GPL-3.0-only	0	0	OPIARCH_SOURCE_BUNDLE	-
+opiarch-management	0.1.0-15	any	opiarch-management	GPL-3.0-only	0	0	OPIARCH_SOURCE_BUNDLE	-
+p11-kit	0.26.6-1	aarch64	p11-kit	BSD-3-Clause	1	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+pacman	7.1.0.r9.g54d9411-4	aarch64	pacman	GPL-2.0-or-later	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+pacman-contrib	1.13.1-1	aarch64	pacman-contrib	GPL-2.0-or-later	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+pacman-mirrorlist	20261124-2	any	pacman-mirrorlist	GPL	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+pam	1.7.3-1	aarch64	pam	GPL-2.0-only	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	f02c32bbfcd84b585866e7c6cf0f6720a112d4d05c7894343886f9c9c89fd706
+pambase	20260616-1	any	pambase	GPL-3.0-or-later	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+pciutils	3.15.0-1	aarch64	pciutils	GPL-2.0-only	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+pcre	8.45-5	aarch64	pcre	BSD	1	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+pcre2	10.49-1	aarch64	pcre2	BSD-2-Clause; BSD-3-Clause WITH PCRE2-exception	3	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+pcsclite	2.5.5-1	aarch64	pcsclite	BSD-3-Clause; GPL-3.0-or-later; BSD-2-Clause; 0BSD	4	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+pinentry	1.3.3-1	aarch64	pinentry	GPL	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+polkit	128-1	aarch64	polkit	LGPL-2.0-or-later	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+popt	1.19-2	aarch64	popt	custom	1	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+procps-ng	4.0.7-1	aarch64	procps-ng	GPL; LGPL	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+psmisc	23.7-2	aarch64	psmisc	GPL	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+python	3.14.10-1	aarch64	python	PSF-2.0	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+readline	8.3.6-1	aarch64	readline	GPL-3.0-or-later	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+restic	0.20.0-1	aarch64	restic	BSD	1	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+rsync	3.5.2-3	aarch64	rsync	GPL-3.0-or-later	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+sed	4.10-2	aarch64	sed	GPL-3.0-or-later	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+shadow	4.20.4.arch1-1	aarch64	shadow	0BSD; BSD-3-Clause	2	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+slang	2.3.3-4	aarch64	slang	GPL-2.0-or-later	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+sqlite	3.54.1-1	aarch64	sqlite	LicenseRef-Sqlite	1	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+sudo	1.9.17.p2-7	aarch64	sudo	custom	1	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+systemd	262.2-1	aarch64	systemd	LGPL-2.1-or-later; CC0-1.0; GPL-2.0-or-later; MIT-0	0	1	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	1fdef4dea8020dc112cc141d79248060b1d38a3c8c56c68661c233e182eb3ce0
+systemd-libs	262.2-1	aarch64	systemd	LGPL-2.1-or-later; CC0-1.0; GPL-2.0-or-later WITH Linux-syscall-note	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+systemd-resolvconf	262.2-1	aarch64	systemd	LGPL-2.1-or-later	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+systemd-sysvcompat	262.2-1	aarch64	systemd	LGPL-2.1-or-later	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+tar	1.35-5	aarch64	tar	GPL-3.0-or-later	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+tpm2-tss	4.2.2s-2	aarch64	tpm2-tss	BSD-2-Clause	1	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+tzdata	2026f-1	aarch64	tzdata	LicenseRef-tz	1	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+uboot-opiarch	2026.01-3	aarch64	uboot-opiarch	GPL-2.0-or-later; GPL-3.0-only; LicenseRef-Rockchip	2	0	OPIARCH_SOURCE_BUNDLE	-
+util-linux	2.42.4-1	aarch64	util-linux	BSD-2-Clause; BSD-3-Clause; BSD-4-Clause-UC; GPL-2.0-only; GPL-2.0-or-later; GPL-3.0-or-later; ISC; LGPL-2.1-or-later; LicenseRef-PublicDomain	5	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+util-linux-libs	2.42.4-1	aarch64	util-linux	BSD-2-Clause; BSD-3-Clause; BSD-4-Clause-UC; GPL-2.0-only; GPL-2.0-or-later; GPL-3.0-or-later; ISC; LGPL-2.1-or-later; LicenseRef-PublicDomain	5	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+vim	9.2.1453-1	aarch64	vim	custom:vim	1	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+vim-runtime	9.2.1453-1	aarch64	vim	custom:vim	0	1	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+wget	1.25.0-6	aarch64	wget	GPL-3.0-or-later	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	2ac62d9ef32800fcd878792ed0d06f9d369825855f164680b360b2ad1ad24abb
+which	2.25-1	aarch64	which	GPL-3.0-or-later	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+wireless-regdb	2026.09.03-1	any	wireless-regdb	LicenseRef-custom	1	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+wpa_supplicant	2:2.12-2	aarch64	wpa_supplicant	BSD-3-Clause	1	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+xxhash	0.8.4-1	aarch64	xxhash	GPL2; BSD	1	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+xz	5.8.5-1	aarch64	xz	GPL-2.0-or-later AND 0BSD AND LicenseRef-Public-Domain AND LGPL-2.1-or-later	0	3	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+yyjson	0.13.0-1	aarch64	yyjson	MIT	1	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+zeromq	4.3.5-3	aarch64	zeromq	MPL-2.0	0	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+zlib	1:1.4-1	aarch64	zlib	Zlib	1	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+zram-generator	1.2.1-1	aarch64	zram-generator	MIT	1	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-
+zstd	1.6.0-1	aarch64	zstd	BSD-3-Clause; GPL-2.0-only	1	0	THIRD_PARTY_SOURCE_OR_LICENSE_REVIEW_PENDING	-

@@ -1,0 +1,39 @@
+{
+  "candidate": "5118c496971f502f8b980fc108834b0ec5dea9c9",
+  "run": 49195947381,
+  "release_kit": 16710890964,
+  "variants": {
+    "base": {
+      "inventory": 225,
+      "opiarch": 5,
+      "packages_without_own_notice_directory": 120,
+      "notice_regular_files": 409,
+      "notice_links": 5,
+      "advisory_rows": 10,
+      "advisory_groups": 7,
+      "files": {
+        "inventory-audit.json": "3d6f44180615ed9e8de30a1f874df27c06c08129671f113c084fc1c6d2ee0018",
+        "installed-license-notices.tar.gz": "ecd4e04184705710a196bc78e190563c17d781ff8802ed40098174376ff859c6",
+        "advisory-screen.json": "20f10a634d76d835fe84739f7279486c11340ee908be313f3384dcec6c4adc75",
+        "packages.txt": "f67f7000922eb93db9bbeacd365c9adbb63d4598819ef502334af692db26def0"
+      }
+    },
+    "touch": {
+      "inventory": 674,
+      "opiarch": 6,
+      "packages_without_own_notice_directory": 373,
+      "notice_regular_files": 664,
+      "notice_links": 5,
+      "advisory_rows": 18,
+      "advisory_groups": 15,
+      "files": {
+        "inventory-audit.json": "318c0dd03b695783966ab43b7e078895e2e92257f1f167c22a6f679ef1a9f05d",
+        "installed-license-notices.tar.gz": "62e9d7e56897a99719022a9c5cd05202be121091bf67e83be7670b269fcd47ad",
+        "advisory-screen.json": "b0e62dfe3220e77462680c33d9c205becbb9811869e9187b0865e7487ea17f84",
+        "packages.txt": "57c72e5a4a177776d39fd3b656d089a09a924cdf5a923d1805ba4bc2f058fde2"
+      }
+    }
+  },
+  "rockchip_notice_sha256": "0b37e1522c36cf4579c45dfb138798c3cb5665fcf6302b95377179fbed38e35c",
+  "fdk_aac_notice_sha256": "95ec80da40b4af12ad4c4f3158c9cfb80f2479f3246e4260cb600827cc8c7836"
+}
