@@ -33,3 +33,9 @@ The ARM history reconciliation recovered no additional exact recipes: 189 packag
 Сбор исходных материалов завершён, но соответствие историческим ARM-бинарникам и лицензионные обязательства остаются открытыми. Вместо повторения поиска готовим локальную резервную копию на накопителе владельца. CI проверяет доступность всех закреплённых артефактов и формирует манифест; сами 13+ ГиБ повторно в CI не копируются. Команда выше скачивает и проверяет архивы на машине владельца, сохраняет файлы без перезаписи отличающихся данных и поддерживает повторный запуск. Не публиковать резервную копию автоматически.
 
 Обращение к разработчикам Arch Linux ARM приведено выше как черновик: нужен официальный источник исторических рецептов, патчей и механизма подготовки сборок. Оно не отправляется автоматически. Состояние 189/153/47/2 не является подтверждением соответствия исходников и не означает необходимость пересобрать 342 пакета. Для Libxml2 пять ранее известных CVE остаются открытыми; повторная сборка того же патча не решает проблему. Интеграция Newt и финальные образы остаются отдельными этапами.
+
+## Accepted backup plan — CI 49380141389
+
+Artifact 16803342616 (ZIP SHA256 583a7dac5ce6e32c180c0a426a1dbbbe3b29b65a8db0323139f3b45c6e7e466b) contains the checked manifest for 342 source archives, notice/inventory files and evidence, across 38 pinned artifacts. Total asset bytes: 14,873,748,073. Source extraction, resume, corruption rejection and path rejection passed. This verifies the backup mechanism and artifact availability, not that a local backup has actually been made. Preserve on an owner-controlled filesystem before expiration. No source release was published.
+
+CI 49380141389: манифест принят, 342 архива исходников, 38 закреплённых артефактов, суммарный размер файлов 14 873 748 073 байт. Резервная копия на диске владельца пока не подтверждена. Публикация не выполнялась.

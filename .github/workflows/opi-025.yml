@@ -1,4 +1,4 @@
-name: OPI-026 candidate source preservation plan
+name: OPI-027 integrate verified Newt replacement
 on:
   push:
     branches: [opi-025]
@@ -6,76 +6,128 @@ permissions:
   contents: read
   actions: read
 jobs:
-  preservation:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
+  integrate:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [base, touch]
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - name: Prepare pinned backup manifest
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          mkdir pinned
-          while IFS=$'\t' read -r label id run commit digest; do
-            [[ "$digest" =~ ^[a-f0-9]{64}$ && "$commit" =~ ^[a-f0-9]{40}$ ]]
-            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id" |
-              jq -e --arg digest "sha256:$digest" --argjson run "$run" --arg commit "$commit" \
-                '.digest==$digest and .workflow_run.id==$run and .workflow_run.head_sha==$commit and (.expired|not)'
-            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "pinned/$label.zip"
-            printf '%s  %s\n' "$digest" "pinned/$label.zip" | sha256sum -c -
-          done < <(jq -r 'to_entries[]|[.key,.value.id,.value.run,.value.commit,.value.sha256]|@tsv' release/license-review/source-receipts/storage-pins.json)
-          python3 release/license-review/prepare-source-backup.py plan pinned backup-plan
-          (cd backup-plan; sha256sum -c SHA256SUMS)
-      - name: Verify artifact availability without downloading bulk archives
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          while IFS=$'\t' read -r id run commit digest size; do
-            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id" |
-              jq -e --arg digest "sha256:$digest" --argjson run "$run" --arg commit "$commit" --argjson size "$size" \
-              '.digest==$digest and .workflow_run.id==$run and .workflow_run.head_sha==$commit and .size_in_bytes==$size and (.expired|not)'
-          done < <(jq -r '[.assets[].artifact]|unique_by(.id)[]|[.id,.run,.commit,.sha256,.size]|@tsv' backup-plan/backup-manifest.json)
-      - name: Exercise actual extraction and fail-closed resume
-        run: |
-          set -euo pipefail
-          python3 - <<'PY'
-          import importlib.util, json, tempfile, zipfile
-          from pathlib import Path
-          spec=importlib.util.spec_from_file_location("backup","release/license-review/prepare-source-backup.py")
-          m=importlib.util.module_from_spec(spec)
-          spec.loader.exec_module(m)
-          data=json.loads(Path("backup-plan/backup-manifest.json").read_text())
-          row,=[r for r in data["assets"] if r["kind"]=="REPLACEMENT_SOURCE_PAIR_PENDING_INTEGRATION"]
-          with tempfile.TemporaryDirectory() as t, m.open_zip(Path("pinned/newt.zip"),row["artifact"]) as z:
-              out=Path(t)
-              m.materialize(z,row,out)
-              m.materialize(z,row,out)
-              p=out/row["name"]
-              assert m.sha(p)==row["sha256"]
-              p.write_bytes(b"corruption fixture")
-              try:
-                  m.materialize(z,row,out)
-              except ValueError:
-                  pass
-              else:
-                  raise AssertionError("corrupt existing file accepted")
-              assert p.read_bytes()==b"corruption fixture"
-              try:
-                  m.materialize(z,{**row,"name":"../escape"},out)
-              except AssertionError:
-                  pass
-              else:
-                  raise AssertionError("unsafe asset path accepted")
-          print("Source extraction, resume, corruption rejection, path rejection: PASS")
-          PY
-          cat backup-plan/STATUS.json >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          name: opi-026-candidate-backup-plan-${{ github.sha }}
-          path: backup-plan/
+          ref: c6183f2ed1e1df7a863d3985e593b06790910754
+          path: accepted-stage
+          persist-credentials: false
+      - name: Install staging tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends btrfs-progs rsync zstd libcap2-bin unzip makepkg pacman-package-manager libarchive-tools jq
+      - name: Fetch exact accepted stage and candidate artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VARIANT: ${{ matrix.variant }}
+        run: |
+          set -euo pipefail
+          mkdir pinned integration-output
+          while read -r name id run commit digest; do
+            case "$name" in
+              base|touch) [[ "$name" == "$VARIANT" ]] || continue ;;
+              review|ghostscript|ijs|gsfonts|libraw) [[ "$VARIANT" == touch ]] || continue ;;
+            esac
+            [[ "$id" =~ ^[0-9]+$ && "$run" =~ ^[0-9]+$ && "$commit" =~ ^[0-9a-f]{40}$ && "$digest" =~ ^[0-9a-f]{64}$ ]] || {
+              echo "Invalid pin format: $name" >&2; exit 1;
+            }
+            echo "Checking pinned artifact: $name ($id), run $run"
+            # Resolve provenance from the workflow run and its artifact listing.
+            # The single-artifact endpoint returned false for the first pin.
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" > "pinned/$name-run.json"
+            jq -e --argjson run "$run" --arg commit "$commit" \
+              '.id == $run and .head_sha == $commit and .status == "completed"' "pinned/$name-run.json"
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/artifacts?per_page=100" > "pinned/$name-artifacts.json"
+            jq -e --argjson id "$id" --arg digest "sha256:$digest" --argjson run "$run" --arg commit "$commit" \
+              '[.artifacts[] | select(.id == $id)] | if length != 1 then error("Pinned artifact absent or duplicated") else .[0] end | {id,name,digest,expired,workflow_run} | debug | .digest == $digest and .workflow_run.id == $run and .workflow_run.head_sha == $commit and (.expired|not)' "pinned/$name-artifacts.json"
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "pinned/$name.zip"
+            printf '%s  %s\n' "$digest" "pinned/$name.zip" | sha256sum -c -
+            unzip -q "pinned/$name.zip" -d "pinned/$name"
+          done <<'PINS'
+          touch 16776377056 49329240759 c6183f2ed1e1df7a863d3985e593b06790910754 9e776a6cd9fab8072c19c6afb5adf5ce1dcadc032dede3035c22d5a5f12f5d3c
+          stage-inputs 16776056793 49329240759 c6183f2ed1e1df7a863d3985e593b06790910754 e42896f2724854469cacb9729938b6ff272369218256ddc1fd4a0299b9b9a7ff
+          base 16775193747 49329240759 c6183f2ed1e1df7a863d3985e593b06790910754 25a9cd476a323b84c8f3dd5d9da95609213310bc982d7c5a059d6dcece4c378c
+          review 16789095310 49344378355 00bd657fbe45858583029b6bc04f94638cf84443 c0549af57588ea331e0fd4237e315776da992ecc6fa22d01d7b83971dc3241ea
+          libraw 16786365078 49341534122 919d10d2dbaf29e434260af630045448cd68bee1 c534dbfff0b4abd3882fec914bb341060e9b7358ddc46351ee2fd95b883f70c0
+          ghostscript 16785112136 49341534122 919d10d2dbaf29e434260af630045448cd68bee1 91789fbe7adf570097317d2bea78a5422d22c0dc19a68ea138a7bfade3eb5946
+          ijs 16785021481 49341534122 919d10d2dbaf29e434260af630045448cd68bee1 1ea2ce76ac3e0a1159a4a7eefaf7c7ce973ebd625d4d5a97402d994f44c54069
+          gsfonts 16784737111 49341534122 919d10d2dbaf29e434260af630045448cd68bee1 5fc7d542e65e98eab052dc45facd2c49a0bbf1285ab7ee6db745d033792104ef
+          integration 16786134380 49347358480 97dc666026005402df2069122b4fb8c55cb05da3 d24261edf7260ca2fb4f8071cdf9a90b12f250734282436fca39e0835581a280
+          newt 16799208047 49371320711 10415ac8cca312ea2e73190128acd91df99f9630 07854fd09bd010ef64fcefa0ab3984afbe06321a163df98dd202beae6f9f5afb
+          PINS
+          mv pinned/stage-inputs/{engineering-packages,desktop-package-resolution} accepted-stage/
+          (cd "pinned/$VARIANT/stage-output"; sha256sum -c SHA256SUMS)
+          grep -Fx 'libnewt 0.52.25-2' "pinned/$VARIANT/stage-output/packages.txt"
+          cd accepted-stage
+          id=$(jq -er --arg v "$VARIANT" '.variants[$v].artifact_id' installer/engineering-refresh-inputs.json)
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$RUNNER_TEMP/source.zip"
+          bash installer/unpack-engineering-input.sh "$VARIANT" "$RUNNER_TEMP/source.zip" sd-input
+          rm "$RUNNER_TEMP/source.zip"
+      - name: Sign only verified candidate bytes with disposable integration key
+        env:
+          VARIANT: ${{ matrix.variant }}
+        run: |
+          set -euo pipefail
+          mkdir priority-packages
+          export GNUPGHOME=$(mktemp -d)
+          chmod 700 "$GNUPGHOME"
+          trap 'gpgconf --kill all || true; rm -rf "$GNUPGHOME"' EXIT
+          gpg --batch --pinentry-mode loopback --passphrase '' --quick-generate-key \
+            'OpiArch disposable priority integration <integration@example.invalid>' ed25519 sign 1d
+          gpg --batch --export > priority-packages/priority-pubkey.gpg
+          prior=()
+          if [[ "$VARIANT" == touch ]]; then prior=(ghostscript ijs gsfonts libraw); fi
+          for name in "${prior[@]}"; do
+            result="pinned/$name/result"
+            receipt="pinned/review/$name"
+            jq -e --arg name "$name" '.name == $name and .build_artifact_verified and .recipe_matches_buildinfo and .metadata_check_passed and (.release_approved == false)' "$receipt/STATUS.json"
+            files=("$result/$name-"*.pkg.tar.zst)
+            test "${#files[@]}" = 1
+            package="${files[0]}"
+            test -f "$package"
+            filename="${package##*/}"
+            digest=$(awk -v filename="$filename" '{n=split($2,p,"/"); if(p[n]==filename)print $1}' "$receipt/accepted-files.sha256")
+            [[ "$digest" =~ ^[a-f0-9]{64}$ ]]
+            printf '%s  %s\n' "$digest" "$package" | sha256sum -c -
+            install -m644 "$package" "priority-packages/$filename"
+            gpg --batch --detach-sign "priority-packages/$filename"
+          done
+          result=pinned/newt/result
+          (cd "$result"; sha256sum -c SHA256SUMS)
+          jq -e '.name=="libnewt" and .version=="0.52.25-2.1" and .source_pair_verified and .metadata_check_passed and .runtime_smoke_passed and (.release_approved==false)' "$result/STATUS.json"
+          package="$result/libnewt-0.52.25-2.1-aarch64.pkg.tar.zst"
+          test -s "$package"
+          install -m644 "$package" priority-packages/
+          gpg --batch --detach-sign "priority-packages/libnewt-0.52.25-2.1-aarch64.pkg.tar.zst"
+          (cd priority-packages; sha256sum -- * > SHA256SUMS; sha256sum -c SHA256SUMS)
+      - name: Integrate Newt inside temporary root
+        env:
+          VARIANT: ${{ matrix.variant }}
+        run: |
+          set -euo pipefail
+          bash -n installer/check-newt-integration.sh
+          sudo env GITHUB_ACTIONS=true bash installer/check-newt-integration.sh \
+            "$VARIANT" accepted-stage "pinned/$VARIANT/stage-output" pinned/integration/integration-output priority-packages integration-output 2>&1 | tee integration.log
+          jq -e '.runtime_smoke_passed and .boot_unchanged and (.release_approved == false)' integration-output/STATUS.json
+          test ! -d sd-output
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: opi-027-newt-integration-${{ matrix.variant }}-${{ github.sha }}
+          path: |
+            integration-output/
+            integration.log
+            pinned/*-run.json
+            pinned/*-artifacts.json
           retention-days: 90
-          if-no-files-found: error
+          if-no-files-found: warn
