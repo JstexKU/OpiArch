@@ -58,3 +58,9 @@ The archived IJS 0.35 README and library source headers state MIT terms, while t
 ## Русский — сборка кандидатов из имеющихся исходников
 
 CI 49340285446: совпали 1422 экспортируемых символа libxml2; точные исходные ARM-рецепты пяти компонентов не найдены. Вместо повторного поиска новый CI собирает только Ghostscript 10.08.0-1.1, IJS 0.35-7.1, gsfonts 20200910-6.1 и LibRaw 0.22.3-1.1 из закреплённых архивов. Для IJS обнаружено расхождение MIT-уведомлений в оригинальном исходном коде и метки AGPL в рецепте: сохраняем уведомления, не меняем метку без полноценной проверки. Для остальных сохраняем реальные исходные тексты лицензий. Проверяются зависимости, метаданные, архитектура и наличие ELF SONAME; полного набора тестов upstream эти рецепты не предоставляют. Успех CI не разрешает публикацию: ещё нужна проверка совместимости и интеграции новых пакетов и закрытие остальных лицензионных обязательств. Libxml2, ядро, U-Boot, Management, Wget и PipeWire не пересобираются. Физические накопители и официальные образы не изменяются.
+
+## CI 49341534122 — existing binaries, no rebuild
+
+Ghostscript, gsfonts and LibRaw passed all candidate build gates. IJS compiled and created both the binary and corresponding-source archive, preserved all six MIT notices and matched original package metadata; the final SONAME pattern was incorrect (libijs-0.35.so, not libijs.so.*). The new workflow pins and verifies all four existing artifacts, checks the archived recipe against BUILDINFO and rechecks IJS ELF SONAME and notices directly. It does not rebuild or promote any package. Runtime integration and full source/notice review remain open.
+
+CI 49341534122: Ghostscript, gsfonts и LibRaw прошли сборку. IJS также собран и упакован, но проверка SONAME ожидала неверный шаблон. Исправлена проверка libijs-0.35.so; новый CI использует четыре уже полученных артефакта без пересборки. Приёмка интеграции и закрытие всех лицензионных обязательств пока не выполнены.

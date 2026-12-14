@@ -105,7 +105,7 @@ while IFS= read -r -d '' file; do
 done < <(find "$work/payload/usr" -type f -print0)
 case "$component" in
     ghostscript) grep -Eq 'SONAME.*\[libgs[.]so[.]' "$out/elf-dynamic.txt"; test -x "$work/payload/usr/bin/gs" ;;
-    ijs) grep -Eq 'SONAME.*\[libijs[.]so[.]' "$out/elf-dynamic.txt" ;;
+    ijs) grep -Eq 'SONAME.*\[libijs-0[.]35[.]so\]' "$out/elf-dynamic.txt" ;;
     libraw) grep -Eq 'SONAME.*\[libraw[.]so[.]' "$out/elf-dynamic.txt"; grep -Eq 'SONAME.*\[libraw_r[.]so[.]' "$out/elf-dynamic.txt" ;;
     gsfonts) grep -Eq '^usr/share/fonts/gsfonts/.*[.]otf$' "$out/files.txt" ;;
 esac

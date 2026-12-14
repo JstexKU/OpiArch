@@ -1,4 +1,4 @@
-name: OPI-025 priority corresponding-source package candidates
+name: OPI-025 verify archived priority candidates
 on:
   push:
     branches: [opi-025]
@@ -6,83 +6,39 @@ permissions:
   contents: read
   actions: read
 jobs:
-  candidate:
-    if: github.repository == 'JstexKU/OpiArch'
-    runs-on: ubuntu-24.04-arm
-    timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        component: [ghostscript, ijs, gsfonts, libraw]
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - name: Fetch accepted source archives and signed-package metadata
+      - name: Verify existing packages and source archives without rebuilding
         env:
           GH_TOKEN: ${{ github.token }}
-          COMPONENT: ${{ matrix.component }}
         run: |
           set -euo pipefail
-          mkdir pinned
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libarchive-tools binutils jq
+          mkdir pinned review
           while read -r name id digest; do
             gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id" |
-              jq -e --arg digest "sha256:$digest" '.digest == $digest and .workflow_run.id == 49332693947 and .workflow_run.head_sha == "496f0c4a7c8751ea0438719cd0b1d2c4c76ceec1" and (.expired|not)'
+              jq -e --arg digest "sha256:$digest" '.digest == $digest and .workflow_run.id == 49341534122 and .workflow_run.head_sha == "919d10d2dbaf29e434260af630045448cd68bee1" and (.expired|not)'
             gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "pinned/$name.zip"
             printf '%s  %s\n' "$digest" "pinned/$name.zip" | sha256sum -c -
+            unzip -q "pinned/$name.zip" -d "pinned/$name"
+            mkdir "review/$name"
+            bash release/verify-priority-candidate.sh "$name" "pinned/$name/result" "review/$name"
           done <<'PINS'
-          sourceballs 16779691366 1af8458406fe11416b48b60efdd157ebc8db7dd0013c3af2ecb2ff90fc6f9c55
-          sources 16776839250 c0a2c732655658d0c76daaebe57f7a0dcdd99069ea218054eca9a90bd9bf7c71
+          ghostscript 16785112136 91789fbe7adf570097317d2bea78a5422d22c0dc19a68ea138a7bfade3eb5946
+          gsfonts 16784737111 5fc7d542e65e98eab052dc45facd2c49a0bbf1285ab7ee6db745d033792104ef
+          libraw 16786365078 c534dbfff0b4abd3882fec914bb341060e9b7358ddc46351ee2fd95b883f70c0
+          ijs 16785021481 1ea2ce76ac3e0a1159a4a7eefaf7c7ce973ebd625d4d5a97402d994f44c54069
           PINS
-          unzip -q pinned/sourceballs.zip "$COMPONENT/*" -d pinned/sourceballs
-          unzip -q pinned/sources.zip "$COMPONENT/*" -d pinned/sources
-          (cd "pinned/sourceballs/$COMPONENT"; sha256sum -c SHA256SUMS)
-          grep -Fx SOURCE_ARCHIVE_OBTAINED_REVIEW_REQUIRED "pinned/sourceballs/$COMPONENT/status.txt"
-      - name: Import signature-verified Arch Linux ARM
-        run: |
-          set -euo pipefail
-          export GNUPGHOME=$(mktemp -d)
-          key=68B3537F39A313B3E574D06777193F152BDBE6A6
-          gpg --batch --keyserver hkps://keyserver.ubuntu.com --recv-keys "$key"
-          bundle="$RUNNER_TEMP/ArchLinuxARM-aarch64-latest.tar.gz"
-          source=
-          for mirror in https://mirror.ufscar.br/archlinux-arm https://mirror.math.princeton.edu/pub/archlinuxarm; do
-            source="$mirror/os/${bundle##*/}"
-            if curl -fsSL --retry 2 --max-time 240 --proto '=https' --proto-redir '=https' "$source.sig" -o "$bundle.sig" &&
-               curl -fsSL --retry 2 --max-time 240 --proto '=https' --proto-redir '=https' "$source" -o "$bundle"; then break; fi
-            source=
-          done
-          test -n "$source"
-          gpg --batch --status-fd 1 --verify "$bundle.sig" "$bundle" > "$RUNNER_TEMP/rootfs-signature.txt"
-          awk -v fp="$key" '$1=="[GNUPG:]" && $2=="VALIDSIG" && ($3==fp || $NF==fp) {ok=1} END {exit !ok}' "$RUNNER_TEMP/rootfs-signature.txt"
-          docker import --platform linux/arm64 "$bundle" opiarch-source:ci
-      - name: Build only the selected candidate from archived sources
-        env:
-          COMPONENT: ${{ matrix.component }}
-        run: |
-          set -euo pipefail
-          bash -n packaging/alpha-final/build-priority-candidate.sh
-          mkdir result
-          docker run --rm --platform linux/arm64 -e COMPONENT \
-            -v "$PWD/pinned/sourceballs:/sourceballs:ro" \
-            -v "$PWD/pinned/sources:/prior:ro" \
-            -v "$PWD/packaging/alpha-final/build-priority-candidate.sh:/build.sh:ro" \
-            -v "$PWD/result:/out" opiarch-source:ci bash -euc '
-              pacman-key --init
-              pacman-key --populate archlinuxarm
-              pacman -Syu --disable-sandbox-filesystem --noconfirm --needed --ignore linux-aarch64 base-devel git jq zstd python
-              printf "\nPKGEXT=.pkg.tar.zst\n" >> /etc/makepkg.conf
-              useradd --create-home builder
-              bash /build.sh "$COMPONENT" /sourceballs /prior /out
-            ' 2>&1 | tee candidate.log
-          cat result/STATUS.json >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: opi-025-${{ matrix.component }}-candidate-${{ github.sha }}
-          path: |
-            result/
-            candidate.log
+          name: opi-025-priority-review-${{ github.sha }}
+          path: review/
           retention-days: 90
-          compression-level: 0
           if-no-files-found: warn
