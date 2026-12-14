@@ -73,8 +73,19 @@ PY
 cp PKGBUILD "$out/PKGBUILD"
 chown -R builder:builder "$work/recipe" "$out"
 runuser -u builder -- makepkg --printsrcinfo > "$out/SRCINFO"
-mapfile -t dependencies < <(awk '$1 ~ /^(depends|makedepends|checkdepends)(_(aarch64))?$/ {print $3}' "$out/SRCINFO" | sort -u | grep -v '^libicuuc[.]so$')
+# SRCINFO may contain empty array declarations; never forward empty arguments.
+awk '$1 ~ /^(depends|makedepends|checkdepends)(_(aarch64))?$/ && $2 == "=" && NF >= 3 && length($3) {print $3}' "$out/SRCINFO" \
+    | sort -u | sed '/^libicuuc[.]so$/d' > "$out/build-dependencies.txt"
+mapfile -t dependencies < "$out/build-dependencies.txt"
+test "${#dependencies[@]}" -gt 0
+printf 'Build dependency: %s\n' "${dependencies[@]}"
 pacman -S --disable-sandbox-filesystem --noconfirm --needed "${dependencies[@]}"
+# Retrieve only fingerprints explicitly pinned in the upstream recipe.
+awk '$1 == "validpgpkeys" && $2 == "=" && NF == 3 {print $3}' "$out/SRCINFO" | sort -u > "$out/source-key-fingerprints.txt"
+while IFS= read -r key; do
+    [[ "$key" =~ ^[a-fA-F0-9]{40}$ ]]
+    runuser -u builder -- gpg --batch --keyserver hkps://keyserver.ubuntu.com --recv-keys "$key"
+done < "$out/source-key-fingerprints.txt"
 # Preserve the upstream recipe's existing integrity checks and check() function.
 runuser -u builder -- env PKGDEST="$out" SRCPKGDEST="$out" makepkg --cleanbuild --noconfirm
 runuser -u builder -- env PKGDEST="$out" SRCPKGDEST="$out" makepkg --allsource --noconfirm
