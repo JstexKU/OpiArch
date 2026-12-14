@@ -1,4 +1,4 @@
-name: OPI-025 libxml2 ARM64 candidate
+name: OPI-025 candidate provenance and exact ARM sources
 on:
   push:
     branches: [opi-025]
@@ -6,66 +6,48 @@ permissions:
   contents: read
   actions: read
 jobs:
-  candidate:
-    runs-on: ubuntu-24.04-arm
-    timeout-minutes: 45
+  provenance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - name: Obtain the verified versioned recipe
+      - name: Verify archived candidates and previous evidence
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          id=16776839250
-          digest=c0a2c732655658d0c76daaebe57f7a0dcdd99069ea218054eca9a90bd9bf7c71
-          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id" |
-            jq -e --arg digest "sha256:$digest" '.digest == $digest and .workflow_run.id == 49332693947 and .workflow_run.head_sha == "496f0c4a7c8751ea0438719cd0b1d2c4c76ceec1" and (.expired|not)'
-          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$RUNNER_TEMP/source-candidates.zip"
-          printf '%s  %s\n' "$digest" "$RUNNER_TEMP/source-candidates.zip" | sha256sum -c -
-          unzip -q "$RUNNER_TEMP/source-candidates.zip" 'libxml2/*' -d source-candidates
-      - name: Import signature-verified Arch Linux ARM
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libarchive-tools binutils jq
+          mkdir pinned
+          while read -r name id digest; do
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id" |
+              jq -e --arg hash "sha256:$digest" '.digest == $hash and (.expired|not)'
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "pinned/$name.zip"
+            printf '%s  %s\n' "$digest" "pinned/$name.zip" | sha256sum -c -
+          done <<'PINS'
+          candidate 16781728702 8debf42c6563a7b2e9b0a75c7796443fc0f54227921e53e8ad73eea80cfda7c4
+          sources 16776839250 c0a2c732655658d0c76daaebe57f7a0dcdd99069ea218054eca9a90bd9bf7c71
+          prior 16196646573 12e491ed3747d5f8e1d8830d2a10a046caf878154f0bc9d2df4c63fadfeca79c
+          PINS
+          unzip -q pinned/candidate.zip -d pinned/candidate
+          unzip -q pinned/sources.zip -d pinned/sources
+      - name: Verify candidate without recompiling and compare original ELF exports
+        run: |
+          bash -n release/check-libxml2-candidate.sh
+          bash release/check-libxml2-candidate.sh pinned/candidate/result pinned/prior.zip candidate-review
+      - name: Recover exact recipes from ARM history and pinned Arch candidates
         run: |
           set -euo pipefail
-          export GNUPGHOME=$(mktemp -d)
-          key=68B3537F39A313B3E574D06777193F152BDBE6A6
-          gpg --batch --keyserver hkps://keyserver.ubuntu.com --recv-keys "$key"
-          bundle="$RUNNER_TEMP/ArchLinuxARM-aarch64-latest.tar.gz"
-          source=
-          for mirror in https://mirror.ufscar.br/archlinux-arm https://mirror.math.princeton.edu/pub/archlinuxarm; do
-            source="$mirror/os/${bundle##*/}"
-            if curl -fsSL --retry 2 --max-time 240 --proto '=https' --proto-redir '=https' "$source.sig" -o "$bundle.sig" &&
-               curl -fsSL --retry 2 --max-time 240 --proto '=https' --proto-redir '=https' "$source" -o "$bundle"; then break; fi
-            source=
-          done
-          test -n "$source"
-          gpg --batch --status-fd 1 --verify "$bundle.sig" "$bundle" > "$RUNNER_TEMP/rootfs-signature.txt"
-          awk -v fp="$key" '$1=="[GNUPG:]" && $2=="VALIDSIG" && ($3==fp || $NF==fp) {ok=1} END {exit !ok}' "$RUNNER_TEMP/rootfs-signature.txt"
-          docker import --platform linux/arm64 "$bundle" opiarch-source:ci
-      - name: Build and test isolated ARM64 candidate
-        run: |
-          set -euo pipefail
-          bash -n packaging/alpha-final/build-libxml2-candidate.sh
-          mkdir result
-          docker run --rm --platform linux/arm64 \
-            -v "$PWD/source-candidates:/inputs:ro" \
-            -v "$PWD/packaging/alpha-final/build-libxml2-candidate.sh:/build.sh:ro" \
-            -v "$PWD/result:/out" opiarch-source:ci bash -euc '
-              pacman-key --init
-              pacman-key --populate archlinuxarm
-              pacman -Syu --disable-sandbox-filesystem --noconfirm --needed --ignore linux-aarch64 base-devel git jq zstd python
-              printf "\nPKGEXT=.pkg.tar.zst\n" >> /etc/makepkg.conf
-              useradd --create-home builder
-              bash /build.sh /inputs /out
-            ' 2>&1 | tee candidate.log
+          git clone --quiet --bare --filter=blob:none https://github.com/archlinuxarm/PKGBUILDs.git arm-recipes.git
+          python3 release/license-review/recover-arm-recipes.py pinned/sources arm-recipes.git recovered-recipes
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: opi-025-libxml2-candidate-${{ github.sha }}
+          name: opi-025-provenance-${{ github.sha }}
           path: |
-            result/
-            candidate.log
+            candidate-review/
+            recovered-recipes/
           retention-days: 90
-          compression-level: 0
           if-no-files-found: warn

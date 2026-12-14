@@ -33,3 +33,13 @@ CI 49332693947 получил пять архивов исходников, но
 The complete history was obtained but the aggregate merge-base diff included unrelated upstream changes and failed application to v2.15.4 before compilation. The archived commit log identifies MR 503 head 856a4c9c400540cb03aab8edfd5881090a0e700c as a single reader per-document cleanup commit referencing issue 1163. Use only its parent-to-head change; allow a clean Git cherry-pick to the pinned base, reject conflicts and changed file-set drift, and preserve both original and resulting patch for review. This is a candidate for CVE-2026-137067/137068/137069, not evidence of remediation of the other five CVEs. Existing ABI and upstream test gates remain unchanged.
 
 CI 49334496083 остановился до компиляции: общий diff содержал посторонние изменения. Новый вариант переносит только один коммит MR 503; конфликты и изменения набора файлов блокируют сборку. Остальные пять CVE остаются открытыми.
+
+## Candidate build accepted, CI 49337037279
+
+Commit bfe879782a182c2fad0f43253d0453c6a973128b successfully built libxml2 2.15.4-1.1 for native ARM64. Meson reports 61/61 passed, zero failures; Python 3.14 bindings, SONAME libxml2.so.16, exact dependency metadata and all artifact checksums passed. Candidate artifact 16781728702, ZIP SHA256 8debf42c6563a7b2e9b0a75c7796443fc0f54227921e53e8ad73eea80cfda7c4. The original MR 503 and adapted patch and source archive are retained. This pin is for an intermediate review candidate only; it is deliberately not added to official image inputs. New CI verifies the accepted bytes and compares the original signed ELF export set if the historical archive is still available. This does not prove full ABI or vulnerability remediation.
+
+On 2026-12-14, Debian still lists CVE-2026-137072/137073/137074/137075/137082 as vulnerable. No confirmed upstream fixes for these five were found during this review. References: https://security-tracker.debian.org/tracker/source-package/libxml2 and the individual CVE records. Other advisory applicability is not waived. Do not rebuild just to repeat the same patch or call this candidate fully fixed. Publication remains blocked pending disposition and the source/notice requirements.
+
+## Русский
+
+CI 49337037279: ARM64-кандидат 2.15.4-1.1 собран, 61 тест прошёл, SONAME, зависимости, Python bindings и контрольные суммы подтверждены. Артефакт 16781728702 закреплён для промежуточной проверки, а не для официальной сборки. Следующий CI сверяет готовые байты и экспортируемые символы с исходным подписанным ARM-пакетом, если архив доступен. Пять оставшихся CVE открыты; новая пересборка без новых исправлений не требуется. Публикация не разрешена.
