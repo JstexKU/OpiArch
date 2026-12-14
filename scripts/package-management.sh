@@ -13,6 +13,7 @@ packages=(opiarch-management opiarch-control-center)
 case ${4:-both} in
     both) ;;
     opiarch-management) packages=(opiarch-management) ;;
+    opiarch-control-center) packages=(opiarch-control-center) ;;
     *) exit 2 ;;
 esac
 work=$(mktemp -d)

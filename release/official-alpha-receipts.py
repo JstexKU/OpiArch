@@ -56,6 +56,8 @@ def prepare(evidence, testing, compact, sources, output):
     reused = inputs["boot"]["packages"] | inputs["hooks"]["packages"]
     expected = TYPES.keys() - {"opiarch-firmware-ap6256"}
     newer = expected - {"linux-opiarch", "uboot-opiarch", "opiarch-kernel-hooks"}
+    management = inputs["management"]
+    reused |= management["packages"]
     rows, package_files = {}, {}
     testing_sums = manifest(testing / "SHA256SUMS")
     for package in sorted(testing.glob("*.pkg.tar.zst")):
@@ -73,6 +75,10 @@ def prepare(evidence, testing, compact, sources, output):
                "depends": sorted(meta.get("depend", [])), "type": TYPES[name],
                "private": False, "reboot": name == "linux-opiarch", "kernel_abi": None,
                "technical_acceptance": "ci", "physical_acceptance": "pending", "changelog": ""}
+        if name == "opiarch-management":
+            if management["packages"].get(package.name) != checksum:
+                raise ValueError("Management differs from the accepted ARM64 build")
+            row["original_artifact"] = {key: management[key] for key in ("artifact", "run", "commit", "zip_sha256")}
         if name not in newer:
             for origin in ("boot", "hooks"):
                 if package.name in inputs[origin]["packages"]:

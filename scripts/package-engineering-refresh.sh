@@ -5,6 +5,7 @@ set -euo pipefail
 out=$(realpath -m -- "$1")
 private=${2:-}
 verified=${3:-}
+accepted_management=${4:-}
 if [[ -n "$private" ]]; then
     test "${GITHUB_ACTIONS:-}" != true
     private=$(realpath -e -- "$private")
@@ -18,7 +19,15 @@ mkdir -m 700 "$work/gpg"
 export GNUPGHOME="$work/gpg"
 cp /etc/makepkg.conf "$work/makepkg.conf"
 printf "\nPKGEXT=.pkg.tar.zst\n" >> "$work/makepkg.conf"
-bash scripts/package-management.sh build "$out" "$work/makepkg.conf"
+if [[ -n "$accepted_management" ]]; then
+    test -n "$verified" && test -z "$private"
+    accepted_management=$(realpath -e -- "$accepted_management")
+    test "${accepted_management##*/}" = opiarch-management-0.1.0-17-any.pkg.tar.zst
+    install -m644 -- "$accepted_management" "$out/${accepted_management##*/}"
+    bash scripts/package-management.sh build "$out" "$work/makepkg.conf" opiarch-control-center
+else
+    bash scripts/package-management.sh build "$out" "$work/makepkg.conf"
+fi
 cp -r branding "$work/"
 cp packaging/opiarch-branding/PKGBUILD "$work/"
 rsvg-convert -w 72 -h 65 "$work/branding/logo.svg" -o "$work/branding/gdm/logo.png"

@@ -25,5 +25,15 @@
     "commit": "b6de7104dadb4c4704730a9fa58937b860efccbe",
     "zip_sha256": "da23a481cb4a577ec7b019e8f8a10a5c742ab22c65981e98b51507d8288cd6b5"
   },
-  "kernel_source_commit": "56cd3d7786c5356ae1e47af9f667f7299444bff5"
+  "kernel_source_commit": "56cd3d7786c5356ae1e47af9f667f7299444bff5",
+  "management": {
+    "artifact": 16768055362,
+    "run": 49315175709,
+    "commit": "f08af202d74daabf5bda4849aa3e4a2911f46af0",
+    "zip_sha256": "5e7f5dfdab84f469abf260c946cd4bc2fa5fbe9e3b44d57001114a277fcd85ab",
+    "packages": {
+      "opiarch-management-0.1.0-17-any.pkg.tar.zst": "80dec95b709d83d9399bd32b435a6cd5c7fcf4d45989bd32ab45b5e121405cd3"
+    },
+    "source_sha256": "49c8e459740b0cccaaa08400fd01be93ea078873a536f93ad2036a209d9b9f62"
+  }
 }
