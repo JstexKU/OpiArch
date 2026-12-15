@@ -14,6 +14,8 @@ install -Dm755 "$layer/apply-updates" "$root/usr/lib/opiarch/apply-updates"
 install -Dm755 "$layer/install-desktop" "$root/usr/lib/opiarch/install-desktop"
 install -Dm644 "$layer/org.opiarch.desktop.policy" "$root/usr/share/polkit-1/actions/org.opiarch.desktop.policy"
 install -Dm644 "$layer/95-opiarch-session-choices.hook" "$root/usr/share/libalpm/hooks/95-opiarch-session-choices.hook"
+install -Dm644 "$layer/80-opiarch-source.rules" "$root/usr/lib/udev/rules.d/80-opiarch-source.rules"
+install -Dm755 "$layer/source-hint" "$root/usr/lib/opiarch/source-hint"
 for file in "$layer"/management/*.py; do
     install -Dm644 "$file" "$root/usr/lib/opiarch/management/${file##*/}"
 done

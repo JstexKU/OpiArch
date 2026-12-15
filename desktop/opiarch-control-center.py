@@ -26,6 +26,12 @@ RU = {
     "Storage migration verified.": "Перенос системы проверен.",
     "Target write started": "Запись на целевой накопитель началась",
     "Diagnostic": "Диагностика", "Failed phase": "Этап сбоя", "Report path": "Путь к отчёту",
+    "Boot Manager": "Управление загрузкой",
+    "Boot from microSD": "Загрузиться с microSD",
+    "Boot from NVMe via microSD": "Загрузиться с NVMe через microSD",
+    "Prepare NVMe boot?": "Подготовить загрузку с NVMe?",
+    "Restart now?": "Перезагрузиться сейчас?",
+    "Keep the microSD inserted. All sessions will close.": "Оставьте microSD в плате. Все сеансы будут закрыты.",
     "Review signed SPI update": "Проверить подписанное обновление SPI",
     "Review signed SPI restore": "Проверить подписанное восстановление SPI",
     "Execute SPI through opiarch-config on the active text console of qualified RAM Recovery.":
@@ -1042,6 +1048,11 @@ class App(Adw.Application):
             button.set_sensitive(bool(clock.get("ntp_synchronized") and clock.get("rtc_utc") and
                                       clock.get("rtc_local") is False))
         elif name == "storage":
+            self.module_button(page, "Boot Manager", lambda: self.query(
+                ["storage", "switch-status", "--polkit"],
+                lambda data, error: self.notice(error or self.format_data(data))))
+            for medium, title in (("sd", "Boot from microSD"), ("nvme", "Boot from NVMe via microSD")):
+                self.module_button(page, title, lambda target=medium: self.switch_boot(target))
             self.module_button(page, "Migrate installed system to NVMe or eMMC", lambda: self.live_migration(page))
             self.module_button(page, "View last NVMe migration report", lambda: self.query(
                 ["storage", "live-report", "--polkit"], self.show_install_report))
@@ -1312,6 +1323,30 @@ class App(Adw.Application):
         detail = self.format_data(report)
         self.prompt(title, f"{error}\n\n{detail}" if error else detail, export, apply="Export installation report")
 
+    def switch_boot(self, medium):
+        options = ["--medium", medium, "--polkit"]
+
+        def restart():
+            try:
+                Gio.Subprocess.new(["/usr/bin/systemctl", "reboot"], Gio.SubprocessFlags.NONE)
+            except GLib.Error as exc:
+                self.notice(str(exc))
+
+        def applied(result, error):
+            if error or not result or not result.get("requires_reboot"):
+                self.notice(error or self.tr("Unavailable"))
+                return
+            self.prompt("Restart now?", "Keep the microSD inserted. All sessions will close.", restart)
+
+        def review(plan, error):
+            if not plan:
+                self.notice(error)
+                return
+            self.prompt("Boot Manager", self.format_data(plan), lambda: self.query(
+                ["storage", "switch-apply", *options, "--confirm", plan["plan_token"]], applied))
+
+        self.query(["storage", "switch-plan", *options], review)
+
     def live_migration(self, page):
         if self.busy:
             return
@@ -1352,6 +1387,10 @@ class App(Adw.Application):
                             self.operation_progress = None
                             self.set_busy(False)
                             label.set_text(tr("Storage migration failed.") if failure else tr("Storage migration verified."))
+                            if not failure and report and report.get("next_boot"):
+                                self.prompt("Prepare NVMe boot?", self.format_data(report),
+                                            lambda: self.switch_boot("nvme"))
+                                return
                             self.show_install_report(report, failure, "Storage migration failed." if failure
                                                      else "Storage migration verified.")
                         self.query(["storage", "live-apply", "--device", alias, "--confirm",

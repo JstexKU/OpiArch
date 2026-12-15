@@ -205,6 +205,27 @@ class Center:
                                      *auth, timeout=None, stages=stages)
         self.view(title, json.dumps(result, ensure_ascii=False, indent=2))
 
+        if device != "report" and result.get("next_boot") and self.ui.confirm(
+                self.tr("Prepare NVMe boot?", "Подготовить загрузку с NVMe?")):
+            self.switch_boot("nvme")
+
+    def switch_boot(self, medium=None):
+        auth = [] if os.geteuid() == 0 else ["--polkit"]
+        title = self.tr("Boot Manager", "Управление загрузкой")
+        if not medium:
+            status = self.management("storage", "switch-status", *auth)
+            self.view(title, json.dumps(status, indent=2))
+            medium = self.ui.choose(title, [("sd", "microSD"), ("nvme", "NVMe (microSD)")])
+        if medium not in ("sd", "nvme"):
+            return
+        args = ["--medium", medium, *auth]
+        plan = self.management("storage", "switch-plan", *args, timeout=None)
+        self.view(title, json.dumps(plan, indent=2))
+        if self.ui.confirm(self.tr("Change microSD boot menu?", "Изменить меню загрузки microSD?")):
+            result = self.management("storage", "switch-apply", *args, "--confirm", plan["plan_token"], timeout=None)
+            if result.get("requires_reboot"):
+                self.write("reboot")
+
     def prepare_storage_image(self):
         auth = [] if os.geteuid() == 0 else ["--polkit"]
         scenario = self.ui.choose(self.tr("Installation scenario", "Сценарий установки"), [
@@ -696,6 +717,7 @@ class Center:
             if key:
                 actions.extend(item for item in old[key] if item[0] not in move.get(key, set()))
             if module == "storage":
+                actions.append(("boot-manager", self.tr("Boot Manager", "Управление загрузкой")))
                 actions.append(("live-migration", self.tr("Migrate installed system to NVMe or eMMC",
                                                            "Перенести установленную систему на NVMe или eMMC")))
                 actions.append(("prepare-storage-image", self.tr("Prepare storage image", "Подготовить образ накопителя")))
@@ -773,7 +795,16 @@ class Center:
             return
         args = ("--device", dev, "--action", operation)
         try:
-            plan = self.management("bootloader", "transaction-plan", *args, timeout=None)
+            local = self.ui.confirm(self.tr("Use delegated local administrator authorization?",
+                                             "Использовать допуск локального администратора?"))
+            plan = self.management("bootloader", "local-plan" if local else "transaction-plan", *args, timeout=None)
+            if local and plan.get("can_authorize"):
+                self.view("SPI", json.dumps(plan, ensure_ascii=False, indent=2))
+                if not self.ui.confirm(self.tr("Verified the external backup and erase range?",
+                                               "Внешняя копия и границы стирания проверены?")):
+                    return
+                plan = self.management("bootloader", "local-authorize", *args, "--confirm", plan["plan_token"],
+                                       "--value", "verified-offboard-backup", timeout=None)
         except (ValueError, OSError):
             self.ui.message("Prepare the signed SPI enrollment and operation approval first.",
                             "Сначала подготовьте подписанную регистрацию SPI и разрешение операции.")
@@ -787,7 +818,7 @@ class Center:
         confirmation = self.ui.dialog("--inputbox", self.tr("Type the exact confirmation from the plan", "Введите точный код подтверждения из плана"), "0", "0")
         if not confirmation or confirmation != plan.get("confirmation"):
             return
-        result = self.management("bootloader", "execute", *args, "--confirm", confirmation, timeout=None)
+        result = self.management("bootloader", "local-execute" if local else "execute", *args, "--confirm", confirmation, timeout=None)
         self.view("SPI result", json.dumps(result, ensure_ascii=False, indent=2))
 
 
@@ -798,6 +829,8 @@ class Center:
             self.performance_menu()
         elif action == "recovery-points":
             self.recovery_points()
+        elif action == "boot-manager":
+            self.switch_boot()
         elif action == "live-migration":
             self.live_migration()
         elif action == "prepare-storage-image":

@@ -378,9 +378,18 @@ def apply_online(action, snapshot, token):
             changed = set_default(config, review["default"], label)
             if path.read_text() != config:
                 raise Error("STALE_PLAN")
-            s.atomic(path, changed, None)
-            if path.read_text() != changed:
-                s.fail("SNAPSHOT_BOOT")
+            from . import boot_manager
+            if boot_manager.MARK in config:
+                changed = boot_manager.select(config, label, identity["boot_uuid"])
+            try:
+                s.atomic(path, changed, None)
+                if path.read_text() != changed:
+                    s.fail("SNAPSHOT_BOOT")
+                boot_manager.mirror_recovery(identity)
+            except BaseException:
+                if path.read_text() == changed:
+                    s.atomic(path, config, None)
+                raise
             state = "awaiting_boot" if action == "boot-recovery" else "returning"
         elif action == "confirm-boot":
             entry, release, hashes = s.boot_bundle(s.BOOT, s.ROOT, identity)

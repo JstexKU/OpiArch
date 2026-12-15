@@ -65,6 +65,12 @@ def main(argv=None):
             print(data["report"], end="")
         else:
             print(json.dumps(data, ensure_ascii=False, indent=2))
+            if module == "storage" and sys.stdin.isatty() and isinstance(data, dict):
+                if operation == "live-apply" and data.get("next_boot"):
+                    print("NVMe → sudo " + data["next_boot"])
+                if operation == "switch-apply" and data.get("requires_reboot"):
+                    if input("Reboot now / Перезагрузить сейчас? [y/N] ").strip().lower() in {"y", "д"}:
+                        subprocess.run(["/usr/bin/systemctl", "reboot"], check=True)
         return 0
     except (TypeError, KeyError):
         # Invalid operation parameters are never interpolated into output.

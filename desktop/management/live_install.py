@@ -133,7 +133,8 @@ def boot_entry(engine, source_boot, stage, report, baseline):
     config = source_config.rstrip() + "\n" + "\n".join(rows) + "\n"
     if s.extlinux(config)[0] != default:
         raise ValueError("default boot entry changed")
-    s.atomic(source_path, config, None)
+    from .boot_manager import replace
+    replace(source_path, source_config, config)
     if source_path.read_text() != config:
         raise ValueError("could not verify microSD boot entry")
     return {"sd_menu_entry": label, "original_sd_entry": default, "primary_boot_partition": "NVMe",
@@ -205,6 +206,8 @@ def execute(device, token):
                         boot = {"primary_boot_partition": "eMMC user area", "physical_boot_verified": False}
 
                     final.update(destination=record, boot=boot, state="completed")
+                    if disk.medium == "nvme":
+                        final["next_boot"] = "opiarchctl storage switch-plan --medium nvme"
                 finally:
                     # Do not recurse into a mount left behind by a failed cleanup.
                     mounts = Path("/proc/self/mountinfo").read_text()

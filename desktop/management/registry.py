@@ -79,6 +79,7 @@ MODULES = {mod.id: mod for mod in (
                   ("diagnostics", "read-only"), ("benchmark", "user"), ("session", "user"))),
     Module("storage", "Storage", "Накопители", devices.storage,
            extra=(("install-plan", "admin"), ("install-apply", "admin"), ("install-report", "admin"),
+                  ("switch-status", "admin"), ("switch-plan", "admin"), ("switch-apply", "admin"),
                   ("live-plan", "read-only"), ("live-apply", "admin"), ("live-report", "admin"))),
     Module("snapshots", "Snapshots and recovery", "Снимки и восстановление", snapshots.status,
            extra=(("plan", "read-only"), ("create", "admin"), ("apply", "admin"), ("refresh-recovery", "admin"))),
@@ -92,6 +93,7 @@ MODULES = {mod.id: mod for mod in (
            extra=(("catalog", "read-only"), ("plan", "read-only"), ("apply", "admin"))),
     Module("bootloader", "Bootloader and firmware", "Загрузчик и микропрограммы", devices.bootloader,
            ("/usr/bin/opiarch-boot",), (("plan", "read-only"), ("backup", "admin"),
+            ("local-plan", "root"), ("local-authorize", "root"), ("local-execute", "root"),
             ("register", "root"), ("authorization", "root"), ("transaction-plan", "root"), ("execute", "root"))),
     Module("appearance", "Appearance", "Персонализация", appearance.status,
            extra=(("plan", "read-only"), ("apply", "user"), ("display", "read-only"),
@@ -149,6 +151,9 @@ def dispatch(module, action, options):
         return backup.request(action, **options)
     if module == "storage" and action in {"install-plan", "install-apply", "install-report"}:
         return installer.request(action, **options)
+    if module == "storage" and action in {"switch-status", "switch-plan", "switch-apply"}:
+        from . import boot_manager
+        return boot_manager.request(action, **options)
     if module == "storage" and action in {"live-plan", "live-apply", "live-report"}:
         return live_install.request(action, **options)
     if module == "snapshots":

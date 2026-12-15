@@ -16,6 +16,9 @@ try:
         result = installer.request(operation)
     elif operation in {"install-plan", "install-apply"} and len(args) == (7 if operation == "install-plan" else 8):
         result = installer.request(operation, *args[:4], int(args[4]), int(args[5]), *args[6:])
+    elif (operation, len(args)) in {("switch-status", 0), ("switch-plan", 1), ("switch-apply", 2)}:
+        from management import boot_manager
+        result = boot_manager.request(operation, *args)
     elif operation == "live-plan" and len(args) <= 1:
         result = live_install.request(operation, *args)
     elif operation == "live-apply" and len(args) == 2:

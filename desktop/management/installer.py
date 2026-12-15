@@ -22,6 +22,8 @@ MIB = 1024**2
 NAME = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9._-]{0,80}\.img")
 PHASES = {"source_capture", "source_verification", "target_verification", "validation", "partitioning", "filesystems", "copying", "boot_configuration", "verification"}
 DETAILS = {
+    "INSTALL_BOOT": ("Verify the SD selector, UUIDs, mounts, kernel and initramfs before switching.",
+                     "Проверьте меню microSD, UUID, монтирования, ядро и initramfs перед переключением."),
     "INSTALL_LIVE_SOURCE": ("The current system is not a supported OpiArch microSD source.",
                             "Текущая система не подходит в качестве исходной microSD OpiArch."),
     "INSTALL_LIVE_SETUP": ("Complete first-boot setup before planning migration.",

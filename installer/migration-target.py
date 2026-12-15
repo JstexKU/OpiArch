@@ -61,6 +61,7 @@ def require_mount(path, fs, fsroot):
 
 def menu_for(config, old_root, old_boot, new_root, new_boot):
     layout = load_layout()
+    config = re.sub(r" opiarch\.bootcfg=" + re.escape(old_boot) + r"$", "", config, flags=re.M | re.I)
     sections = re.split(r"(?m)(?=^LABEL )", config)
     header = sections[0]
     defaults = re.findall(r"^DEFAULT ([a-z0-9-]+)$", header, re.M | re.I)

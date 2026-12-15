@@ -1,0 +1,2 @@
+# SPDX-License-Identifier: GPL-3.0-only
+ACTION=="add|change", SUBSYSTEM=="block", ENV{DEVTYPE}=="partition", KERNEL=="mmcblk[0-9]*p[12]", ATTRS{type}=="SD", ENV{ID_FS_LABEL}=="OPIARCHBOOT|OPIARCHROOT", PROGRAM=="/usr/lib/opiarch/source-hint %k $env{ID_FS_UUID}", ENV{UDISKS_AUTO}="0"

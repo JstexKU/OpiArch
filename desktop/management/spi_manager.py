@@ -58,6 +58,9 @@ def blocker_detail(message):
 def request(operation, device, polkit=False, action=None, value=None, token=None):
     if not isinstance(device, str) or not re.fullmatch(r"mtd[0-9]{1,4}", device):
         raise Error("INVALID_ARGUMENT")
+    if operation in {"local-plan", "local-authorize", "local-execute"} and not polkit:
+        from . import spi_local
+        return spi_local.request(operation, device, action, value, token)
     if operation == "transaction-plan" and polkit and action in {"update", "restore"}:
         return packages.authorize(["/usr/bin/pkexec", HELPER, device, action])
     if operation in {"register", "authorization", "transaction-plan", "execute"} and not polkit:

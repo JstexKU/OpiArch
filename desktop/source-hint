@@ -1,0 +1,30 @@
+#!/usr/bin/python -I
+# SPDX-License-Identifier: GPL-3.0-only
+"""Suppress desktop automount only for the migrated system's SD source."""
+import json
+from pathlib import Path
+import re
+import sys
+
+
+def source(part, args, record, device, fs_uuid):
+    roots = [x.lower() for x in args if x.startswith("root=")]
+    marks = [x.split("=", 1)[1] for x in args if x.startswith("opiarch.bootcfg=")]
+    source_ids = [x.split("=", 1)[1] for x in args if x.startswith("opiarch.source=")]
+    expected = marks if part.endswith("p1") else source_ids
+    return (re.fullmatch(r"mmcblk[0-9]+p[12]", part)
+            and record["medium"] == "nvme"
+            and roots == ["root=uuid=" + record["root_uuid"].lower()]
+            and re.fullmatch(r"nvme[0-9]+n[0-9]+p2", device)
+            and (not source_ids or expected == [fs_uuid.lower()]))
+
+
+if __name__ == "__main__":
+    try:
+        record = json.loads(Path("/var/lib/opiarch/migration.json").read_text())
+        mounts = [row for row in Path("/proc/self/mountinfo").read_text().splitlines()
+                  if row.split()[4] == "/" and " - btrfs " in row]
+        device = Path(mounts[0].split(" - btrfs ")[1].split()[0])
+        sys.exit(0 if source(sys.argv[1], Path("/proc/cmdline").read_text().split(), record, device.name, sys.argv[2]) else 1)
+    except (IndexError, OSError, ValueError, KeyError, TypeError):
+        sys.exit(1)
