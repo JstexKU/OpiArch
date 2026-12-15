@@ -16,6 +16,8 @@ BACKEND = "/usr/bin/opiarch-boot"
 
 
 DETAILS = {
+    "SPI_ALPHA_READ_ONLY": ("Alpha supports SPI inspection and backup only. Keep the compatible bootloader.",
+                            "В Alpha доступны проверка и резервирование SPI. Оставьте совместимый загрузчик."),
     "SPI_ENROLLMENT": ("Register this board with a valid signed owner enrollment first.",
                        "Сначала зарегистрируйте плату с действующей подписью владельца."),
     "SPI_APPROVAL": ("A valid signed owner authorization is required for this SPI operation.",
@@ -28,8 +30,8 @@ DETAILS = {
                    "Проверьте зарегистрированный внешний журнал разрешений SPI."),
     "SPI_BACKUP": ("Provide the private verified original SPI backup for this board.",
                    "Предоставьте закрытую проверенную резервную копию исходного SPI этой платы."),
-    "SPI_REVIEW": ("SPI verification failed. Check the target, original backup and qualified bootloader files.",
-                   "Не удалось проверить SPI. Проверьте цель, исходную копию и файлы квалифицированного загрузчика."),
+    "SPI_REVIEW": ("Check the board revision, NOR geometry, access and stability of both reads.",
+                   "Проверьте ревизию платы, параметры NOR, доступ к SPI и совпадение двух чтений."),
 }
 
 BLOCKERS = {
@@ -58,9 +60,18 @@ def blocker_detail(message):
 def request(operation, device, polkit=False, action=None, value=None, token=None):
     if not isinstance(device, str) or not re.fullmatch(r"mtd[0-9]{1,4}", device):
         raise Error("INVALID_ARGUMENT")
-    if operation in {"local-plan", "local-authorize", "local-execute"} and not polkit:
+    if operation in {"local-plan", "local-authorize", "local-execute"}:
+        from . import spi_policy
+        if operation == "local-plan" and (token is not None or value is not None):
+            raise Error("INVALID_ARGUMENT")
+        if polkit:
+            if operation != "local-plan" or action not in ("update", "restore"):
+                raise Error("INVALID_ARGUMENT")
+            return packages.authorize(["/usr/bin/pkexec", HELPER, device, "local-plan", action])
+        return spi_policy.request(operation, device, action)
+    if operation in {"engineering-plan", "engineering-authorize", "engineering-execute"} and not polkit:
         from . import spi_local
-        return spi_local.request(operation, device, action, value, token)
+        return spi_local.request(operation.replace("engineering-", "local-"), device, action, value, token)
     if operation == "transaction-plan" and polkit and action in {"update", "restore"}:
         return packages.authorize(["/usr/bin/pkexec", HELPER, device, action])
     if operation in {"register", "authorization", "transaction-plan", "execute"} and not polkit:
@@ -83,15 +94,39 @@ def backup(device):
         path = folder / ("backup-" + uuid.uuid4().hex)
         record = json.loads(packages.capture(BACKEND, "backup", "--device", device, "--output", str(path),
                                              timeout=120))
-        return {"backup": str(path), "sha256": record["sha256"], "bytes": record["bytes"], "verified": True}
+        # Missing OTP never prevents a read-only backup. Only bind a receipt
+        # after rechecking the board, the saved image and the current NOR.
+        from . import spi_policy, spi_owner
+        bound = False
+        try:
+            spi = spi_owner.backend()
+            with spi.spi_lock():
+                target = spi.spi_target(device)
+                spi.qualified_target(target)
+                board = spi_policy.hardware(spi)
+                info, original = spi.backup_snapshot(path, target, private=True)
+                if info["sha256"] == record["sha256"] and original == spi.current_bytes(target):
+                    snapshots.save(folder / ("verified-" + info["sha256"] + ".json"),
+                                   {"board": board, "sha256": info["sha256"]})
+                    bound = True
+        except spi_policy.FAILURES:
+            pass
+        return {"backup": str(path), "sha256": record["sha256"], "bytes": record["bytes"],
+                "verified": True, "board_bound": bound}
 
 
 def main():
     try:
-        if len(sys.argv) not in (2, 3) or os.geteuid() != 0:
+        if os.geteuid() != 0:
             raise Error("NOT_AUTHORIZED")
-        result = (request("backup", sys.argv[1]) if len(sys.argv) == 2 else
-                  request("transaction-plan", sys.argv[1], action=sys.argv[2]))
+        if len(sys.argv) == 4 and sys.argv[2] == "local-plan":
+            result = request("local-plan", sys.argv[1], action=sys.argv[3])
+        elif len(sys.argv) == 3:
+            result = request("transaction-plan", sys.argv[1], action=sys.argv[2])
+        elif len(sys.argv) == 2:
+            result = request("backup", sys.argv[1])
+        else:
+            raise Error("INVALID_ARGUMENT")
         print("OPIARCH_RESULT " + json.dumps(result))
     except Error as exc:
         sys.exit("OPIARCH_ERROR " + (exc.reason or exc.code))

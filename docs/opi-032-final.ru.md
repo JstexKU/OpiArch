@@ -1,9 +1,9 @@
-# OPI-032-FINAL-FIX1 · приёмка Orange Pi 3B v2.1
+# OPI-032-FINAL-FIX2 · приёмка Orange Pi 3B v2.1
 
 ## Установленная Touch
 
 Нужны Branding 0.1.0-11 и доверенный ключ владельца. В распакованном
-opi032-final-fix1-owner-update сравните source_commit в build.json с SHA запуска.
+opi032-final-fix2-owner-update сравните source_commit в build.json с SHA запуска.
 На машине владельца проверьте файлы и подпишите оба пакета.
 
 ```bash
@@ -17,13 +17,12 @@ bash scripts/sign-touch-update.sh . "$FPR"
 
 ```bash
 sudo /usr/bin/python -I scripts/migrate-management.py install --snapshot-before \
-  ./opiarch-management-0.1.0-28-any.pkg.tar.zst \
-  ./opiarch-control-center-0.1.0-24-any.pkg.tar.zst
+  ./opiarch-management-0.1.0-29-any.pkg.tar.zst \
+  ./opiarch-control-center-0.1.0-25-any.pkg.tar.zst
 pacman -Q opiarch-management opiarch-control-center opiarch-branding
-sudo opiarchctl storage switch-status
 ```
 
-## Загрузка и возврат
+## Загрузка и возврат · уже принято, не повторять в FIX2
 
 1. Установите обновление и на уже перенесённую NVMe, и на microSD. Если NVMe
    ещё не обновлена, для первого входа доступен старый пункт nvme-UUID на SD.
@@ -62,41 +61,11 @@ sudo opiarchctl storage switch-apply --medium "$medium" --confirm "$token"
 
 ## SPI · только проверка
 
-Публичная запись закрыта. В рамках приёмки не выполняйте запись.
-Используйте штатную проверку и резервирование SPI. Для локального допуска
-нужны проверенная внешняя копия, зарегистрированная плата, OTP, внешний
-журнал, активная локальная консоль и квалифицированная RAM Recovery. Сохранены
-ограничения первого обновления, проверка чтением и восстановление в пределах
-разрешённой области. Сбой не запускает автоматическую повторную запись.
+[Автономная проверка SPI и резервирование](spi-alpha.ru.md). Загрузка NVMe
+без microSD принята с Armbian U-Boot 2026.01. Обновление необязательно.
+При приёмке FIX2 выполняйте только проверку SPI из этой инструкции.
 
-Подпись u-boot-rockchip-spi.bin.sig проверяется рядом с бинарником в
-/usr/share/opiarch/uboot зарегистрированным ключом выпуска. SHA256 бинарника
-4bcba12431dbb8ed1c5140e8307b39b68f7e66a494e9f2670cf87107bcf07c12.
-Ключ выпуска на плате нужен только в открытом виде.
-Отдельный основной ключ подписи Ed25519 администратора размещается в
-/etc/opiarch/physical-approval/admin.gpg.d (root, 0700, доступ через GPG agent).
-Для окна квалификации владелец подписывает штатную регистрацию spi.json и
-делегирование spi-admin.json с отдельными .sig в том же каталоге physical-approval.
-Следующая команда создаёт шаблон из проверенной регистрации на станции владельца.
-ADMIN_FPR задаётся полным отпечатком локального ключа в верхнем регистре.
-
-```bash
-jq --arg fp "$ADMIN_FPR" '{purpose:"opiarch-local-first-write-v1",fingerprint:$fp,
-  case:[.board_id,.original_sha256,.candidate_sha256],ledger_uuid,reviewed_at,valid_until}' \
-  spi.json > spi-admin.json
-```
-
-Окно до 24 ч. Локальное подтверждение выполняется в TUI через защищённое
-обновление SPI и выбор локального администратора. Каждую операцию подписывает
-локальный GPG по проверенному плану. Разрешение одноразовое, привязано к этой
-загрузке и действительно до 15 минут. В рамках этой проверки остановитесь
-на плане. Без подписи, делегирования или безопасной среды ожидается отказ.
-
-```bash
-sudo opiarchctl bootloader local-plan --device mtd0 --action update
-```
-
-## Частная сборка Base и Touch
+## Справочно · частная сборка Base и Touch вне FIX2
 
 Чистая копия коммита запуска, одноразовый нативный AArch64-хост вне CI,
 loop, sudo, gh с доступом к артефактам. Выполнять обычным пользователем

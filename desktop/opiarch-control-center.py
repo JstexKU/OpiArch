@@ -33,10 +33,11 @@ RU = {
     "Prepare NVMe boot?": "Подготовить загрузку с NVMe?",
     "Restart now?": "Перезагрузиться сейчас?",
     "Keep the microSD inserted. All sessions will close.": "Оставьте microSD в плате. Все сеансы будут закрыты.",
-    "Review signed SPI update": "Проверить подписанное обновление SPI",
-    "Review signed SPI restore": "Проверить подписанное восстановление SPI",
-    "Execute SPI through opiarch-config on the active text console of qualified RAM Recovery.":
-        "Выполните запись SPI через opiarch-config на активной текстовой консоли проверенной RAM Recovery.",
+    "SPI update is optional. Keep a working compatible bootloader. Alpha allows checks and backups only.":
+        "Обновление SPI необязательно. Можно оставить рабочий совместимый загрузчик. В Alpha доступны проверка и резервирование.",
+    "Check SPI update compatibility": "Проверить совместимость обновления SPI",
+    "Check SPI recovery readiness": "Проверить готовность к восстановлению SPI",
+    "Board bound": "Копия привязана к плате",
     "Export request": "Экспортировать запрос",
 
     "Login greeting": "Приветствие при входе", "System default": "Системное значение",
@@ -1014,6 +1015,7 @@ class App(Adw.Application):
                 self.module_button(page, "Saved Wi-Fi and Ethernet settings", self.open_network_editor)
             self.network_cards(page, data)
         elif name == "bootloader":
+            page.append(self.label(self.tr("SPI update is optional. Keep a working compatible bootloader. Alpha allows checks and backups only.")))
             targets = [row for row in (data.get("mtd") or []) if row.get("type") == "nor"]
             if len(targets) == 1 and re.fullmatch(r"mtd[0-9]{1,4}", targets[0].get("device", "")):
                 device = targets[0]["device"]
@@ -1029,15 +1031,11 @@ class App(Adw.Application):
                         if result is None:
                             self.notice(error)
                             return
-                        details = result.get("blocker_details", [])
-                        fields = {key: value for key, value in result.items()
-                                  if key not in {"blockers", "blocker_details"}}
-                        blockers = [detail[self.language()] for detail in details] or result.get("blockers", [])
-                        self.notice("\n".join([*blockers, self.format_data(fields)]))
-                    self.query(["bootloader", "transaction-plan", "--device", device, "--action", action,
+                        self.notice(result["summary"][self.language()])
+                    self.query(["bootloader", "local-plan", "--device", device, "--action", action,
                                 "--polkit"], reviewed)
-                self.module_button(page, "Review signed SPI update", lambda: review_spi("update"))
-                self.module_button(page, "Review signed SPI restore", lambda: review_spi("restore"))
+                self.module_button(page, "Check SPI update compatibility", lambda: review_spi("update"))
+                self.module_button(page, "Check SPI recovery readiness", lambda: review_spi("restore"))
         elif name == "wireless":
             self.wireless_controls(page, data)
         elif name == "regional":

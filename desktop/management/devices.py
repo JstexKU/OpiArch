@@ -130,7 +130,7 @@ def bootloader_recovery(data):
 def bootloader():
     state = json_tool("opiarch-boot", "status")
     check = json_tool("opiarch-boot", "check", "--medium", "spi", optional=True)
-    backups = Path("/var/lib/opiarch/backups")
+    backups = Path("/var/lib/opiarch/spi-backups")
     try:
         # Count entries only. Never open backup files or expose their paths.
         entries = sum(1 for path in backups.iterdir() if path.is_dir() and not path.is_symlink())
@@ -145,8 +145,8 @@ def bootloader():
         "spi_gates": {key: state.get(key) for key in ("writes_enabled", "physical_write_qualified",
             "write_policy_configured", "first_write_qualification_enabled", "first_write_policy_configured")},
         "capabilities": {"write_spi": unavailable(
-            "Writes are managed exclusively by opiarch-boot and its authorization policy.",
-            "Запись доступна только через opiarch-boot по действующей политике авторизации.")},
+            "Alpha is read-only. Keep a working compatible bootloader. SPI update is optional.",
+            "В Alpha запись закрыта. Можно оставить рабочий совместимый загрузчик. Обновлять SPI необязательно.")},
     }
 
 

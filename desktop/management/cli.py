@@ -60,6 +60,9 @@ def main(argv=None):
             if args.keys() - allowed or (operation == "export" and not args.get("output")):
                 raise Error("INVALID_ARGUMENT")
         data = dispatch(module, operation, args)
+        if module == "bootloader" and operation == "local-plan":
+            from .spi_policy import summary
+            data["summary"] = {lang: summary(data, lang) for lang in ("ru", "en")}
         if module == "storage" and operation.startswith("switch-"):
             from .boot_manager import summary
             data["summary"] = {lang: summary(data, lang) for lang in ("ru", "en")}
@@ -68,7 +71,8 @@ def main(argv=None):
         elif module == "diagnostics" and operation == "report" and "report" in data:
             print(data["report"], end="")
         else:
-            if module == "storage" and operation.startswith("switch-"):
+            if ((module == "storage" and operation.startswith("switch-")) or
+                    (module == "bootloader" and operation == "local-plan")):
                 lang = "ru" if (os.getenv("LANGUAGE") or os.getenv("LC_ALL") or os.getenv("LANG", "")).startswith("ru") else "en"
                 print(data.pop("summary")[lang])
             print(json.dumps(data, ensure_ascii=False, indent=2))

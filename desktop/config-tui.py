@@ -675,7 +675,7 @@ class Center:
                 ("r:spi-layout", self.tr("SPI candidate layout", "Структура SPI-образа")),
                 ("spi-audit", self.tr("Compare installed SPI (read-only)", "Сравнить установленную SPI (чтение)")),
                 ("spi-backup", self.tr("Create verified SPI backup", "Создать проверенную копию SPI")),
-                ("spi-write", self.tr("Guarded SPI update / restore", "Защищённое обновление / восстановление SPI"))]),
+                ("spi-write", self.tr("Check SPI update / recovery", "Проверить обновление / восстановление SPI"))]),
             ("diagnostics", self.tr("Diagnostics", "Диагностика"), [
                 ("r:failed", self.tr("Failed services", "Ошибки служб")), ("r:journal", self.tr("Recent errors", "Последние ошибки")),
                 ("r:packages", self.tr("Kernel package integrity", "Целостность пакетов ядра")), ("report", self.tr("Local diagnostic report", "Локальный диагностический отчёт"))]),
@@ -752,7 +752,6 @@ class Center:
         return result
 
     def spi_action(self, action):
-        import uuid
         result = subprocess.run(command(("opiarch-boot", "status")), capture_output=True,
                                 text=True, timeout=30, check=True)
         status = json.loads(result.stdout)
@@ -774,53 +773,22 @@ class Center:
         if not self.ui.confirm(self.tr("Read SPI twice and save private backup? No flash writes.",
                                        "Дважды прочитать SPI и сохранить приватную копию? Без записи SPI.")):
             return
-        parent = Path("/var/lib/opiarch/spi-backups")
-        parent.mkdir(mode=0o700, exist_ok=True)
-        if parent.is_symlink() or parent.stat().st_uid != 0 or parent.stat().st_mode & 0o077:
-            raise ValueError("unsafe backup directory")
-        destination = parent / ("backup-" + uuid.uuid4().hex)
-        p = subprocess.run(command(("opiarch-boot", "backup", "--device", dev, "--output", str(destination))),
-                           capture_output=True, text=True, errors="replace", timeout=60)
-        self.view("SPI backup", f"{destination}\nExit: {p.returncode}\n{p.stdout}\n{p.stderr}")
-
+        result = self.management("bootloader", "backup", "--device", dev, timeout=None)
+        self.view("SPI", json.dumps(result, indent=2))
 
     def spi_transaction(self, status, dev):
         if remote():
-            self.ui.message("SPI writes require a local console.", "Для записи SPI нужна локальная консоль.")
+            self.ui.message("Use the local console or the read-only CLI plan.",
+                            "Используйте локальную консоль или проверку через CLI.")
             return
-        operation = self.ui.choose(self.tr("SPI operation", "Операция SPI"),
-                                   [("update", self.tr("Update", "Обновление")),
-                                    ("restore", self.tr("Restore full original", "Полное восстановление"))])
-        if operation not in ("update", "restore"):
-            return
-        args = ("--device", dev, "--action", operation)
-        try:
-            local = self.ui.confirm(self.tr("Use delegated local administrator authorization?",
-                                             "Использовать допуск локального администратора?"))
-            plan = self.management("bootloader", "local-plan" if local else "transaction-plan", *args, timeout=None)
-            if local and plan.get("can_authorize"):
-                self.view("SPI", json.dumps(plan, ensure_ascii=False, indent=2))
-                if not self.ui.confirm(self.tr("Verified the external backup and erase range?",
-                                               "Внешняя копия и границы стирания проверены?")):
-                    return
-                plan = self.management("bootloader", "local-authorize", *args, "--confirm", plan["plan_token"],
-                                       "--value", "verified-offboard-backup", timeout=None)
-        except (ValueError, OSError):
-            self.ui.message("Prepare the signed SPI enrollment and operation approval first.",
-                            "Сначала подготовьте подписанную регистрацию SPI и разрешение операции.")
-            return
-        self.view("SPI plan", json.dumps(plan, ensure_ascii=False, indent=2))
-        if not plan.get("ready"):
-            return
-        if not self.ui.confirm(self.tr("DANGER: permanent SPI write. Confirm stable power and off-board backup. Do not disconnect or reboot.",
-                                       "ОПАСНО: запись SPI. Подтвердите стабильное питание и внешнюю копию. Не отключайте питание и не перезагружайте.")):
-            return
-        confirmation = self.ui.dialog("--inputbox", self.tr("Type the exact confirmation from the plan", "Введите точный код подтверждения из плана"), "0", "0")
-        if not confirmation or confirmation != plan.get("confirmation"):
-            return
-        result = self.management("bootloader", "local-execute" if local else "execute", *args, "--confirm", confirmation, timeout=None)
-        self.view("SPI result", json.dumps(result, ensure_ascii=False, indent=2))
-
+        self.ui.message("SPI updates are optional. Alpha permits inspection and backup only.",
+                        "Обновление SPI необязательно. В Alpha доступны проверка и резервирование.")
+        operation = self.ui.choose(self.tr("Check SPI", "Проверить SPI"),
+                                   [("update", self.tr("Update compatibility", "Совместимость обновления")),
+                                    ("restore", self.tr("Recovery readiness", "Готовность к восстановлению"))])
+        if operation in ("update", "restore"):
+            plan = self.management("bootloader", "local-plan", "--device", dev, "--action", operation, timeout=None)
+            self.view("SPI", plan["summary"]["ru" if self.ui.ru else "en"])
 
     def dispatch(self, action):
         if action in ("spi-audit", "spi-backup", "spi-write"):
