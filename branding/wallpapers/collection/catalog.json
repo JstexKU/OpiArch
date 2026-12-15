@@ -1,0 +1,93 @@
+{
+  "abstract": {
+    "en": "Abstract",
+    "ru": "Абстракция",
+    "recommended": [
+      "desktop",
+      "touch"
+    ]
+  },
+  "sea": {
+    "en": "Sea",
+    "ru": "Море",
+    "recommended": [
+      "desktop",
+      "touch"
+    ]
+  },
+  "beach": {
+    "en": "Beach",
+    "ru": "Пляж",
+    "recommended": [
+      "desktop",
+      "touch"
+    ]
+  },
+  "mountains": {
+    "en": "Mountains",
+    "ru": "Горы",
+    "recommended": [
+      "desktop"
+    ]
+  },
+  "forest": {
+    "en": "Forest",
+    "ru": "Лес",
+    "recommended": [
+      "desktop",
+      "touch"
+    ]
+  },
+  "forest-and-mountains": {
+    "en": "Forest and Mountains",
+    "ru": "Лес и горы",
+    "recommended": [
+      "desktop"
+    ]
+  },
+  "desert": {
+    "en": "Desert",
+    "ru": "Пустыня",
+    "recommended": [
+      "desktop"
+    ]
+  },
+  "space": {
+    "en": "Space",
+    "ru": "Космос",
+    "recommended": [
+      "desktop"
+    ]
+  },
+  "lake": {
+    "en": "Lake",
+    "ru": "Озеро",
+    "recommended": [
+      "desktop",
+      "touch"
+    ]
+  },
+  "sunset": {
+    "en": "Sunset",
+    "ru": "Закат",
+    "recommended": [
+      "desktop",
+      "touch"
+    ]
+  },
+  "sunset-on-water": {
+    "en": "Sunset on Water",
+    "ru": "Закат на воде",
+    "recommended": [
+      "desktop",
+      "touch"
+    ]
+  },
+  "anime-girl": {
+    "en": "Anime Girl",
+    "ru": "Аниме-девочка",
+    "recommended": [
+      "desktop"
+    ]
+  }
+}

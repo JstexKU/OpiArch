@@ -182,6 +182,18 @@ RU = {
     "Select wallpaper": "Выберите обои", "Custom wallpaper…": "Пользовательские обои…",
     "Set wallpaper": "Установить обои", "Enable login greeting": "Включить приветствие",
     "Disable login greeting": "Отключить приветствие", "Apply appearance setting?": "Применить настройку оформления?",
+    "Abstract": "Абстракция",
+    "Sea": "Море",
+    "Beach": "Пляж",
+    "Mountains": "Горы",
+    "Forest": "Лес",
+    "Forest and Mountains": "Лес и горы",
+    "Desert": "Пустыня",
+    "Space": "Космос",
+    "Lake": "Озеро",
+    "Sunset": "Закат",
+    "Sunset on Water": "Закат на воде",
+    "Anime Girl": "Аниме-девочка",
     "Setting applied.": "Настройка применена.", "Desktop Dark": "Тёмные обои",
     "Desktop Light": "Светлые обои", "Touch Portrait": "Портретные обои",
     "Touch Landscape": "Альбомные обои", "State": "Состояние", "Version": "Версия",
@@ -1541,18 +1553,39 @@ class App(Adw.Application):
             button.connect("clicked", export)
             page.append(button)
 
+    def wallpaper_collection(self):
+        directory = Path("/usr/share/backgrounds/opiarch/collection")
+        try:
+            catalog = json.loads((directory / "catalog.json").read_text())
+        except (OSError, ValueError):
+            return {}
+        result = {}
+        for stem, item in catalog.items():
+            if not stem or "/" in stem:
+                continue
+            wallpaper = directory / f"{stem}.webp"
+            if not wallpaper.is_file():
+                continue
+            thumbnail = directory / "previews" / wallpaper.name
+            result[str(wallpaper)] = (
+                self.tr(item["en"]), str(thumbnail if thumbnail.is_file() else wallpaper)
+            )
+        return result
+
     def appearance_controls(self, page, data, capabilities):
         tr = self.tr
         available = capabilities.get("wallpaper", {}).get("available")
-        assets = data.get("wallpapers", {})
+        assets = {name: (tr(name.replace("-", " ").title()), path)
+                  for name, path in data.get("wallpapers", {}).items()}
+        assets.update(self.wallpaper_collection())
         if assets:
             names = list(assets)
-            model = Gtk.StringList.new([tr(name.replace("-", " ").title()) for name in names])
+            model = Gtk.StringList.new([assets[name][0] for name in names])
             select = Gtk.DropDown(model=model)
-            preview = Gtk.Picture.new_for_filename(assets[names[0]])
+            preview = Gtk.Picture.new_for_filename(assets[names[0]][1])
             preview.set_can_shrink(True)
             preview.set_size_request(-1, 150)
-            select.connect("notify::selected", lambda *_: preview.set_filename(assets[names[select.get_selected()]]))
+            select.connect("notify::selected", lambda *_: preview.set_filename(assets[names[select.get_selected()]][1]))
             page.append(select)
             page.append(preview)
             if available:

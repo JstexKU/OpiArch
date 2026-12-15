@@ -1,7 +1,7 @@
-name: OPI-028 final Alpha image candidates
+name: OpiArch Alpha image candidates
 on:
   push:
-    branches: [opi-025]
+    branches: [opi-025, opi-030-wallpapers]
 permissions:
   contents: read
   actions: read
@@ -21,7 +21,10 @@ jobs:
           set -euo pipefail
           # Source payloads of the accepted engineering packages must not drift.
           baseline=c6183f2ed1e1df7a863d3985e593b06790910754
-          git diff --exit-code "$baseline" HEAD -- desktop config profiles docs branding packaging/opiarch-management packaging/opiarch-control-center packaging/opiarch-branding scripts/migrate-management.py installer/backup-recovery.py installer/migrate-offline-image.sh installer/copy-system.py installer/migration-target.py installer/image-layout.py installer/rebuild-migrated-initramfs.sh kernel bootloader packaging/uboot-opiarch packaging/opiarch-kernel-hooks
+          git diff --exit-code "$baseline" HEAD -- desktop config profiles docs branding packaging/opiarch-management packaging/opiarch-control-center packaging/opiarch-branding scripts/migrate-management.py installer/backup-recovery.py installer/migrate-offline-image.sh installer/copy-system.py installer/migration-target.py installer/image-layout.py installer/rebuild-migrated-initramfs.sh kernel bootloader packaging/uboot-opiarch packaging/opiarch-kernel-hooks \
+            ':(exclude)desktop/opiarch-control-center.py' ':(exclude)branding/gnome-background.xml' \
+            ':(exclude)branding/wallpapers/**' ':(exclude)packaging/opiarch-branding/PKGBUILD' \
+            ':(exclude)packaging/opiarch-control-center/PKGBUILD'
           python3 tests/test_alpha_kernel_policy.py
           jq -e '.gates|all(.==false)' installer/alpha-freeze.json
           pins=release/alpha-final-candidate-pins.json
@@ -41,6 +44,23 @@ jobs:
             test ! -e "engineering-packages/third-party/${pkg##*/}"
             install -m644 "$pkg" engineering-packages/third-party/
           done
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends makepkg pacman-package-manager fakeroot zstd librsvg2-bin libarchive-tools
+          python3 tests/test_branding.py
+          python3 branding/wallpapers/check-collection.py
+          work=$(mktemp -d)
+          cp /etc/makepkg.conf "$work/makepkg.conf"
+          printf '\nPKGEXT=.pkg.tar.zst\n' >> "$work/makepkg.conf"
+          bash scripts/package-management.sh build "$work/built" "$work/makepkg.conf" opiarch-control-center
+          cp -r branding "$work/"
+          cp packaging/opiarch-branding/PKGBUILD "$work/"
+          rsvg-convert -w 72 -h 65 "$work/branding/logo.svg" -o "$work/branding/gdm/logo.png"
+          rsvg-convert -w 180 -h 162 "$work/branding/logo.svg" -o "$work/branding/plymouth/logo.png"
+          rsvg-convert "$work/branding/plymouth/indicator.svg" -o "$work/branding/plymouth/indicator.png"
+          (cd "$work"; PKGDEST="$work/built" makepkg --config "$work/makepkg.conf" --nodeps --noconfirm)
+          python3 branding/wallpapers/check-collection.py "$work/built/opiarch-branding-0.1.0-9-any.pkg.tar.zst"
+          rm -- engineering-packages/opiarch-branding-*.pkg.tar.zst engineering-packages/opiarch-control-center-*.pkg.tar.zst
+          cp "$work/built/"*.pkg.tar.zst engineering-packages/
           export GNUPGHOME=$(mktemp -d)
           chmod 700 "$GNUPGHOME"
           trap 'gpgconf --kill all || true; rm -rf "$GNUPGHOME"' EXIT
@@ -110,7 +130,10 @@ jobs:
           set -euo pipefail
           sudo env GITHUB_ACTIONS=true OPIARCH_IMAGE_VISIBILITY=public OPIARCH_OFFICIAL_ALPHA=true \
             bash installer/build-sd-image.sh "$VARIANT" engineering 2>&1 | tee sd-logs/build.log
-          cmp "accepted/accepted-$VARIANT-packages.txt" sd-output/packages.txt
+          sed -e 's/^opiarch-branding 0[.]1[.]0-8$/opiarch-branding 0.1.0-9/' \
+              -e 's/^opiarch-control-center 0[.]1[.]0-13$/opiarch-control-center 0.1.0-14/' \
+              "accepted/accepted-$VARIANT-packages.txt" > "$RUNNER_TEMP/expected-packages.txt"
+          cmp "$RUNNER_TEMP/expected-packages.txt" sd-output/packages.txt
           cmp "accepted/accepted-$VARIANT-boot.sha256" sd-output/reused-boot.sha256
           jq -e '.gates|all(.==false)' sd-output/candidate-build.json
           grep -Fx 'libxml2 2.15.4-1' sd-output/packages.txt
