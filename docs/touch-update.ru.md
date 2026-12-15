@@ -153,3 +153,23 @@ pacman -Q opiarch-management opiarch-control-center opiarch-branding
 Закройте и снова запустите Control Center. Branding обновляется до 0.1.0-11. Установленный частный AP6256 сохраняется. Ядро, DTB и U-Boot остаются принятых версий.
 
 Этим же комплектом из трёх подписанных пакетов можно обновить установленный кандидат e464c3d напрямую.
+
+## Обновление кандидата OPI-031 до OPI-032
+
+Артефакт OPI-032 из Actions содержит Management 0.1.0-24 и Control Center 0.1.0-20. На кандидате уже должен стоять Branding 0.1.0-11. Перед переносом на плату проверьте комплект и подпишите оба пакета зарегистрированным ключом владельца.
+
+```bash
+sha256sum -c SHA256SUMS
+bash scripts/sign-touch-update.sh . ОТПЕЧАТОК_КЛЮЧА_ВЛАДЕЛЬЦА
+```
+
+На плате из распакованного каталога обновления установите оба подписанных пакета одной транзакцией с защитным снимком.
+
+```bash
+sudo /usr/bin/python -I scripts/migrate-management.py install --snapshot-before \
+  ./opiarch-management-0.1.0-24-any.pkg.tar.zst \
+  ./opiarch-control-center-0.1.0-20-any.pkg.tar.zst
+pacman -Q opiarch-management opiarch-control-center opiarch-branding
+```
+
+Откройте Control Center заново. После авторизации администратора проверьте список доступных целей переноса, смену WebP-превью обоев и причину отказа при проверке SPI. Сведения о системе показывают исходный коммит образа и коммит установленного пакета Management отдельными строками.

@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """Management entry point for reviewed live microSD to NVMe migration."""
 from contextlib import contextmanager
-import json
+from importlib.machinery import SourceFileLoader
+from importlib.util import module_from_spec, spec_from_loader
 import os
 from pathlib import Path
 import re
@@ -16,48 +17,55 @@ from . import installer, packages, physical_approval, snapshots as s
 from .core import Error, digest, require_token
 
 ENGINE = Path("/usr/lib/opiarch/installer")
-STORAGE = Path("/usr/bin/opiarch-storage")
+BY_ID = re.compile(r"/dev/disk/by-id/[A-Za-z0-9._:+-]{1,200}")
 JOURNAL = "last-live-install.json"
 
 
+def load_backend(name, filename):
+    spec = spec_from_loader(name, SourceFileLoader(name, str(ENGINE / filename)))
+    module = module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
 def backend():
-    from importlib.machinery import SourceFileLoader
-    from importlib.util import module_from_spec, spec_from_loader
-    spec = spec_from_loader("opiarch_live_engine", SourceFileLoader("opiarch_live_engine", str(ENGINE / "live-migration.py")))
-    engine = module_from_spec(spec)
-    spec.loader.exec_module(engine)
-    return engine
+    return load_backend("opiarch_live_engine", "live-migration.py")
 
 
 def review(device=None, token=None):
-    if device is not None and not re.fullmatch(r"/dev/disk/by-id/[A-Za-z0-9._:+-]{1,200}", device):
+    if os.geteuid() != 0:
+        raise Error("NOT_AUTHORIZED")
+    if device is not None and not BY_ID.fullmatch(device):
         raise Error("INVALID_ARGUMENT")
-    args = [str(STORAGE), "plan"]
-    if device:
-        args += ["--target", device]
-    signed_scope = physical_approval.live_storage_claim() if device else None
-    preferred = physical_approval.preferred_storage_token(signed_scope, device) if token is None else None
     if token is not None:
         require_token(token)
         if not device:
             raise Error("INVALID_ARGUMENT")
-        args += ["--recheck-token", token]
+    storage = load_backend("opiarch_storage_planner", "opiarch-storage.py")
+    signed_scope = physical_approval.live_storage_claim() if device else None
+    preferred = physical_approval.preferred_storage_token(signed_scope, device) if token is None else None
     try:
-        if preferred:
-            try:
-                raw = packages.capture(*args, "--recheck-token", preferred, timeout=30)
-            except Error:
-                raw = packages.capture(*args, timeout=30)
-        else:
-            raw = packages.capture(*args, timeout=30)
-        data = json.loads(raw)
-    except Error:
-        if token:
-            raise Error("STALE_PLAN") from None
+        try:
+            data = storage.migration_plan(device, token or preferred)
+        except storage.StalePlan:
+            if not preferred:
+                raise
+            data = storage.migration_plan(device)
+    except storage.SetupIncomplete:
+        raise installer.reason("INSTALL_LIVE_SETUP") from None
+    except storage.UnsupportedSource:
         raise installer.reason("INSTALL_LIVE_SOURCE") from None
+    except storage.IneligibleTarget:
+        raise installer.reason("INSTALL_LIVE_TARGET") from None
+    except storage.StalePlan:
+        raise Error("STALE_PLAN") from None
+    except PermissionError:
+        raise Error("NOT_AUTHORIZED") from None
+    except (OSError, ValueError, KeyError, subprocess.SubprocessError):
+        raise installer.reason("INSTALL_LIVE_INSPECTION", "OPERATION_FAILED") from None
     data["targets"] = [entry for entry in data["targets"] if entry["medium"] in {"nvme", "emmc"}]
     if device and len(data["targets"]) != 1:
-        raise Error("INVALID_ARGUMENT")
+        raise installer.reason("INSTALL_LIVE_TARGET")
     scope = None
     if device:
         scope = {"purpose": "opiarch-live-storage", "device": device,
@@ -65,6 +73,7 @@ def review(device=None, token=None):
                  "source": data["source"], "target": data["targets"][0], "plan_token": data["plan_token"]}
     approved = scope is not None and signed_scope is not None and digest(scope) == digest(signed_scope)
     return data | {"write_gate_open": approved,
+                   "write_blocker": installer.reason("INSTALL_LIVE_GATE").detail if device and not approved else None,
                    "owner_request": ({"scope": scope, "issued_boottime": int(time.clock_gettime(time.CLOCK_BOOTTIME))}
                                      if scope else None),
                    "boot_modes": (("emmc-user-area", "original-microsd")
@@ -207,7 +216,14 @@ def execute(device, token):
 
 
 def request(operation, device=None, token=None, polkit=False):
-    if operation == "live-plan" and token is None and not polkit:
+    if operation == "live-plan" and token is None:
+        if device is not None and not BY_ID.fullmatch(device):
+            raise Error("INVALID_ARGUMENT")
+        if polkit or os.geteuid() != 0:
+            try:
+                return packages.authorize(["/usr/bin/pkexec", installer.HELPER, operation, *([device] if device else [])])
+            except FileNotFoundError:
+                raise Error("NOT_AUTHORIZED") from None
         return review(device)
     if operation == "live-apply" and device and token:
         require_token(token)

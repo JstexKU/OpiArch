@@ -75,3 +75,23 @@ key. On the board, verify `SHA256SUMS` again, then run the updater with its reco
 Restart Control Center. Branding upgrades to 0.1.0-11. Installed private AP6256 stays in place.
 
 The same signed three-package bundle also upgrades the installed e464c3d candidate directly.
+
+## Updating the OPI-031 candidate with OPI-032
+
+The OPI-032 Actions artifact contains Management 0.1.0-24 and Control Center 0.1.0-20. The candidate must already have Branding 0.1.0-11. Verify the bundle and sign both packages using the enrolled owner key before copying it to the board.
+
+```bash
+sha256sum -c SHA256SUMS
+bash scripts/sign-touch-update.sh . OWNER_FINGERPRINT
+```
+
+On the board, from the extracted update directory, install both signed packages in one transaction with a protective snapshot.
+
+```bash
+sudo /usr/bin/python -I scripts/migrate-management.py install --snapshot-before \
+  ./opiarch-management-0.1.0-24-any.pkg.tar.zst \
+  ./opiarch-control-center-0.1.0-20-any.pkg.tar.zst
+pacman -Q opiarch-management opiarch-control-center opiarch-branding
+```
+
+Reopen Control Center. Verify that migration planning shows eligible storage after administrator authentication, selection changes the WebP preview and SPI review identifies the actual unmet prerequisite. System information displays the original image commit and the installed Management build commit separately.

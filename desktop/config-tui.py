@@ -169,7 +169,7 @@ class Center:
 
     def live_migration(self):
         title = self.tr("Migrate installed system to NVMe or eMMC", "Перенести установленную систему на NVMe или eMMC")
-        found = self.management("storage", "live-plan")
+        found = self.management("storage", "live-plan", timeout=None)
         choices = [(item["by_id"][0], f'{item["model"] or "NVMe"} · {item["bytes"]} B · {item["by_id"][0]}')
                    for item in found["targets"]]
         choices.append(("report", self.tr("Last NVMe migration report", "Последний отчёт переноса на NVMe")))
@@ -180,12 +180,12 @@ class Center:
         if device == "report":
             result = self.management("storage", "live-report", *auth, timeout=None)
         else:
-            plan = self.management("storage", "live-plan", "--device", device)
-            self.view(title, json.dumps({k: v for k, v in plan.items() if k != "plan_token"},
+            plan = self.management("storage", "live-plan", "--device", device, timeout=None)
+            self.view(title, json.dumps({k: v for k, v in plan.items() if k not in {"plan_token", "write_blocker"}},
                                        ensure_ascii=False, indent=2))
             if not plan["write_gate_open"]:
-                self.ui.message("Physical migration is closed pending independent review and owner approval.",
-                                "Физический перенос закрыт до независимого ревью и решения владельца.")
+                detail = plan["write_blocker"]
+                self.ui.message(detail["en"], detail["ru"])
                 return
             if not self.ui.confirm(self.tr("Erase this device and migrate the installed system?",
                                            "Удалить данные на этом накопителе и перенести установленную систему?")):

@@ -53,10 +53,13 @@ def clock_status():
 def system():
     status = inventory()
     cpu = json_tool("lscpu", "-J", optional=True)
+    management_version = pacman_packages()["opiarch-management"]
     return status | {
         "cpu": cpu.get("lscpu") if cpu else None, "dt_compatible": compatible(),
         "uptime_seconds": uptime(), "root_mount": mount("/"), "boot_mount": mount("/boot"),
         "image_commit": image_commit(),
+        "update_commit": update_commit(management_version),
+        "management_package_version": management_version,
         "clock": clock_status(),
         "profile": (json_tool("opiarch-desktop", "status", optional=True) or {}).get("profile"),
     }
@@ -65,6 +68,19 @@ def system():
 def image_commit():
     value = text("/usr/share/opiarch/engineering-validation.txt")
     return value if value and re.fullmatch(r"[a-f0-9]{40,64}", value) else None
+
+
+def update_commit(version):
+    if not version:
+        return None
+    path = "/usr/share/opiarch/management-build"
+    value = text(path)
+    fields = value.split() if value else []
+    if len(fields) != 2 or fields[0] != version or not re.fullmatch(r"[a-f0-9]{40}", fields[1]):
+        return None
+    if tool("pacman", "-Qqo", "--", path, optional=True) != "opiarch-management":
+        return None
+    return fields[1]
 
 
 def pacman_packages():

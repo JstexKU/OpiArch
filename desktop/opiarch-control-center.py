@@ -209,6 +209,14 @@ RU = {
     "Back up SPI": "Создать копию SPI", "Review SPI candidate": "Проверить кандидат для SPI",
     "Read SPI into a private verified backup?": "Сохранить проверенную резервную копию SPI в закрытом каталоге?",
     "Review signed firmware from repository": "Проверить подписанный пакет прошивки из репозитория",
+    "Current wallpaper": "Текущие обои",
+    "Import wallpaper…": "Импортировать обои…",
+    "Image source commit": "Исходный коммит образа",
+    "Installed update source commit": "Коммит установленного обновления",
+    "Installed version": "Установленная версия",
+    "Installed Management package": "Установленный пакет Management",
+    "Package signatures and board compatibility are checked during review.":
+        "Подписи пакетов и совместимость с платой проверяются при просмотре плана.",
     "Wallpaper gallery": "Галерея обоев", "Preview unavailable": "Предпросмотр недоступен",
     "Local time": "Местное время", "UTC time": "Время UTC",
     "Select wallpaper": "Выберите обои", "Custom wallpaper…": "Пользовательские обои…",
@@ -1002,9 +1010,14 @@ class App(Adw.Application):
                     lambda: self.query(["bootloader", "backup", "--device", device, "--polkit"], display_spi)))
                 def review_spi(action):
                     def reviewed(result, error):
-                        message = self.format_data(result) if result else error
-                        self.notice(message + "\n" + tr(
-                            "Execute SPI through opiarch-config on the active text console of qualified RAM Recovery."))
+                        if result is None:
+                            self.notice(error)
+                            return
+                        details = result.get("blocker_details", [])
+                        fields = {key: value for key, value in result.items()
+                                  if key not in {"blockers", "blocker_details"}}
+                        blockers = [detail[self.language()] for detail in details] or result.get("blockers", [])
+                        self.notice("\n".join([*blockers, self.format_data(fields)]))
                     self.query(["bootloader", "transaction-plan", "--device", device, "--action", action,
                                 "--polkit"], reviewed)
                 self.module_button(page, "Review signed SPI update", lambda: review_spi("update"))
@@ -1318,8 +1331,8 @@ class App(Adw.Application):
                         if plan["targets"][0]["medium"] == "emmc" else
                         "The SD menu keeps the original default. Autonomous NVMe boot requires compatible SPI U-Boot.")
                     if not plan["write_gate_open"]:
-                        self.prompt("Review storage migration", summary + "\n\n" + tr(
-                            "Physical migration is closed pending independent review and owner approval."),
+                        self.prompt("Review storage migration", summary + "\n\n" +
+                                    plan["write_blocker"][self.language()],
                             lambda: self.copy_text(json.dumps(plan["owner_request"], ensure_ascii=False)),
                             apply="Export request")
                         return
@@ -1667,6 +1680,14 @@ class App(Adw.Application):
         chooser.connect("response", selected)
         chooser.show()
 
+    def firmware_catalog_text(self, result):
+        rows = [{key: entry[key] for key in ("repository", "package", "version", "installed_version")}
+                for entry in result["candidates"]]
+        details = self.format_data(rows)
+        if rows and not result["compatible_repository_package_verified"]:
+            details += "\n\n" + self.tr("Package signatures and board compatibility are checked during review.")
+        return details
+
     def wireless_controls(self, page, data):
         tr = self.tr
 
@@ -1706,10 +1727,10 @@ class App(Adw.Application):
             choices = [item["repository"] for item in result["candidates"]
                        if item["package"] == "opiarch-firmware-ap6256"]
             if not choices or not data.get("board_compatible"):
-                self.notice(tr("No verified compatible repository package") + "\n" + self.format_data(result))
+                self.notice(tr("No verified compatible repository package") + "\n" + self.firmware_catalog_text(result))
                 return
             picker = Gtk.DropDown.new_from_strings(choices)
-            self.prompt("Review signed firmware from repository", self.format_data(result),
+            self.prompt("Review signed firmware from repository", self.firmware_catalog_text(result),
                         lambda: review("install", source=choices[picker.get_selected()]), picker)
 
         self.module_button(page, "Search configured firmware repositories",
@@ -1765,49 +1786,56 @@ class App(Adw.Application):
                   for name, path in data.get("wallpapers", {}).items()}
         assets.update(self.wallpaper_collection())
         if assets:
-            gallery = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.SINGLE, min_children_per_line=1,
-                                  max_children_per_line=3, homogeneous=True, row_spacing=8, column_spacing=8,
-                                  activate_on_single_click=False)
-            page.append(Gtk.Label(label=tr("Wallpaper gallery"), xalign=0))
-            names = list(assets)
+            choices = list(assets)
             active = ((data.get("wallpaper") or {}).get("picture-uri") or "").strip("'\"")
-            selected = None
-            for index, name in enumerate(names):
-                title, path = assets[name]
-                tile = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
-                picture = Gtk.Picture(content_fit=Gtk.ContentFit.CONTAIN, can_shrink=True)
-                picture.set_size_request(108, 72)
-                try:
-                    if Path(path).suffix.lower() == ".svg":
-                        icon = GdkPixbuf.Pixbuf.new_from_file_at_scale(path, 480, 270, True)
-                        texture = Gdk.Texture.new_for_pixbuf(icon)
-                    else:
-                        texture = Gdk.Texture.new_from_file(Gio.File.new_for_path(path))
-                    picture.set_paintable(texture)
-                except GLib.Error:
-                    picture.set_alternative_text(tr("Preview unavailable"))
-                tile.append(picture)
-                label = Gtk.Label(label=title, wrap=True, xalign=0.5)
-                tile.append(label)
-                gallery.append(tile)
-                candidate = Path(name) if name.startswith("/") else Path(path)
-                if candidate.is_absolute() and candidate.as_uri() == active:
-                    selected = index
-            page.append(gallery)
-            if selected is not None:
-                gallery.select_child(gallery.get_child_at_index(selected))
+            def wallpaper_uri(name):
+                path = Path(name if name.startswith("/") else assets[name][1])
+                return path.as_uri() if path.is_absolute() else None
+
+            selected = next((index for index, name in enumerate(choices)
+                             if wallpaper_uri(name) == active), None)
+            current = assets[choices[selected]][0] if selected is not None else tr("Unknown")
+            if selected is None and active.startswith("file://"):
+                active_file = Gio.File.new_for_uri(active)
+                current = active_file.get_basename() or current
+            page.append(Gtk.Label(label=f'{tr("Current wallpaper")} · {current}', xalign=0, wrap=True))
+            picker = Gtk.DropDown.new_from_strings([assets[name][0] for name in choices])
+            picker.set_selected(selected if selected is not None else 0)
+            page.append(picker)
+            picture = Gtk.Picture(content_fit=Gtk.ContentFit.CONTAIN, can_shrink=True)
+            picture.set_size_request(-1, 180)
+            page.append(picture)
+
+            def update_preview(*_):
+                index = picker.get_selected()
+                texture = None
+                if index < len(choices):
+                    title, path = assets[choices[index]]
+                    try:
+                        if Path(path).suffix.lower() == ".svg":
+                            icon = GdkPixbuf.Pixbuf.new_from_file_at_scale(path, 480, 270, True)
+                            texture = Gdk.Texture.new_for_pixbuf(icon)
+                        else:
+                            texture = Gdk.Texture.new_from_file(Gio.File.new_for_path(path))
+                        picture.set_alternative_text(title)
+                    except GLib.Error:
+                        picture.set_alternative_text(tr("Preview unavailable"))
+                picture.set_paintable(texture)
+
+            picker.connect("notify::selected", update_preview)
+            update_preview()
             if available:
-                button = Gtk.Button(label=tr("Set wallpaper"), sensitive=selected is not None)
-                gallery.connect("selected-children-changed",
-                                lambda *_: button.set_sensitive(bool(gallery.get_selected_children())))
+                button = Gtk.Button(label=tr("Set wallpaper"))
+
                 def apply_selection(*_):
-                    selection = gallery.get_selected_children()
-                    if selection:
-                        self.change_appearance("wallpaper", names[selection[0].get_index()])
+                    index = picker.get_selected()
+                    if index < len(choices):
+                        self.change_appearance("wallpaper", choices[index])
+
                 button.connect("clicked", apply_selection)
                 page.append(button)
         if available:
-            button = Gtk.Button(label=tr("Custom wallpaper…"))
+            button = Gtk.Button(label=tr("Import wallpaper…"))
             button.connect("clicked", lambda *_: self.select_file(False,
                            lambda path: self.change_appearance("wallpaper", path)))
             page.append(button)
@@ -2744,7 +2772,9 @@ class App(Adw.Application):
                 hours, minutes = divmod(remaining // 60, 60)
                 elapsed = (f"{days} {tr('Days')} " if days else "") + f"{hours:02}:{minutes:02}"
                 self.row(status, tr("Uptime"), elapsed)
-            self.row(status, tr("Git commit"), value(data.get("image_commit")))
+            self.row(status, tr("Image source commit"), value(data.get("image_commit")))
+            self.row(status, tr("Installed update source commit"), value(data.get("update_commit")))
+            self.row(status, tr("Installed Management package"), value(data.get("management_package_version")))
             self.row(status, tr("Device Tree compatible"), self.format_data(data.get("dt_compatible")))
             self.row(status, tr("CPU"), self.format_data(data.get("cpu")))
             for mount_key in ("root_mount", "boot_mount"):

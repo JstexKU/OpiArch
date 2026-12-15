@@ -1,0 +1,41 @@
+name: OPI-032 acceptance fixes
+on:
+  push:
+    branches: [opi-025]
+permissions:
+  contents: read
+jobs:
+  packages:
+    if: contains(github.event.head_commit.message, '[package-only]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Install package and GTK test tooling
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends makepkg pacman-package-manager fakeroot zstd libarchive-tools python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 gir1.2-nm-1.0 xvfb xauth dbus
+      - name: Targeted acceptance regressions
+        run: |
+          sudo python3 tests/test_opi032.py -v
+          for suite in test_storage_installer test_owner_approval test_opi031 test_wireless_firmware test_motd test_alpha_kernel_policy; do
+            python3 "tests/$suite.py"
+          done
+          GTK_A11Y=none xvfb-run -a dbus-run-session -- python3 tests/test_wallpaper_gallery.py -v
+      - name: Build and verify the two-package update bundle
+        run: |
+          work=$(mktemp -d)
+          cp /etc/makepkg.conf "$work/makepkg.conf"
+          printf '\nPKGEXT=.pkg.tar.zst\n' >> "$work/makepkg.conf"
+          bash scripts/package-management.sh build "$work/built" "$work/makepkg.conf"
+          management="$work/built/opiarch-management-0.1.0-24-any.pkg.tar.zst"
+          test "$(bsdtar -xOf "$management" usr/share/opiarch/management-build)" = "0.1.0-24 $GITHUB_SHA"
+          test "$(bsdtar -xOf "$management" usr/lib/opiarch/installer/opiarch-storage.py | sha256sum | cut -d' ' -f1)" = "$(sha256sum installer/opiarch-storage.py | cut -d' ' -f1)"
+          bash scripts/build-touch-update.sh "$RUNNER_TEMP/opi032-owner-update" "$work/built"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: opi032-owner-update
+          path: ${{ runner.temp }}/opi032-owner-update/
+          if-no-files-found: error

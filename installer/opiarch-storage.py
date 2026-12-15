@@ -173,17 +173,47 @@ def migration_target(item, medium, aliases, swap, btrfs_members):
             "boot_path_verified": False, "write_available": False}
 
 
+class SetupIncomplete(ValueError):
+    pass
+
+
+class UnsupportedSource(ValueError):
+    pass
+
+
+class IneligibleTarget(ValueError):
+    pass
+
+
+class StalePlan(ValueError):
+    pass
+
+
+def require_setup():
+    try:
+        mode = (STATE / "setup-complete").stat().st_mode
+    except FileNotFoundError:
+        mode = 0
+    if not stat.S_ISREG(mode):
+        raise SetupIncomplete("complete first-boot setup before migration")
+
+
 def migration_plan(target=None, token=None):
-    disk, boot, root = sd_source()
-    if not (STATE / "setup-complete").is_file():
-        raise ValueError("complete first-boot setup before migration")
+    try:
+        disk, boot, root = sd_source()
+    except (ValueError, FileNotFoundError) as error:
+        raise UnsupportedSource(str(error)) from error
+    require_setup()
     if token and not target:
         raise ValueError("explicit target required to recheck a plan")
     alias = Path(target) if target is not None else None
     if alias is not None:
         if alias.parent != BY_ID or not alias.is_symlink():
-            raise ValueError("use a stable /dev/disk/by-id target")
-        target = block(alias)
+            raise IneligibleTarget("use a stable /dev/disk/by-id target")
+        try:
+            target = block(alias)
+        except (ValueError, FileNotFoundError) as error:
+            raise IneligibleTarget("target is no longer an eligible block device") from error
     data = json.loads(run("lsblk", "--tree", "-J", "-b", "-o",
                           "PATH,TYPE,SIZE,RO,MOUNTPOINTS,MODEL,SERIAL,MAJ:MIN,PTTYPE,PARTUUID,FSTYPE,START,PARTTYPE,UUID"))
     by_id = {}
@@ -211,8 +241,8 @@ def migration_plan(target=None, token=None):
         if candidate is not None:
             candidates.append(candidate)
     if alias is not None and (len(candidates) != 1 or str(alias) not in candidates[0]["by_id"] or
-                              block(alias) != target):
-        raise ValueError("target not eligible; no writes permitted")
+                              not same_target(alias, target)):
+        raise IneligibleTarget("target not eligible; no writes permitted")
     result = {"source": disk, "root": root, "boot": boot, "targets": candidates,
               "status": "read-only plan; physical writes unavailable",
               "policy": "offline/quiesced source, new UUIDs, preserve accounts and settings, retain SD"}
@@ -220,6 +250,13 @@ def migration_plan(target=None, token=None):
         boot_id = Path("/proc/sys/kernel/random/boot_id").read_text().strip()
         result |= migration_confirmation(result | {"selected_by_id": str(alias)}, token, boot_id, time.monotonic())
     return result
+
+
+def same_target(alias, device):
+    try:
+        return block(alias) == device
+    except (ValueError, FileNotFoundError):
+        return False
 
 
 def migration_confirmation(plan, token, boot_id, uptime):
@@ -231,7 +268,7 @@ def migration_confirmation(plan, token, boot_id, uptime):
 
     current = for_slot(slot)
     if token is not None and not any(hmac.compare_digest(token, digest) for digest in (current, for_slot(slot - 1))):
-        raise ValueError("migration target or layout changed, or the plan expired")
+        raise StalePlan("migration target or layout changed, or the plan expired")
     return {"selected_by_id": plan["selected_by_id"], "plan_token": token or current,
             "token_max_age_seconds": PLAN_WINDOW * 2}
 

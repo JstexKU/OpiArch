@@ -12,7 +12,7 @@ import tempfile
 import time
 import uuid
 
-from . import physical_approval, repository, snapshots
+from . import physical_approval, repository, snapshots, spi_manager
 from .core import Error
 
 BACKEND = Path("/usr/bin/opiarch-boot")
@@ -63,20 +63,29 @@ def registration(spi, device, ledger_uuid):
 
 @contextmanager
 def enrolled(spi, device):
-    claim = physical_approval.read_signed("spi")
+    try:
+        claim = physical_approval.read_signed("spi")
+        if not isinstance(claim, dict):
+            raise ValueError("invalid owner SPI enrollment")
+        begin, end = claim["reviewed_at"], claim["valid_until"]
+    except (Error, OSError, ValueError, KeyError, subprocess.SubprocessError):
+        raise spi_manager.reason("SPI_ENROLLMENT") from None
     target = spi.spi_target(device)
     spi.qualified_target(target)
-    info, _ = spi.backup_snapshot(ORIGINAL, target, private=True)
-    begin, end = claim["reviewed_at"], claim["valid_until"]
+    try:
+        info, _ = spi.backup_snapshot(ORIGINAL, target, private=True)
+    except (OSError, ValueError, KeyError, subprocess.SubprocessError):
+        raise spi_manager.reason("SPI_BACKUP") from None
     if (set(claim) != {"schema", "purpose", "board_id", "original_sha256", "candidate_sha256",
                        "ledger_uuid", "reviewed_at", "valid_until"}
             or claim["schema"] != 1 or claim["purpose"] != "opiarch-owner-spi"
             or claim["board_id"] != board(spi) or claim["original_sha256"] != info["sha256"]
             or claim["candidate_sha256"] != spi.SPI_SHA256
-            or str(uuid.UUID(claim["ledger_uuid"])) != claim["ledger_uuid"]
+            or not isinstance(claim["ledger_uuid"], str)
+            or not re.fullmatch(r"[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}", claim["ledger_uuid"])
             or type(begin) is not int or type(end) is not int
             or not begin <= time.time() < end or not 0 < end - begin <= 86400):
-        raise ValueError("invalid, expired or nonmatching owner SPI enrollment")
+        raise spi_manager.reason("SPI_ENROLLMENT")
     # Keep the qualified first-write envelope and every runtime requirement.
     # These settings are scoped to this process. No automatic production authorization.
     with tempfile.TemporaryDirectory(prefix=".spi-owner-", dir=snapshots.STATE) as work:
@@ -97,6 +106,37 @@ def enrolled(spi, device):
         spi.SPI_LEDGER_UUID = claim["ledger_uuid"]
         spi.APPROVED_SPI_LAYOUTS = ((target["name"], target["size"], target["erasesize"], target["offset"]),)
         yield
+
+
+def review_transaction(spi, action, device):
+    approval_dir = TRANSACTION if all((TRANSACTION / file).is_file()
+                                      for file in ("approval.json", "approval.json.sig")) else None
+    try:
+        report, _, _ = spi.transaction_plan(action, device, ORIGINAL, approval_dir, qualification=True)
+    except (OSError, ValueError) as error:
+        # The installed qualified backend exposes diagnostic strings rather
+        # than reason codes. Match only errors scoped to approval or its ledger.
+        message = str(error).lower()
+        filename = getattr(error, "filename", None)
+        if ("ledger" in message or "receipt" in message
+                or filename and Path(filename).is_relative_to(spi.SPI_LEDGER_MOUNT)):
+            raise spi_manager.reason("SPI_LEDGER") from None
+        if ("approval" in message
+                or filename and Path(filename).is_relative_to(TRANSACTION)):
+            raise spi_manager.reason("SPI_APPROVAL") from None
+        raise
+    blockers = report["blockers"]
+    if "SPI_CONSOLE" in (spi_manager.BLOCKERS.get(message) for message in blockers):
+        # The executor checks the console before Recovery. Review can safely
+        # report both facts without making either check optional at execution.
+        try:
+            spi.recovery_runtime()
+        except ValueError as error:
+            if str(error) in spi_manager.BLOCKERS:
+                blockers.append(str(error))
+        except (OSError, subprocess.SubprocessError):
+            blockers.append("boot the physically qualified RAM Recovery first")
+    return report | {"blocker_details": [spi_manager.blocker_detail(message) for message in blockers]}
 
 
 def request(operation, device, action=None, value=None, token=None):
@@ -123,8 +163,7 @@ def request(operation, device, action=None, value=None, token=None):
                     "offboard_backup_verified": True, "id": uuid.uuid4().hex,
                     "clock": clock, "expires_at": clock["utc"] + spi.SPI_APPROVAL_MAX_AGE}
         if operation == "transaction-plan":
-            report, _, _ = spi.transaction_plan(action, device, ORIGINAL, TRANSACTION, qualification=True)
-            return report
+            return review_transaction(spi, action, device)
         if operation == "execute":
             if not isinstance(token, str) or not re.fullmatch("SPI-FIRST-" + action.upper() + "-[a-f0-9]{64}", token):
                 raise Error("INVALID_ARGUMENT")

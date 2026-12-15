@@ -53,6 +53,8 @@ def about():
             "control_center_version": versions["opiarch-control-center"],
             "backend_version": VERSION, "api_version": SCHEMA_VERSION,
             "branding_version": versions["opiarch-branding"], "architecture": os.uname().machine,
+            "image_commit": image_commit, "update_commit": system.update_commit(versions["opiarch-management"]),
+            "management_package_version": versions["opiarch-management"],
             "git_commit": image_commit, "build_id": image_commit[:12] if image_commit else None,
             "kernel": os.uname().release, "component_versions": versions, "license": "GPL-3.0-only",
             "logo_status": "working mark",

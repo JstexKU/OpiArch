@@ -1,6 +1,7 @@
 #!/usr/bin/python -I
 # SPDX-License-Identifier: GPL-3.0-only
 import json
+import os
 import sys
 
 sys.path.insert(0, "/usr/lib/opiarch")
@@ -8,11 +9,15 @@ from management import installer, live_install
 from management.core import Error
 
 try:
+    if os.geteuid() != 0:
+        raise Error("NOT_AUTHORIZED")
     operation, *args = sys.argv[1:]
     if operation == "install-report" and not args:
         result = installer.request(operation)
     elif operation in {"install-plan", "install-apply"} and len(args) == (7 if operation == "install-plan" else 8):
         result = installer.request(operation, *args[:4], int(args[4]), int(args[5]), *args[6:])
+    elif operation == "live-plan" and len(args) <= 1:
+        result = live_install.request(operation, *args)
     elif operation == "live-apply" and len(args) == 2:
         result = live_install.request(operation, *args)
     elif operation == "live-report" and not args:

@@ -25,8 +25,11 @@ for name in "${packages[@]}"; do
     cp -a --no-preserve=ownership "$repo"/{desktop,config,profiles,docs,branding} "$target/"
     if [[ "$name" == opiarch-management ]]; then
         mkdir "$target/installer" "$target/firmware"
+        if commit=$(git -C "$repo" rev-parse --verify HEAD 2>/dev/null); then
+            printf '%s\n' "$commit" > "$target/management-build-commit"
+        fi
         cp "$repo/firmware/confirmed.sha256" "$target/firmware/"
-        for file in live-migration.py backup-recovery.py migrate-offline-image.sh copy-system.py migration-target.py image-layout.py rebuild-migrated-initramfs.sh; do
+        for file in opiarch-storage.py live-migration.py backup-recovery.py migrate-offline-image.sh copy-system.py migration-target.py image-layout.py rebuild-migrated-initramfs.sh; do
             cp "$repo/installer/$file" "$target/installer/$file"
         done
     fi

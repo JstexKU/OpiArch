@@ -426,13 +426,15 @@ def authorize(argv, progress_sink=None, interactive=False, *, input_stream=None)
             raise failure(reason, repository=repository)
         if last in MESSAGES:
             raise failure(last)
-        from . import backup, boot_edid, installer, performance, repository, rtc, snapshots
+        from . import backup, boot_edid, installer, performance, repository, rtc, snapshots, spi_manager
         if last in backup.REASONS:
             backup.fail(last)
         if last in repository.REASONS:
             raise repository.failure(last)
         if last in snapshots.DETAILS:
             snapshots.fail(last)
+        if last in spi_manager.DETAILS:
+            raise spi_manager.reason(last)
         if last in installer.DETAILS:
             installer.fail(last)
         if last in boot_edid.DETAILS:

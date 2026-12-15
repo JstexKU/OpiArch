@@ -7,6 +7,7 @@ permissions:
   actions: read
 jobs:
   prepare:
+    if: ${{ !contains(github.event.head_commit.message, '[package-only]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -174,8 +175,8 @@ jobs:
           sudo env GITHUB_ACTIONS=true OPIARCH_IMAGE_VISIBILITY=public OPIARCH_OFFICIAL_ALPHA=true \
             bash installer/build-sd-image.sh "$VARIANT" engineering 2>&1 | tee sd-logs/build.log
           sed -e 's/^opiarch-branding 0[.]1[.]0-8$/opiarch-branding 0.1.0-11/' \
-              -e 's/^opiarch-management 0[.]1[.]0-17$/opiarch-management 0.1.0-23/' \
-              -e 's/^opiarch-control-center 0[.]1[.]0-13$/opiarch-control-center 0.1.0-19/' \
+              -e 's/^opiarch-management 0[.]1[.]0-17$/opiarch-management 0.1.0-24/' \
+              -e 's/^opiarch-control-center 0[.]1[.]0-13$/opiarch-control-center 0.1.0-20/' \
               "accepted/accepted-$VARIANT-packages.txt" > "$RUNNER_TEMP/expected-packages.txt"
           cmp "$RUNNER_TEMP/expected-packages.txt" sd-output/packages.txt
           cmp "accepted/accepted-$VARIANT-boot.sha256" sd-output/reused-boot.sha256

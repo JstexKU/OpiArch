@@ -22,10 +22,16 @@ MIB = 1024**2
 NAME = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9._-]{0,80}\.img")
 PHASES = {"source_capture", "validation", "partitioning", "filesystems", "copying", "boot_configuration", "verification"}
 DETAILS = {
-    "INSTALL_LIVE_GATE": ("Physical migration is closed pending independent review and owner approval.",
-                          "Физический перенос закрыт до независимого ревью и решения владельца."),
-    "INSTALL_LIVE_SOURCE": ("The live source or target cannot be verified. Use the original configured OpiArch microSD.",
-                            "Источник или цель не прошли проверку. Загрузите исходную настроенную microSD OpiArch."),
+    "INSTALL_LIVE_GATE": ("A valid signed owner approval is required for this migration plan.",
+                          "Для этого плана переноса нужен действующий подписанный допуск владельца."),
+    "INSTALL_LIVE_SOURCE": ("The current system is not a supported OpiArch microSD source.",
+                            "Текущая система не подходит в качестве исходной microSD OpiArch."),
+    "INSTALL_LIVE_SETUP": ("Complete first-boot setup before planning migration.",
+                          "Перед планированием переноса завершите первоначальную настройку."),
+    "INSTALL_LIVE_TARGET": ("The selected device is unavailable or ineligible for migration. Scan again.",
+                           "Выбранный накопитель недоступен или не подходит для переноса. Повторите поиск."),
+    "INSTALL_LIVE_INSPECTION": ("Could not inspect storage. Check that the storage tools and device metadata are available.",
+                               "Не удалось проверить накопители. Проверьте доступность системных утилит и метаданных устройств."),
     "INSTALL_LIVE_FAILED": ("Migration stopped. Review the saved operation state before reusing the target.",
                             "Перенос прерван. Проверьте сохранённое состояние операции перед использованием цели."),
     "INSTALL_INPUT": ("Use a root-owned, read-only verified .img in the private installer directory.",

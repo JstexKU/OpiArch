@@ -317,3 +317,7 @@ Use the [live migration guide](docs/management.md#live-microsd-to-nvme-candidate
 ## OPI-031
 
 Review the [candidate update procedure](docs/touch-update.md#updating-the-opi-031-candidate) to update an existing microSD installation. SPI authorization and physical storage qualification remain separate.
+
+## OPI-032 physical acceptance fixes
+
+For the installed OPI-031 Touch candidate, see the [package-only update](docs/touch-update.md#updating-the-opi-031-candidate-with-opi-032).

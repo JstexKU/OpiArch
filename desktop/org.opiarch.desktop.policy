@@ -58,10 +58,10 @@
     <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/opiarch/manage-boot-edid</annotate>
   </action>
   <action id="org.opiarch.storage.prepare-image">
-    <description>Prepare an offline OpiArch storage image</description>
-    <description xml:lang="ru">Подготовить офлайн-образ OpiArch</description>
-    <message>Administrator authentication is required to prepare an OpiArch storage image</message>
-    <message xml:lang="ru">Для подготовки образа накопителя нужна авторизация администратора</message>
+    <description>Plan or perform an OpiArch storage operation</description>
+    <description xml:lang="ru">Спланировать или выполнить операцию с накопителем OpiArch</description>
+    <message>Administrator authentication is required for the requested OpiArch storage operation</message>
+    <message xml:lang="ru">Для запрошенной операции с накопителем OpiArch нужна авторизация администратора</message>
     <defaults><allow_any>no</allow_any><allow_inactive>no</allow_inactive><allow_active>auth_admin</allow_active></defaults>
     <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/opiarch/manage-install</annotate>
   </action>

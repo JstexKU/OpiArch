@@ -16,7 +16,8 @@ class View:
     change_appearance = lambda self, setting, value: self.calls.append((setting, value))
 
     def wallpaper_collection(self):
-        return {str(self.full): ("Abstract", str(self.preview))}
+        return {str(self.full): ("Abstract", str(self.preview)),
+                str(self.other): ("Beach", str(self.other_preview))}
 
 
 class Gallery(unittest.TestCase):
@@ -24,6 +25,7 @@ class Gallery(unittest.TestCase):
         view = View()
         folder = ROOT / "branding/wallpapers/collection"
         view.full, view.preview = folder / "abstract.webp", folder / "previews/abstract.webp"
+        view.other, view.other_preview = folder / "beach.webp", folder / "previews/beach.webp"
         view.calls = []
         box = ui.Gtk.Box(orientation=ui.Gtk.Orientation.VERTICAL)
         ui.App.appearance_controls(view, box, {"wallpaper": {"picture-uri": view.full.as_uri()}},
@@ -33,9 +35,11 @@ class Gallery(unittest.TestCase):
         window.present()
         context = ui.GLib.MainContext.default()
         deadline = time.monotonic() + 2
-        flow = box.get_first_child().get_next_sibling()
-        tile = flow.get_child_at_index(0).get_child()
-        picture = tile.get_first_child()
+        current = box.get_first_child()
+        picker = current.get_next_sibling()
+        picture = picker.get_next_sibling()
+        self.assertIsInstance(picker, ui.Gtk.DropDown)
+        self.assertIn("Abstract", current.get_label())
         while picture.get_width() < 1 and time.monotonic() < deadline:
             while context.pending():
                 context.iteration(False)
@@ -43,9 +47,14 @@ class Gallery(unittest.TestCase):
         self.assertGreater(picture.get_width(), 0)
         self.assertIsInstance(picture.get_paintable(), ui.Gdk.Texture)
         self.assertEqual(picture.get_paintable().get_width(), 480)
-        self.assertEqual(flow.get_selected_children()[0].get_index(), 0)
-        flow.get_next_sibling().emit("clicked")
-        self.assertEqual(view.calls, [("wallpaper", str(view.full))])
+        self.assertEqual(picker.get_selected(), 0)
+        initial = picture.get_paintable()
+        picker.set_selected(1)
+        selected = picture.get_paintable()
+        self.assertIsInstance(selected, ui.Gdk.Texture)
+        self.assertNotEqual(initial.save_to_png_bytes().get_data(), selected.save_to_png_bytes().get_data())
+        picture.get_next_sibling().emit("clicked")
+        self.assertEqual(view.calls, [("wallpaper", str(view.other))])
         window.destroy()
 
 
