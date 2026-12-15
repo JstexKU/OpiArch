@@ -1,0 +1,5 @@
+{
+  "logo": {"type": "file", "source": "/usr/share/opiarch/branding/fastfetch-logo.txt", "color": {"1": "38;2;184;156;219"}},
+  "display": {"key": {"color": "38;2;184;156;219"}},
+  "modules": ["os", "host", "kernel", "cpu", "gpu", "display", "memory", "disk", "de"]
+}

@@ -10,13 +10,13 @@ import signal
 import subprocess
 import sys
 import tempfile
+import time
 
-from . import installer, packages, snapshots as s
-from .core import Error, require_token
+from . import installer, packages, physical_approval, snapshots as s
+from .core import Error, digest, require_token
 
 ENGINE = Path("/usr/lib/opiarch/installer")
 STORAGE = Path("/usr/bin/opiarch-storage")
-PRODUCTION_WRITES = False
 JOURNAL = "last-live-install.json"
 
 
@@ -35,13 +35,22 @@ def review(device=None, token=None):
     args = [str(STORAGE), "plan"]
     if device:
         args += ["--target", device]
+    signed_scope = physical_approval.live_storage_claim() if device else None
+    preferred = physical_approval.preferred_storage_token(signed_scope, device) if token is None else None
     if token is not None:
         require_token(token)
         if not device:
             raise Error("INVALID_ARGUMENT")
         args += ["--recheck-token", token]
     try:
-        data = json.loads(packages.capture(*args, timeout=30))
+        if preferred:
+            try:
+                raw = packages.capture(*args, "--recheck-token", preferred, timeout=30)
+            except Error:
+                raw = packages.capture(*args, timeout=30)
+        else:
+            raw = packages.capture(*args, timeout=30)
+        data = json.loads(raw)
     except Error:
         if token:
             raise Error("STALE_PLAN") from None
@@ -49,7 +58,15 @@ def review(device=None, token=None):
     data["targets"] = [entry for entry in data["targets"] if entry["medium"] in {"nvme", "emmc"}]
     if device and len(data["targets"]) != 1:
         raise Error("INVALID_ARGUMENT")
-    return data | {"write_gate_open": PRODUCTION_WRITES,
+    scope = None
+    if device:
+        scope = {"purpose": "opiarch-live-storage", "device": device,
+                 "boot_id": Path("/proc/sys/kernel/random/boot_id").read_text().strip(),
+                 "source": data["source"], "target": data["targets"][0], "plan_token": data["plan_token"]}
+    approved = scope is not None and signed_scope is not None and digest(scope) == digest(signed_scope)
+    return data | {"write_gate_open": approved,
+                   "owner_request": ({"scope": scope, "issued_boottime": int(time.clock_gettime(time.CLOCK_BOOTTIME))}
+                                     if scope else None),
                    "boot_modes": (("emmc-user-area", "original-microsd")
                                   if device and data["targets"][0]["medium"] == "emmc" else
                                   ("sd-uboot-nvme-root", "compatible-spi-uboot-nvme", "original-microsd")),
@@ -111,7 +128,8 @@ def execute(device, token):
     if os.geteuid() != 0:
         raise Error("NOT_AUTHORIZED")
     require_token(token)
-    if not PRODUCTION_WRITES:
+    plan = review(device, token)
+    if not plan["write_gate_open"]:
         raise installer.reason("INSTALL_LIVE_GATE")
     required = ("btrfs", "rsync", "sgdisk", "blockdev", "lsblk", "blkid", "findmnt", "mount", "umount",
                 "mkfs.vfat", "fsck.vfat", "mkfs.btrfs", "lsinitcpio", "unshare")
@@ -120,6 +138,8 @@ def execute(device, token):
     engine = backend()
     with s.lock(), catch_termination():
         plan = review(device, token)
+        if not plan["write_gate_open"]:
+            raise installer.reason("INSTALL_LIVE_GATE")
         if len(plan["targets"]) != 1:
             raise Error("INVALID_ARGUMENT")
         identity = s.layout()
@@ -129,6 +149,7 @@ def execute(device, token):
         journal = s.STATE / JOURNAL
         final = {"state": "starting", "plan": plan, "started_at": s.now()}
         final["plan"].pop("plan_token", None)
+        final["plan"].pop("owner_request", None)
 
         def progress(stage):
             final["state"] = stage
@@ -137,8 +158,10 @@ def execute(device, token):
 
         def recheck():
             checked = review(device, token)
-            if checked["targets"] != plan["targets"] or s.layout() != identity:
+            if (not checked["write_gate_open"] or checked["targets"] != plan["targets"]
+                    or s.layout() != identity):
                 raise Error("STALE_PLAN")
+            physical_approval.consume(token)
 
         item, = plan["targets"]
         disk = engine.Disk(Path(device), Path(item["device"]), item["major_minor"], item["disk_sequence"], item["bytes"], item["medium"])

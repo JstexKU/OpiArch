@@ -1,0 +1,6 @@
+/* OpiArch Violet, derived from the owner's colour palette. */
+@define-color accent_color #b89cdb;
+@define-color accent_bg_color #6e55b4;
+@define-color accent_fg_color #f5efff;
+@define-color theme_selected_bg_color #6e55b4;
+@define-color theme_selected_fg_color #f5efff;

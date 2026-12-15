@@ -71,5 +71,7 @@ The `opi-031-owner-update-*` artifact updates the existing microSD installation.
 Verify its digest and `SHA256SUMS`, then use
 `bash scripts/sign-touch-update.sh . "$FPR"` with the existing trusted owner
 key. On the board, verify `SHA256SUMS` again, then run the updater with its recovery-point option
-`sudo /usr/bin/python -I scripts/migrate-management.py install --snapshot-before ./opiarch-management-0.1.0-22-any.pkg.tar.zst ./opiarch-control-center-0.1.0-18-any.pkg.tar.zst ./opiarch-branding-0.1.0-11-any.pkg.tar.zst`.
+`sudo /usr/bin/python -I scripts/migrate-management.py install --snapshot-before ./opiarch-management-0.1.0-23-any.pkg.tar.zst ./opiarch-control-center-0.1.0-19-any.pkg.tar.zst ./opiarch-branding-0.1.0-11-any.pkg.tar.zst`.
 Restart Control Center. Branding upgrades to 0.1.0-11. Installed private AP6256 stays in place.
+
+The same signed three-package bundle also upgrades the installed e464c3d candidate directly.

@@ -385,3 +385,39 @@ meta-candidate does not establish Orange Pi calibration compatibility.
 Control Center can review an SPI candidate and create a private, double-read
 backup. Writes remain governed by signed authorization. eMMC migration
 uses the user area and verifies the loader readback. On-board eMMC boot is pending.
+
+## Owner-controlled physical operations
+
+Storage planning displays a per-operation owner request in Control Center.
+To export it from CLI, use
+`opiarchctl --json storage live-plan --device /dev/disk/by-id/ID` and extract
+`.data.owner_request`. Sign the exact JSON with the enrolled OpiArch
+repository owner key. Install the JSON and its detached signature as
+root-owned readable `/etc/opiarch/physical-approval/storage.json[.sig]`.
+Use a root-controlled directory (0755). The request binds the current boot,
+device inventory and confirmation token. It is valid for up to five minutes.
+Refresh the plan, review the target and confirm explicitly. A consumed token
+cannot authorize another write. Failed writes still require a new request.
+
+SPI retains qualified RAM Recovery, the active foreground text console,
+hardware OTP validation, exact erase range, offline backup, isolation and
+the ext4 USB replay ledger. Prepare the original backup first with
+`sudo opiarch-boot backup --device mtd0 --output /var/lib/opiarch/spi-original`
+and verify a separate off-board copy. Run
+`sudo opiarchctl bootloader register --device mtd0 --value LEDGER_UUID`.
+Have the owner review and sign the JSON, and install it as
+`/etc/opiarch/physical-approval/spi.json[.sig]`.
+Use `bootloader authorization --device mtd0 --action update --value verified-offboard-backup` (or `restore`)
+to generate the separate operation approval in the current Recovery boot.
+By signing, the owner attests the reviewed layout, verified off-board backup
+and observed clock. Use the existing qualified primary EdDSA signer;
+place `approval.json` and `approval.json.sig` under
+`/etc/opiarch/physical-approval/spi-transaction/`.
+Use `opiarch-config` on the active local console to review and execute,
+or use `bootloader transaction-plan` and `bootloader execute` with the
+same device/action and the exact confirmation. Control Center can review
+the signed operation and display the handoff. The qualified executor requires
+the text console for writes. The existing external ledger and
+`/var/lib/opiarch/backups` requirements remain in effect.
+
+Renewal also accepts the exact previously qualified candidate. A partial or unknown write requires the existing independent recovery path.

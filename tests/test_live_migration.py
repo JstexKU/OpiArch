@@ -18,7 +18,8 @@ from management.core import Error
 
 class Contracts(unittest.TestCase):
     def test_write_gate_precedes_loading_executor(self):
-        with patch.object(live_install.os, "geteuid", return_value=0), patch.object(live_install, "backend") as engine:
+        with patch.object(live_install.os, "geteuid", return_value=0), patch.object(live_install, "review", return_value={"write_gate_open": False}), \
+                patch.object(live_install, "backend") as engine:
             with self.assertRaises(Error) as error:
                 live_install.execute("/dev/disk/by-id/nvme-test", "1" * 64)
             self.assertEqual(error.exception.reason, "INSTALL_LIVE_GATE")

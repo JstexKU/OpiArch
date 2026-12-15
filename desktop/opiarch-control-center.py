@@ -20,6 +20,12 @@ BACKEND = "/usr/bin/opiarch-desktop"
 MANAGEMENT = "/usr/bin/opiarchctl"
 # Complete EN/RU catalog; technical names and package identifiers stay intact.
 RU = {
+    "Review signed SPI update": "Проверить подписанное обновление SPI",
+    "Review signed SPI restore": "Проверить подписанное восстановление SPI",
+    "Execute SPI through opiarch-config on the active text console of qualified RAM Recovery.":
+        "Выполните запись SPI через opiarch-config на активной текстовой консоли проверенной RAM Recovery.",
+    "Export request": "Экспортировать запрос",
+
     "Login greeting": "Приветствие при входе", "System default": "Системное значение",
     "My preference": "Мой выбор", "Use system default": "Как в системе",
     "Compact MOTD": "Компактное MOTD", "Expanded MOTD": "Расширенное MOTD",
@@ -994,6 +1000,15 @@ class App(Adw.Application):
                 self.module_button(page, "Back up SPI", lambda: self.prompt(
                     "Back up SPI", "Read SPI into a private verified backup?",
                     lambda: self.query(["bootloader", "backup", "--device", device, "--polkit"], display_spi)))
+                def review_spi(action):
+                    def reviewed(result, error):
+                        message = self.format_data(result) if result else error
+                        self.notice(message + "\n" + tr(
+                            "Execute SPI through opiarch-config on the active text console of qualified RAM Recovery."))
+                    self.query(["bootloader", "transaction-plan", "--device", device, "--action", action,
+                                "--polkit"], reviewed)
+                self.module_button(page, "Review signed SPI update", lambda: review_spi("update"))
+                self.module_button(page, "Review signed SPI restore", lambda: review_spi("restore"))
         elif name == "wireless":
             self.wireless_controls(page, data)
         elif name == "regional":
@@ -1303,8 +1318,10 @@ class App(Adw.Application):
                         if plan["targets"][0]["medium"] == "emmc" else
                         "The SD menu keeps the original default. Autonomous NVMe boot requires compatible SPI U-Boot.")
                     if not plan["write_gate_open"]:
-                        self.notice(summary + "\n\n" + tr(
-                            "Physical migration is closed pending independent review and owner approval."))
+                        self.prompt("Review storage migration", summary + "\n\n" + tr(
+                            "Physical migration is closed pending independent review and owner approval."),
+                            lambda: self.copy_text(json.dumps(plan["owner_request"], ensure_ascii=False)),
+                            apply="Export request")
                         return
 
                     def apply():

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 pkgname=opiarch-management
 pkgver=0.1.0
-pkgrel=22
+pkgrel=23
 pkgdesc='OpiArch modular management backend and terminal tools'
 arch=('any')
 url='https://github.com/JstexKU/OpiArch'
@@ -27,7 +27,7 @@ package() {
     install -Dm644 desktop/dialogrc "$pkgdir/usr/share/opiarch/dialogrc"
     install -Dm644 profiles/base/packages.json "$pkgdir/usr/share/opiarch/packages.json"
     install -Dm755 desktop/manage-wireless "$pkgdir/usr/lib/opiarch/manage-wireless"
-    for file in foot.ini starship.toml; do
+    for file in foot.ini starship.toml gtk.css config.jsonc opiarch-violet.fish; do
         install -Dm644 "config/violet/$file" "$pkgdir/usr/share/opiarch/violet/$file"
     done
     install -Dm644 firmware/confirmed.sha256 "$pkgdir/usr/lib/opiarch/firmware/ap6256-manifest.sha256"

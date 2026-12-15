@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import re
 import sys
+import subprocess
 import uuid
 
 from . import packages, snapshots
@@ -14,9 +15,14 @@ HELPER = "/usr/lib/opiarch/manage-spi-backup"
 BACKEND = "/usr/bin/opiarch-boot"
 
 
-def request(operation, device, polkit=False):
+def request(operation, device, polkit=False, action=None, value=None, token=None):
     if not isinstance(device, str) or not re.fullmatch(r"mtd[0-9]{1,4}", device):
         raise Error("INVALID_ARGUMENT")
+    if operation == "transaction-plan" and polkit and action in {"update", "restore"}:
+        return packages.authorize(["/usr/bin/pkexec", HELPER, device, action])
+    if operation in {"register", "authorization", "transaction-plan", "execute"} and not polkit:
+        from . import spi_owner
+        return spi_owner.request(operation, device, action, value, token)
     if operation == "plan" and not polkit:
         return json.loads(packages.capture(BACKEND, "plan", "--medium", "spi", "--device", device, timeout=30))
     if operation != "backup":
@@ -39,10 +45,12 @@ def backup(device):
 
 def main():
     try:
-        if len(sys.argv) != 2 or os.geteuid() != 0:
+        if len(sys.argv) not in (2, 3) or os.geteuid() != 0:
             raise Error("NOT_AUTHORIZED")
-        print("OPIARCH_RESULT " + json.dumps(request("backup", sys.argv[1])))
+        result = (request("backup", sys.argv[1]) if len(sys.argv) == 2 else
+                  request("transaction-plan", sys.argv[1], action=sys.argv[2]))
+        print("OPIARCH_RESULT " + json.dumps(result))
     except Error as exc:
         sys.exit("OPIARCH_ERROR " + (exc.reason or exc.code))
-    except (OSError, ValueError, KeyError):
+    except (OSError, ValueError, KeyError, subprocess.SubprocessError):
         sys.exit("OPIARCH_ERROR TRANSACTION")

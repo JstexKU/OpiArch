@@ -10,7 +10,9 @@ import tempfile
 from .core import Error
 
 ASSETS = Path("/usr/share/opiarch/violet")
-COMPONENTS = {"foot": "foot/foot.ini", "starship": "starship.toml"}
+COMPONENTS = {"foot": "foot/foot.ini", "starship": "starship.toml",
+              "gtk3": "gtk-3.0/gtk.css", "gtk4": "gtk-4.0/gtk.css",
+              "fish": "fish/conf.d/opiarch-violet.fish", "fastfetch": "fastfetch/config.jsonc"}
 
 
 def read(path):

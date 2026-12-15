@@ -44,6 +44,7 @@ jobs:
             ':(exclude)docs/physical-acceptance.md' ':(exclude)docs/physical-acceptance.ru.md' \
             ':(exclude)desktop/setup-tui.py' ':(exclude)scripts/migrate-management.py' ':(exclude)installer/migrate-offline-image.sh' \
             ':(exclude)config/opiarch-firstboot.py' ':(exclude)config/violet/**' \
+            ':(exclude)desktop/management/physical_approval.py' ':(exclude)desktop/management/spi_owner.py' ':(exclude)desktop/management/live_install.py' ':(exclude)desktop/management/violet.py' \
             ':(exclude)desktop/manage-greeting' ':(exclude)desktop/manage-spi-backup' ':(exclude)desktop/management/spi_manager.py' \
             ':(exclude)desktop/management/system.py' ':(exclude)desktop/management/appearance.py' ':(exclude)desktop/management/violet.py' \
             ':(exclude)desktop/management/backup.py' ':(exclude)docs/touch-update.md' ':(exclude)docs/touch-update.ru.md'
@@ -77,6 +78,7 @@ jobs:
           sudo unshare --mount --propagation private env GITHUB_ACTIONS=true bash installer/test-managed-storage.sh
           sudo unshare --mount --propagation private env GITHUB_ACTIONS=true bash installer/test-managed-storage.sh --legacy-kernel
           GTK_A11Y=none xvfb-run -a dbus-run-session -- python3 tests/test_wallpaper_gallery.py
+          python3 tests/test_owner_approval.py
           python3 tests/test_motd.py
           python3 tests/test_branding.py
           python3 branding/wallpapers/check-collection.py
@@ -172,8 +174,8 @@ jobs:
           sudo env GITHUB_ACTIONS=true OPIARCH_IMAGE_VISIBILITY=public OPIARCH_OFFICIAL_ALPHA=true \
             bash installer/build-sd-image.sh "$VARIANT" engineering 2>&1 | tee sd-logs/build.log
           sed -e 's/^opiarch-branding 0[.]1[.]0-8$/opiarch-branding 0.1.0-11/' \
-              -e 's/^opiarch-management 0[.]1[.]0-17$/opiarch-management 0.1.0-22/' \
-              -e 's/^opiarch-control-center 0[.]1[.]0-13$/opiarch-control-center 0.1.0-18/' \
+              -e 's/^opiarch-management 0[.]1[.]0-17$/opiarch-management 0.1.0-23/' \
+              -e 's/^opiarch-control-center 0[.]1[.]0-13$/opiarch-control-center 0.1.0-19/' \
               "accepted/accepted-$VARIANT-packages.txt" > "$RUNNER_TEMP/expected-packages.txt"
           cmp "$RUNNER_TEMP/expected-packages.txt" sd-output/packages.txt
           cmp "accepted/accepted-$VARIANT-boot.sha256" sd-output/reused-boot.sha256
