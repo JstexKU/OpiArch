@@ -44,3 +44,6 @@ for package in "${packages[@]}"; do
 done
 gpg --armor --export "$fingerprint" > owner-public.asc
 test -s owner-public.asc
+if [[ -n ${OPIARCH_SPI_ORIGINAL:-}${OPIARCH_SPI_IMAGE:-}${OPIARCH_SPI_EXPECTED:-} ]]; then
+    python3 scripts/prepare-spi-release.py "${OPIARCH_SPI_ORIGINAL:?}" "${OPIARCH_SPI_IMAGE:?}" "$fingerprint"
+fi

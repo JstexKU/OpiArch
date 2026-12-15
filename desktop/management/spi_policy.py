@@ -30,15 +30,16 @@ def installed(spi, current):
     return None
 
 
-def signed_release(spi, payload):
+def signed_release(spi, payload, directory=None):
     """Verify signatures over the same snapshots evaluated by the planner."""
+    directory = directory or spi.INSTALLED
     with tempfile.TemporaryDirectory() as home:
         signer = repository.owner_key(home)
         for name in (spi.IMAGES["spi"], POLICY):
             path = Path(home) / name
-            path.write_bytes(payload if name != POLICY else spi.read_privileged_file(spi.INSTALLED / name, 65536))
+            path.write_bytes(payload if name != POLICY else spi.read_privileged_file(directory / name, 65536))
             (Path(home) / (name + ".sig")).write_bytes(
-                spi.read_privileged_file(spi.INSTALLED / (name + ".sig"), 65536))
+                spi.read_privileged_file(directory / (name + ".sig"), 65536))
             repository.verify(home, signer, path)
         return spi.unique_json((Path(home) / POLICY).read_bytes())
 
@@ -157,7 +158,15 @@ def inspect(spi, device, action):
     candidate = probe("candidate", lambda: spi.spi_layout_snapshot(spi.INSTALLED)[1])
     sources = None
     if candidate is not None:
-        policy = probe("signatures", lambda: signed_release(spi, candidate))
+        from . import spi_accept as acceptance
+        if acceptance.RELEASE.exists():
+            policy = probe("signatures", lambda: signed_release(spi, candidate, acceptance.RELEASE))
+            if isinstance(policy, dict) and policy.get("scope") == acceptance.SCOPE:
+                policy = {k: v for k, v in policy.items() if k != "scope"}
+            else:
+                policy = None
+        else:
+            policy = probe("signatures", lambda: signed_release(spi, candidate))
         if policy is not None:
             sources = probe("policy", lambda: validate(spi, policy, target, candidate))
     backup = probe("external_backup", lambda: external(spi, target, board))
@@ -197,7 +206,29 @@ def request(operation, device, action):
         try:
             spi = spi_owner.backend()
             with spi.spi_lock():
-                return inspect(spi, device, action)
+                from . import spi_accept as acceptance
+                report = inspect(spi, device, action)
+                if acceptance.RELEASE.exists():
+                    if os.path.lexists(acceptance.STOP):
+                        raise spi_manager.reason("SPI_STOP")
+                    report["advice"] = localized(
+                        "SPI update is optional. Private acceptance requires an active local VT in RAM Recovery.",
+                        "Обновление SPI необязательно. Для закрытой приёмки нужна активная локальная VT в RAM Recovery.")
+                    report["checks"]["storage"] = False
+                    if all(ok for k, ok in report["checks"].items() if k != "storage"):
+                        try:
+                            fresh = acceptance.inspect(spi, device, action)
+                        except FAILURES:
+                            report["blockers"].append("storage")
+                        else:
+                            record = challenge(fresh)
+                            snapshots.save(acceptance.PLAN, record)
+                            report["checks"]["storage"] = True
+                            report.update(can_authorize=True, plan_token=digest(record),
+                                          plan=fresh["transition"], changed_sectors=fresh["changed"])
+                return report
+        except Error:
+            raise
         except FAILURES:
             raise spi_manager.reason("SPI_REVIEW") from None
 
@@ -225,4 +256,18 @@ def summary(report, lang):
             ("transition", "Operation and range", "Операция и диапазон")):
         status = "OK" if report["checks"][key] else ("Не подтверждено" if ru else "Unverified")
         lines.append(f"{label if ru else en}  {status}")
+    if report.get("candidate_sha256"):
+        lines.append("SHA256  " + report["candidate_sha256"])
+    if "storage" in report["checks"]:
+        status = "OK" if report["checks"]["storage"] else ("Не подтверждено" if ru else "Unverified")
+        lines.append(("Журнал USB, хранилище снимков и повторная проверка" if ru
+                      else "USB ledger, snapshot storage and final checks") + "  " + status)
+    if report.get("can_authorize"):
+        plan = report["plan"]
+        lines.extend([("Приёмка владельцем, 5 минут" if ru else "Owner acceptance, 5 minutes"),
+                      ("До  " if ru else "Before  ") + plan["before"],
+                      ("После  " if ru else "After  ") + plan["after"],
+                      ("Оригинал  " if ru else "Original  ") + plan["backup"],
+                      ("Изменяемые секторы" if ru else "Changed sectors") +
+                      f'  {report["changed_sectors"]}  [0, {plan["extent"]:#x})'])
     return "\n".join(lines)

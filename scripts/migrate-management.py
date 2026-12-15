@@ -417,6 +417,12 @@ def main():
                 print("Verified package versions and file ownership")
                 if snapshot:
                     print(f"Overlay backup: {snapshot}")
+        if args.action == "install" and (REPO / "spi-release").exists():
+            subprocess.run(["/usr/bin/python3", "-I", "-c",
+                            "import sys; sys.path.insert(0, '/usr/lib/opiarch'); "
+                            "from management.spi_accept import install_materials, Path; "
+                            "install_materials(Path(sys.argv[1]))", str(REPO / "spi-release")], check=True)
+            print("Verified private SPI acceptance policy and installed candidate signature")
         return 0
     except (MigrationError, OSError, ValueError, subprocess.SubprocessError, KeyboardInterrupt) as error:
         print(f"Management migration stopped: {error}", file=sys.stderr)

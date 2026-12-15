@@ -1059,7 +1059,7 @@ def runtime_storage(path):
 
 
 def execute_transaction(operation, device, backup_dir, approval_dir, snapshot, confirmation, directory=INSTALLED,
-                        *, qualification=False):
+                        *, qualification=False, pre_open=None):
     # Missing trust is rejected before opening *any* writable device.
     if not approval_signers(qualification):
         raise ValueError("no pinned SPI release/owner signer enrolled; write disabled")
@@ -1111,6 +1111,8 @@ def execute_transaction(operation, device, backup_dir, approval_dir, snapshot, c
             runtime_isolation()
             # The isolation sweep can take time. Revalidate the exact signed
             # authorization and time anchor, consumed receipt and storage.
+            if pre_open is not None:
+                pre_open()
             original = before if operation == "update" else desired
             if authorize_transaction(approval_dir, target, original, operation, report["plan"], board_id,
                                      qualification=qualification) != report["approval_id"]:

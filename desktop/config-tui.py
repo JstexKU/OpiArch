@@ -775,6 +775,11 @@ class Center:
             return
         result = self.management("bootloader", "backup", "--device", dev, timeout=None)
         self.view("SPI", json.dumps(result, indent=2))
+        if result.get("board_bound") and self.ui.confirm(self.tr(
+                "Export original to mounted backup USB?", "Сохранить оригинал на подключённый USB?")):
+            saved = self.management("bootloader", "export-backup", "--device", dev,
+                                    "--value", result["backup"].split("/")[-1], timeout=None)
+            self.view("SPI", json.dumps(saved, indent=2))
 
     def spi_transaction(self, status, dev):
         if remote():
@@ -789,6 +794,17 @@ class Center:
         if operation in ("update", "restore"):
             plan = self.management("bootloader", "local-plan", "--device", dev, "--action", operation, timeout=None)
             self.view("SPI", plan["summary"]["ru" if self.ui.ru else "en"])
+            if not plan.get("can_authorize") or not self.ui.confirm(self.tr(
+                    "External original verified and plan reviewed?", "Внешний оригинал и план проверены?")):
+                return
+            args = ["--device", dev, "--action", operation]
+            grant = self.management("bootloader", "local-authorize", *args, "--confirm", plan["plan_token"],
+                                    "--value", "verified-offboard-backup", timeout=None)
+            if self.ui.confirm(self.tr("Write OpiArch now?", "Записать OpiArch сейчас?") if operation == "update"
+                               else self.tr("Restore original now?", "Восстановить оригинал сейчас?")):
+                result = self.management("bootloader", "local-execute", *args, "--confirm", grant["confirmation"],
+                                         "--value", "CONFIRM-" + operation.upper(), timeout=None)
+                self.view("SPI", json.dumps(result, indent=2))
 
     def dispatch(self, action):
         if action in ("spi-audit", "spi-backup", "spi-write"):

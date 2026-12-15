@@ -1,71 +1,8 @@
-# OPI-032-FINAL-FIX2 · приёмка Orange Pi 3B v2.1
+# OPI-032-FINAL-FIX3
 
-## Установленная Touch
+[Установка и приёмка SPI владельцем](spi-alpha.ru.md). Загрузка NVMe без microSD принята с Armbian U-Boot 2026.01. Обновление необязательно.
 
-Нужны Branding 0.1.0-11 и доверенный ключ владельца. В распакованном
-opi032-final-fix2-owner-update сравните source_commit в build.json с SHA запуска.
-На машине владельца проверьте файлы и подпишите оба пакета.
-
-```bash
-sha256sum -c SHA256SUMS
-bash scripts/sign-touch-update.sh . "$FPR"
-```
-
-Перенесите подписанный комплект. На каждой проверяемой системе выполните
-одну транзакцию из каталога комплекта. Закройте Control Center до установки.
-Повторять перенос или устанавливать firmware отдельно не требуется.
-
-```bash
-sudo /usr/bin/python -I scripts/migrate-management.py install --snapshot-before \
-  ./opiarch-management-0.1.0-29-any.pkg.tar.zst \
-  ./opiarch-control-center-0.1.0-25-any.pkg.tar.zst
-pacman -Q opiarch-management opiarch-control-center opiarch-branding
-```
-
-## Загрузка и возврат · уже принято, не повторять в FIX2
-
-1. Установите обновление и на уже перенесённую NVMe, и на microSD. Если NVMe
-   ещё не обновлена, для первого входа доступен старый пункт nvme-UUID на SD.
-   Вручную отключите ранее смонтированные в файловом менеджере разделы другой
-   системы. Оставьте microSD вставленной. В Control Center или opiarch-config
-   откройте «Накопители» → «Управление загрузкой». В CLI используйте команды ниже.
-2. Проверьте target, UUID, selector и next. Подставьте выданный plan_token
-   в течение пяти минут. После применения подтвердите перезагрузку отдельно.
-   В режиме JSON перезагрузка не запускается. Не меняйте пакеты до перезапуска.
-3. Проверьте switch-status, findmnt /, findmnt /boot и lsblk -f. Ожидаются
-   system=nvme, configuration_source=sd, root_volume=@, /boot на NVMe.
-   Без метки в командной строке источник unknown. Это не доказательство
-   загрузки с NVMe. Менеджер меняет меню microSD и не меняет порядок обхода
-   устройств в U-Boot. Если загрузчик игнорирует SD, проверьте его выбор по UART.
-4. На NVMe разделы исходной карты должны оставаться отключёнными.
-   Проверьте UDISKS_AUTO=0 через udevadm info -q property -n /dev/ИМЯ_РАЗДЕЛА.
-   Для чтения явно откройте раздел в файловом менеджере и отключите его
-   перед переключением. Проверьте штатное автомонтирование отдельной USB-флешки.
-5. Создайте новый ручной снимок уже обновлённой NVMe. В разделе снимков
-   последовательно выберите восстановление этого снимка, подготовку на устройстве
-   и загрузку Recovery. Перезапустите плату. Ожидаются тот же UUID NVMe и
-   /@opiarch-restore-… в findmnt -no FSROOT /. Проверьте сервисы и данные,
-   подтвердите загрузку, выберите исходную систему, перезапустите и проверьте
-   /@. Завершите восстановление. Это Btrfs Recovery, отдельная от RAM Recovery SPI.
-6. Повторите план и применение с medium=sd. После перезапуска проверьте
-   system=sd, configuration_source=sd и UUID карты. Проверьте systemctl --failed.
-   При сбое выберите сохранённый исходный пункт через меню U-Boot.
-   Копия предыдущего меню находится в extlinux/extlinux.before-switch на SD.
-
-```bash
-medium=nvme   # для возврата medium=sd
-sudo opiarchctl storage switch-plan --medium "$medium"
-read -r token
-sudo opiarchctl storage switch-apply --medium "$medium" --confirm "$token"
-```
-
-## SPI · только проверка
-
-[Автономная проверка SPI и резервирование](spi-alpha.ru.md). Загрузка NVMe
-без microSD принята с Armbian U-Boot 2026.01. Обновление необязательно.
-При приёмке FIX2 выполняйте только проверку SPI из этой инструкции.
-
-## Справочно · частная сборка Base и Touch вне FIX2
+## Справочно · частная сборка Base и Touch вне FIX3
 
 Чистая копия коммита запуска, одноразовый нативный AArch64-хост вне CI,
 loop, sudo, gh с доступом к артефактам. Выполнять обычным пользователем

@@ -94,7 +94,7 @@ MODULES = {mod.id: mod for mod in (
     Module("bootloader", "Bootloader and firmware", "Загрузчик и микропрограммы", devices.bootloader,
            ("/usr/bin/opiarch-boot",), (("plan", "read-only"), ("backup", "admin"),
             ("engineering-plan", "root"), ("engineering-authorize", "root"), ("engineering-execute", "root"),
-            ("local-plan", "admin"), ("local-authorize", "root"), ("local-execute", "root"),
+            ("export-backup", "admin"), ("local-plan", "admin"), ("local-authorize", "root"), ("local-execute", "root"),
             ("register", "root"), ("authorization", "root"), ("transaction-plan", "root"), ("execute", "root"))),
     Module("appearance", "Appearance", "Персонализация", appearance.status,
            extra=(("plan", "read-only"), ("apply", "user"), ("display", "read-only"),

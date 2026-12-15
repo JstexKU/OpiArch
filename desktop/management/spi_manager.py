@@ -16,6 +16,10 @@ BACKEND = "/usr/bin/opiarch-boot"
 
 
 DETAILS = {
+    "SPI_STOP": ("Keep power on. Preserve the journal and use independent recovery. Do not retry.",
+                 "Не отключайте питание. Сохраните журнал и используйте независимое восстановление. Не повторяйте запись."),
+    "SPI_ACCEPTANCE": ("Check the signed release, local VT, RAM Recovery, USB backup and ledger.",
+                       "Проверьте подписи выпуска, локальную VT, RAM Recovery, копию и журнал на USB."),
     "SPI_ALPHA_READ_ONLY": ("Alpha supports SPI inspection and backup only. Keep the compatible bootloader.",
                             "В Alpha доступны проверка и резервирование SPI. Оставьте совместимый загрузчик."),
     "SPI_ENROLLMENT": ("Register this board with a valid signed owner enrollment first.",
@@ -60,6 +64,13 @@ def blocker_detail(message):
 def request(operation, device, polkit=False, action=None, value=None, token=None):
     if not isinstance(device, str) or not re.fullmatch(r"mtd[0-9]{1,4}", device):
         raise Error("INVALID_ARGUMENT")
+    if operation == "export-backup":
+        from . import spi_accept
+        if not isinstance(value, str) or not re.fullmatch("backup-[a-f0-9]{32}", value):
+            raise Error("INVALID_ARGUMENT")
+        if polkit:
+            return packages.authorize(["/usr/bin/pkexec", HELPER, device, operation, value])
+        return spi_accept.export(device, value)
     if operation in {"local-plan", "local-authorize", "local-execute"}:
         from . import spi_policy
         if operation == "local-plan" and (token is not None or value is not None):
@@ -68,6 +79,9 @@ def request(operation, device, polkit=False, action=None, value=None, token=None
             if operation != "local-plan" or action not in ("update", "restore"):
                 raise Error("INVALID_ARGUMENT")
             return packages.authorize(["/usr/bin/pkexec", HELPER, device, "local-plan", action])
+        if operation != "local-plan":
+            from . import spi_accept
+            return spi_accept.authorize(operation, device, action, token, value)
         return spi_policy.request(operation, device, action)
     if operation in {"engineering-plan", "engineering-authorize", "engineering-execute"} and not polkit:
         from . import spi_local
@@ -121,6 +135,8 @@ def main():
             raise Error("NOT_AUTHORIZED")
         if len(sys.argv) == 4 and sys.argv[2] == "local-plan":
             result = request("local-plan", sys.argv[1], action=sys.argv[3])
+        elif len(sys.argv) == 4 and sys.argv[2] == "export-backup":
+            result = request("export-backup", sys.argv[1], value=sys.argv[3])
         elif len(sys.argv) == 3:
             result = request("transaction-plan", sys.argv[1], action=sys.argv[2])
         elif len(sys.argv) == 2:

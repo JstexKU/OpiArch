@@ -20,6 +20,20 @@ BACKEND = "/usr/bin/opiarch-desktop"
 MANAGEMENT = "/usr/bin/opiarchctl"
 # Complete EN/RU catalog; technical names and package identifiers stay intact.
 RU = {
+    "Writes enabled": "Запись разрешена",
+    "First write qualification enabled": "Первая запись разрешена",
+    "First write policy configured": "Политика первой записи настроена",
+    "Write policy configured": "Политика записи настроена",
+    "Physical write qualified": "Физическая запись проверена",
+    "Sysfs": "Путь sysfs",
+    "Erasesize": "Размер блока стирания",
+    "Offset": "Смещение",
+    "File": "Файл",
+    "Size": "Размер",
+    "Backup": "Резервная копия",
+    "Sha256": "SHA256",
+
+    "Export original to mounted backup USB?": "Сохранить оригинал на подключённый USB?",
     "Comparing source snapshot metadata and checksums…": "Сверка метаданных и контрольных сумм снимков…",
     "Checking target identity, mounts and capacity…": "Проверка устройства, точек монтирования и ёмкости цели…",
     "Storage migration failed.": "Перенос системы завершился ошибкой.",
@@ -1021,11 +1035,17 @@ class App(Adw.Application):
                 device = targets[0]["device"]
                 def display_spi(result, error):
                     self.notice(self.format_data(result) if result else error)
-                self.module_button(page, "Review SPI candidate", lambda: self.query(
-                    ["bootloader", "plan", "--device", device], display_spi))
+                def backed_up(result, error):
+                    if not result or not result.get("board_bound"):
+                        display_spi(result, error)
+                        return
+                    self.prompt("Back up SPI", self.format_data(result) + "\n" +
+                                self.tr("Export original to mounted backup USB?"),
+                                lambda: self.query(["bootloader", "export-backup", "--device", device,
+                                                    "--value", Path(result["backup"]).name, "--polkit"], display_spi))
                 self.module_button(page, "Back up SPI", lambda: self.prompt(
                     "Back up SPI", "Read SPI into a private verified backup?",
-                    lambda: self.query(["bootloader", "backup", "--device", device, "--polkit"], display_spi)))
+                    lambda: self.query(["bootloader", "backup", "--device", device, "--polkit"], backed_up)))
                 def review_spi(action):
                     def reviewed(result, error):
                         if result is None:
@@ -1121,6 +1141,22 @@ class App(Adw.Application):
         return dialog
 
     def notice(self, text):
+        if text and (len(text) > 240 or text.count("\n") > 5):
+            dialog = Gtk.Window(transient_for=self.window, modal=True, default_width=620, default_height=380)
+            box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+            scroll = Gtk.ScrolledWindow(vexpand=True, overlay_scrolling=False,
+                                        hscrollbar_policy=Gtk.PolicyType.NEVER, vscrollbar_policy=Gtk.PolicyType.ALWAYS)
+            view = Gtk.TextView(editable=False, wrap_mode=Gtk.WrapMode.WORD_CHAR,
+                                left_margin=12, right_margin=12, top_margin=12, bottom_margin=12)
+            view.get_buffer().set_text(text)
+            scroll.set_child(view)
+            box.append(scroll)
+            close = Gtk.Button(label=self.tr("OK"))
+            close.connect("clicked", lambda *_: dialog.close())
+            box.append(close)
+            dialog.set_child(box)
+            dialog.present()
+            return dialog
         dialog = self.dialog(body=text)
         dialog.add_response("close", self.tr("OK"))
         dialog.set_default_response("close")
