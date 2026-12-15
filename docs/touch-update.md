@@ -95,3 +95,21 @@ pacman -Q opiarch-management opiarch-control-center opiarch-branding
 ```
 
 Reopen Control Center. Verify that migration planning shows eligible storage after administrator authentication, selection changes the WebP preview and SPI review identifies the actual unmet prerequisite. System information displays the original image commit and the installed Management build commit separately.
+
+## Updating OPI-032 to OPI-032-FIX2
+
+The OPI-032-FIX2 Actions artifact contains Management 0.1.0-25 and Control Center 0.1.0-21. The candidate must already have Branding 0.1.0-11. Verify the bundle and sign both packages using the enrolled owner key before copying it to the board.
+
+```bash
+sha256sum -c SHA256SUMS
+bash scripts/sign-touch-update.sh . OWNER_FINGERPRINT
+```
+
+On the board, from the extracted update directory, install both signed packages in one transaction with a protective snapshot.
+
+```bash
+sudo /usr/bin/python -I scripts/migrate-management.py install --snapshot-before \
+  ./opiarch-management-0.1.0-25-any.pkg.tar.zst \
+  ./opiarch-control-center-0.1.0-21-any.pkg.tar.zst
+pacman -Q opiarch-management opiarch-control-center opiarch-branding
+```

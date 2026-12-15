@@ -211,3 +211,5 @@ Review the [candidate update procedure](docs/touch-update.md#updating-the-opi-03
 ## OPI-032
 
 Deliver the migration planning, SPI review and wallpaper picker fixes to the installed candidate. Recheck these paths on the board before building the final images.
+
+OPI-032-FIX2 targets local migration authorization and both source-capture failures. Public SPI writes and physical boot qualification remain separate.

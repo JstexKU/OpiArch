@@ -60,7 +60,6 @@ class Fixes(unittest.TestCase):
                 (backend.SetupIncomplete(), "INSTALL_LIVE_SETUP"),
                 (backend.UnsupportedSource(), "INSTALL_LIVE_SOURCE"),
                 (backend.IneligibleTarget(), "INSTALL_LIVE_TARGET"),
-                (backend.StalePlan(), "STALE_PLAN"),
                 (PermissionError(), "NOT_AUTHORIZED"),
                 (OSError(), "INSTALL_LIVE_INSPECTION")):
             with (self.subTest(expected=expected),

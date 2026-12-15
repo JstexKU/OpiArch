@@ -87,6 +87,8 @@ def main(argv=None):
         print(f'{error.code}: {result["error"]["message"][lang]}', file=sys.stderr)
         if error.detail:
             print(error.detail[lang], file=sys.stderr)
+        if error.data:
+            print(json.dumps(error.data, ensure_ascii=False, indent=2), file=sys.stderr)
     return EXIT[error.code]
 
 

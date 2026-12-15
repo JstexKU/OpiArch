@@ -34,7 +34,7 @@ class PolicyTests(unittest.TestCase):
         for variant in ("base", "touch"):
             inventory = {name: {"version": version} for name, version in freeze["packages"].items()
                          if variant in catalog[name]["variants"]}
-            self.assertEqual(inventory["opiarch-management"]["version"], "0.1.0-24")
+            self.assertEqual(inventory["opiarch-management"]["version"], "0.1.0-25")
             evidence.verify_inventory(inventory, variant, freeze, catalog, "official-alpha")
             old = inventory | {"linux-aarch64": {"version": "7.3.8-1"}}
             evidence.verify_inventory(old, variant, freeze, catalog, "engineering")

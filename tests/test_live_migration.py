@@ -1,29 +1,139 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """Integration fixture for the actual live block executor. Never accepts device arguments."""
-from contextlib import ExitStack
+from contextlib import ExitStack, nullcontext
 from dataclasses import replace
 from pathlib import Path
+import errno
 import os
 import subprocess
 import sys
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "desktop"))
-from management import live_install
+from management import live_install, packages, snapshots
 from management.core import Error
 
 
 class Contracts(unittest.TestCase):
-    def test_write_gate_precedes_loading_executor(self):
-        with patch.object(live_install.os, "geteuid", return_value=0), patch.object(live_install, "review", return_value={"write_gate_open": False}), \
-                patch.object(live_install, "backend") as engine:
+    def test_missing_confirmation_stops_before_loading_executor(self):
+        with (tempfile.TemporaryDirectory() as tmp,
+              patch.object(live_install.os, "geteuid", return_value=0),
+              patch.object(live_install.shutil, "which", return_value="/usr/bin/tool"),
+              patch.object(snapshots, "lock", return_value=nullcontext()),
+              patch.object(snapshots, "STATE", Path(tmp)),
+                  patch.object(snapshots, "trusted", side_effect=lambda path: path),
+              patch.object(live_install, "backend") as engine):
             with self.assertRaises(Error) as error:
                 live_install.execute("/dev/disk/by-id/nvme-test", "1" * 64)
-            self.assertEqual(error.exception.reason, "INSTALL_LIVE_GATE")
+            self.assertEqual(error.exception.code, "STALE_PLAN")
             engine.assert_not_called()
+
+    def test_confirmation_is_local_one_use_and_bound_to_exact_inventory(self):
+        device = "/dev/disk/by-id/nvme-test"
+        for medium in ("nvme", "emmc"):
+            with (tempfile.TemporaryDirectory() as tmp,
+                  patch.object(snapshots, "STATE", Path(tmp)),
+                  patch.object(snapshots, "trusted", side_effect=lambda path: path),
+                  patch.object(snapshots, "lock", return_value=nullcontext()),
+                  patch.object(live_install, "boot_id", return_value="boot"),
+                  patch.object(live_install, "inspect") as inspect):
+                plan = {"source": "/dev/mmcblk1", "targets": [{"medium": medium, "partition_table_id": "old"}]}
+                inspect.return_value = plan
+                token = live_install.review(device)["plan_token"]
+                self.assertEqual(live_install.accept_confirmation(device, token), plan)
+                with self.assertRaises(Error):
+                    live_install.accept_confirmation(device, token)
+                fresh = live_install.review(device)["plan_token"]
+                self.assertNotEqual(fresh, token)
+                inspect.return_value = plan | {"targets": [{"medium": medium, "partition_table_id": "changed"}]}
+                with self.assertRaises(Error) as error:
+                    live_install.accept_confirmation(device, fresh)
+                self.assertEqual(error.exception.code, "STALE_PLAN")
+                self.assertFalse((Path(tmp) / live_install.CONFIRMATION).exists())
+
+    def test_confirmation_expiry_is_checked_only_on_acceptance(self):
+        plan = {"targets": [{"medium": "nvme"}]}
+        device = "/dev/disk/by-id/nvme-test"
+        with (tempfile.TemporaryDirectory() as tmp,
+              patch.object(snapshots, "STATE", Path(tmp)),
+              patch.object(snapshots, "trusted", side_effect=lambda path: path),
+              patch.object(snapshots, "lock", return_value=nullcontext()),
+              patch.object(live_install, "boot_id", return_value="boot"),
+              patch.object(live_install, "inspect", return_value=plan),
+              patch.object(live_install.time, "clock_gettime", return_value=100.) as now):
+            token = live_install.review(device)["plan_token"]
+            now.return_value = 100 + live_install.CONFIRMATION_SECONDS
+            with self.assertRaises(Error) as expired:
+                live_install.accept_confirmation(device, token)
+            self.assertEqual(expired.exception.code, "STALE_PLAN")
+            token = live_install.review(device)["plan_token"]
+            self.assertEqual(live_install.accept_confirmation(device, token), plan)
+            now.return_value += 3600
+            live_install.check_plan(device, plan)
+
+    def test_polkit_denial_and_cancellation_are_distinct(self):
+        for status, reason in ((126, "CANCELLED"), (127, "NOT_AUTHORIZED")):
+            with self.assertRaises(Error) as error:
+                packages.authorize([sys.executable, "-c", f"raise SystemExit({status})"])
+            self.assertEqual(error.exception.code, reason)
+
+    def engines(self):
+        with patch.object(live_install, "ENGINE", ROOT / "installer"):
+            engine = live_install.backend()
+        evidence = engine.module("proc_evidence", "opiarch-spi-evidence.py", ROOT / "bootloader")
+        return engine, evidence
+
+    def test_proc_einval_requires_proved_empty_kernel_view(self):
+        engine, evidence = self.engines()
+        path = Path("/proc/849/task/849")
+        kernel = evidence.Task(1, True, 2, None)
+        user = evidence.Task(1, False, 2, (42, 13, 9))
+        with (patch.object(evidence, "task_view", return_value=kernel),
+              patch.object(evidence, "bounded", side_effect=OSError(errno.EINVAL, "mountinfo")),
+              patch.object(evidence, "empty_kernel_view", return_value=True) as proof):
+            self.assertEqual(engine.mount_view(evidence, path, kernel), [])
+            proof.assert_called_once_with(path, kernel)
+            with self.assertRaises(OSError):
+                engine.mount_view(evidence, path, user)
+            proof.return_value = False
+            with self.assertRaises(evidence.Unproven):
+                engine.mount_view(evidence, path, kernel)
+
+    def test_empty_kernel_namespace_requires_rooted_peer(self):
+        engine, evidence = self.engines()
+        a, b = Path("/proc/1"), Path("/proc/2")
+        kernel = evidence.Task(1, True, 2, None)
+        user = evidence.Task(1, False, 2, (42, 13, 9))
+        with (patch.object(evidence, "task_paths", return_value=[a, b]),
+              patch.object(evidence, "task_view", side_effect={a: kernel, b: user}.__getitem__),
+              patch.object(engine, "mount_view", side_effect=lambda *a: [] if a[-1].kernel else
+                           [evidence.Mount(9, "7:1", "/", "ext4")])):
+            self.assertTrue(engine.mounted_numbers(evidence, Path("/proc"), {"7:1"}))
+            self.assertFalse(engine.mounted_numbers(evidence, Path("/proc"), {"7:2"}))
+        with (patch.object(evidence, "task_paths", return_value=[a]),
+              patch.object(evidence, "task_view", return_value=kernel),
+              patch.object(engine, "mount_view", return_value=[])):
+            with self.assertRaises(evidence.Unproven):
+                engine.mounted_numbers(evidence, Path("/proc"), {"7:1"})
+
+    def test_timeout_or_interrupt_kills_process_group(self):
+        engine, _ = self.engines()
+        for error in (subprocess.TimeoutExpired("rsync", 120), KeyboardInterrupt()):
+            process = Mock(pid=423, returncode=None)
+            process.__enter__ = Mock(return_value=process)
+            process.__exit__ = Mock(return_value=False)
+            process.communicate.side_effect = error
+            with (patch.object(engine.subprocess, "Popen", return_value=process),
+                  patch.object(engine.os, "killpg") as kill):
+                with self.assertRaises(type(error)):
+                    engine.run("rsync", timeout=engine.CHECKSUM_TIMEOUT)
+                process.communicate.assert_called_once_with(timeout=engine.CHECKSUM_TIMEOUT)
+                self.assertGreater(engine.CHECKSUM_TIMEOUT, 120)
+                kill.assert_called_once_with(process.pid, engine.signal.SIGKILL)
+                process.wait.assert_called_once()
 
 
 @unittest.skipUnless(os.environ.get("OPIARCH_TEST_LIVE_MIGRATION") == "1", "requires isolated CI loop devices")
@@ -62,6 +172,22 @@ class LiveMigration(unittest.TestCase):
                 path.mkdir()
                 run("mount", *options, str(device), str(path))
                 cleanup.callback(run, "umount", str(path))
+
+            namespace_disk = loop("other-namespace", 64 * 1024**2)
+            run("mkfs.vfat", str(namespace_disk.path))
+            other_mount = work / "other-mount"
+            other_mount.mkdir()
+            with subprocess.Popen(
+                    ["unshare", "--mount", "--propagation", "private", "sh", "-ec",
+                     'mount -o ro "$1" "$2"; echo ready; read -r stop', "fixture",
+                     str(namespace_disk.path), str(other_mount)],
+                    stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) as worker:
+                try:
+                    self.assertEqual(worker.stdout.readline().strip(), "ready")
+                    self.assertTrue(engine.unsafe_numbers({namespace_disk.major_minor}))
+                finally:
+                    worker.stdin.close()
+                    worker.wait(timeout=10)
 
             storage = loop("source", 1024**3)
             bootdisk = loop("source-boot", 128 * 1024**2)
@@ -105,7 +231,7 @@ class LiveMigration(unittest.TestCase):
             real_run = target.run
             target.run = lambda *a: Path(a[-1]).read_text() if a[0] == "lsinitcpio" else real_run(*a)
             original_module = engine.module
-            engine.module = lambda name, path: target if path == "migration-target.py" else original_module(name, path)
+            engine.module = lambda name, path, *args: target if path == "migration-target.py" else original_module(name, path, *args)
             attempts = 0
 
             def execute(disk, progress=lambda stage: None, recheck=lambda: None):
@@ -153,8 +279,19 @@ class LiveMigration(unittest.TestCase):
                 execute(output, progress=interrupt)
             self.assertEqual(changed.read_text(), "current user data\n")
             events = []
-            (report, baseline), stage = execute(output, progress=events.append)
-            self.assertEqual(events, ["partitioning", "filesystems", "copying", "boot_configuration", "verification"])
+
+            def slow_comparison(*args, **kwargs):
+                if args[:2] == ("rsync", "-aHAXnc") and "home-check" in args[-1]:
+                    # Model a comparison exceeding the old 120-second budget
+                    # without sleeping. The real comparison still runs.
+                    if kwargs.get("timeout", 120) < 121:
+                        raise subprocess.TimeoutExpired(args, 120)
+                return real_command(*args, **kwargs)
+
+            with patch.object(engine, "run", slow_comparison):
+                (report, baseline), stage = execute(output, progress=events.append)
+            self.assertEqual(events, ["source_verification", "target_verification", "partitioning",
+                                      "filesystems", "copying", "boot_configuration", "verification"])
             self.assertNotEqual(report["root_uuid"], root_id)
             self.assertNotEqual(report["boot_uuid"].lower(), boot_id)
             restored = work / "read-back"

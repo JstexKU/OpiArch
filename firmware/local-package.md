@@ -65,3 +65,23 @@ sudo /usr/bin/python -I scripts/migrate-management.py firmware-private ./opiarch
 четырьмя подтверждёнными файлами. Точные файлы без владельца резервируются,
 а изменённые копии, симлинки и чужое владение останавливают операцию.
 Публичное распространение остаётся отдельным лицензионным условием.
+
+## Owner-independent local import / Локальный импорт
+
+Where the user may use the exact compatible files, build the package from
+their own inputs on the board, using the existing recipe and Arch packaging
+tools. Review the pinned hashes and sign the package with a key the system
+administrator independently trusts in Pacman. The Control Center import takes
+the package and its adjacent detached signature. It checks the actual payload
+against the known board manifest. No OpiArch developer key is required.
+For a clean installation without accessible firmware, Ethernet remains the
+available path. No generally available compatible public AP6256 package or
+redistribution grant has been confirmed.
+
+При наличии своих законно полученных совместимых файлов соберите пакет на
+плате по существующему рецепту. Проверьте закреплённые суммы, подпишите
+пакет своим ключом, которому администратор доверяет в Pacman, и выберите
+архив с соседней подписью в Control Center. Импорт сверяет сами файлы с
+манифестом платы. Ключ разработчика OpiArch не нужен. Для чистой установки
+без доступной прошивки используйте Ethernet. Общедоступный совместимый пакет
+AP6256 и право его распространения пока не подтверждены.

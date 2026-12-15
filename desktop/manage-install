@@ -26,6 +26,9 @@ try:
         raise Error("INVALID_ARGUMENT")
     print("OPIARCH_RESULT " + json.dumps(result))
 except Error as exc:
+    if exc.data:
+        print("OPIARCH_RESULT " + json.dumps(exc.data))
+        sys.exit("OPIARCH_ERROR " + exc.code)
     sys.exit("OPIARCH_ERROR " + (exc.reason or exc.code))
 except (OSError, ValueError, KeyError):
     sys.exit("OPIARCH_ERROR INSTALL_FAILED")

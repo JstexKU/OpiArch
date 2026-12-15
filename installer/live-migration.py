@@ -2,6 +2,7 @@
 """Capture a configured Btrfs system and transfer it directly to a guarded block device."""
 from contextlib import contextmanager, ExitStack
 from dataclasses import dataclass
+import errno
 import fcntl
 import hashlib
 from importlib.machinery import SourceFileLoader
@@ -25,10 +26,12 @@ FIRST = 32768
 BLKGETDISKSEQ = 0x80081280
 BLKGETSIZE64 = 0x80081272
 SYS_BLOCK = Path("/sys/class/block")
+CHECKSUM_TIMEOUT = 24 * 3600
+DATA_SYNC_TIMEOUT = 3600
 
 
-def module(name, filename):
-    spec = spec_from_loader(name, SourceFileLoader(name, str(HERE / filename)))
+def module(name, filename, directory=HERE):
+    spec = spec_from_loader(name, SourceFileLoader(name, str(directory / filename)))
     obj = module_from_spec(spec)
     spec.loader.exec_module(obj)
     return obj
@@ -111,7 +114,7 @@ class Source:
 
 
 @contextmanager
-def captured(source, work):
+def captured(source, work, progress=lambda stage: None):
     tree = work / "tree"
     boot = work / "boot"
     tree.mkdir()
@@ -134,16 +137,17 @@ def captured(source, work):
             cleanup.callback(remove)
             run("btrfs", "subvolume", "snapshot", "-r", str(path), str(target))
 
-        run("btrfs", "filesystem", "sync", str(source.home))
+        run("btrfs", "filesystem", "sync", str(source.home), timeout=DATA_SYNC_TIMEOUT)
         snapshot(source.home, "@home")
         snapshot(source.root, "@")
         snapshot(source.home, "home-check")
-        run("btrfs", "filesystem", "sync", str(source.home))
+        run("btrfs", "filesystem", "sync", str(source.home), timeout=DATA_SYNC_TIMEOUT)
+        progress("source_verification")
         from itertools import zip_longest
         if (any(before != after for before, after in zip_longest(
                 inode_state(tree / "@home"), inode_state(tree / "home-check"))) or run(
                 "rsync", "-aHAXnc", "--numeric-ids", "--delete", "--itemize-changes",
-                str(tree / "@home") + "/", str(tree / "home-check") + "/")):
+                str(tree / "@home") + "/", str(tree / "home-check") + "/", timeout=CHECKSUM_TIMEOUT)):
             raise ValueError("home changed during capture; stop writers and retry")
         snapshot(source.log, "@log")
         snapshot(source.cache, "@cache")
@@ -163,7 +167,7 @@ def captured(source, work):
 def capacity(tree, boot, requested):
     # Apparent bytes bound ordinary data even when the source uses compression or reflinks.
     # Hard links are counted by du only once. Reserve fixed workspace overhead and free space.
-    size = sum(int(run("du", "-sx", "--apparent-size", "--block-size=1", str(tree / volume)).split()[0])
+    size = sum(int(run("du", "-sx", "--apparent-size", "--block-size=1", str(tree / volume), timeout=DATA_SYNC_TIMEOUT).split()[0])
                for volume in ("@", "@home", "@log", "@cache"))
     if size + max(512 * MIB, size // 5) > requested - (BOOT_MIB + 32) * MIB:
         raise ValueError("destination has insufficient capacity before partitioning")
@@ -182,17 +186,75 @@ def devnum(fd):
     return f"{os.major(entry.st_rdev)}:{os.minor(entry.st_rdev)}"
 
 
-def unsafe_numbers(numbers):
-    for table in Path("/proc").glob("[0-9]*/mountinfo"):
-        try:
-            rows = table.read_text().splitlines()
-        except (FileNotFoundError, ProcessLookupError):
+def mounted_numbers(evidence, proc, numbers):
+    # Use the same task identity, rooted mount and nullfs proofs as SPI
+    # qualification. The exception policy here is specific to storage.
+    tasks = evidence.task_paths(proc)
+    representatives = {}
+    rooted, empty = set(), set()
+    for path in tasks:
+        task = evidence.task_view(path)
+        key = (task.namespace, task.root)
+        if key in representatives:
+            if key in empty and not task.kernel:
+                raise evidence.Unproven("userspace has no readable rooted view")
             continue
-        if any(row.split()[2] in numbers for row in rows):
+        rows = mount_view(evidence, path, task)
+        if rows:
+            if any(row.dev in numbers for row in rows):
+                return True
+            rooted.add(task.namespace)
+        else:
+            empty.add(key)
+        representatives[key] = (path, task, rows)
+    if not rooted or any(namespace not in rooted for namespace, _ in empty):
+        raise evidence.Unproven("mount namespace has no independently readable rooted view")
+    if evidence.task_paths(proc) != tasks:
+        raise evidence.Unproven("process list changed during mount inspection")
+    for path, task, rows in representatives.values():
+        current = mount_view(evidence, path, task)
+        if any(row.dev in numbers for row in current):
             return True
-    for row in Path("/proc/swaps").read_text().splitlines()[1:]:
-        entry = Path(row.split()[0]).stat()
-        if stat.S_ISBLK(entry.st_mode) and f"{os.major(entry.st_rdev)}:{os.minor(entry.st_rdev)}" in numbers:
+        if current != rows:
+            raise evidence.Unproven("mount view changed during inspection")
+    return False
+
+
+def mount_view(evidence, path, task):
+    try:
+        data = evidence.bounded(path / "mountinfo", evidence.MOUNT_LIMIT)
+    except OSError as error:
+        if error.errno not in {errno.EINVAL, errno.ENOENT} or not task.kernel:
+            raise
+        data = b""
+    if data:
+        rows = evidence.parse_mounts(data, task.root)
+    elif evidence.empty_kernel_view(path, task):
+        rows = []
+    else:
+        raise evidence.Unproven("cannot prove the safety of an empty mount view")
+    if evidence.task_view(path) != task:
+        raise evidence.Unproven("task identity or mount namespace changed")
+    return rows
+
+
+def unsafe_numbers(numbers, proc=Path("/proc")):
+    filename = "opiarch-spi-evidence.py"
+    directory = HERE if (HERE / filename).is_file() else HERE.parent / "bootloader"
+    evidence = module("opiarch_proc_evidence", filename, directory)
+    for attempt in range(3):
+        try:
+            if mounted_numbers(evidence, proc, numbers):
+                return True
+            break
+        except (evidence.Unproven, FileNotFoundError, ProcessLookupError, ValueError) as error:
+            if attempt == 2:
+                raise ValueError("cannot verify every active mount namespace") from error
+    for row in (proc / "swaps").read_text().splitlines()[1:]:
+        name = re.sub(r"\\([0-7]{3})", lambda match: chr(int(match[1], 8)), row.split()[0])
+        entry = Path(name).stat()
+        device = entry.st_rdev if stat.S_ISBLK(entry.st_mode) else entry.st_dev
+        if evidence.device_id(device) in numbers:
             return True
     return False
 
@@ -303,7 +365,8 @@ def execute(source, disk, work, progress, recheck, *, rebuild=True):
     """The privileged production caller and the owned-loop runner use this executor."""
     target = module("opiarch_target", "migration-target.py")
     copy = module("opiarch_copy", "copy-system.py")
-    with fd_for(disk.path, os.O_RDONLY) as (whole, whole_ref), captured(source, work) as (tree, boot, baseline):
+    with fd_for(disk.path, os.O_RDONLY) as (whole, whole_ref), captured(source, work, progress) as (tree, boot, baseline):
+        progress("target_verification")
         disk.verify(whole)
         refuse_busy(disk, block_options(disk))
         if run("blockdev", "--getss", whole_ref, fds=(whole,)) != "512":
@@ -321,16 +384,15 @@ def execute(source, disk, work, progress, recheck, *, rebuild=True):
                 raise ValueError("invalid SD/eMMC loader")
             run("opiarch-boot", "check", str(directory), "--medium", "sd-emmc")
             loader = binary.read_bytes()
-        progress("partitioning")
-        recheck()
-        row = block_options(disk)
-        refuse_busy(disk, row)
         ids = [str(uuid.uuid4()), str(uuid.uuid4())]
         # O_EXCL rejects a claim held by another kernel subsystem, including mounted children.
         with fd_for(disk.path, os.O_RDWR | os.O_EXCL) as (writer, target_ref):
             disk.verify(whole)
             disk.verify(writer)
             refuse_busy(disk, block_options(disk))
+            recheck()
+            disk.verify(writer)
+            progress("partitioning")
             start = FIRST + BOOT_MIB * 2048
             run("sgdisk", "--clear", f"--disk-guid={uuid.uuid4()}", f"--new=1:{FIRST}:{start - 1}", "--typecode=1:0700",
                 "--change-name=1:OPIARCH_BOOT", f"--partition-guid=1:{ids[0]}",
@@ -350,6 +412,8 @@ def execute(source, disk, work, progress, recheck, *, rebuild=True):
         progress("filesystems")
         for (row, ident, formatter) in zip(read, ids, (
                 ("mkfs.vfat", "-F32", "-n", "OPIARCHBOOT"), ("mkfs.btrfs", "-f", "-L", "OPIARCHROOT"))):
+            # Formatters take their own exclusive claim on the partition.
+            # Keep the identity pinned without blocking that claim.
             with fd_for(Path(row["path"]), os.O_RDWR) as (fd, ref):
                 partition_fd(disk, whole, row, ident, fd)
                 run(*formatter, ref, fds=(fd,), timeout=300)

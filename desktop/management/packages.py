@@ -421,12 +421,19 @@ def authorize(argv, progress_sink=None, interactive=False, *, input_stream=None)
     if status:
         if status in (126, 127):
             raise Error("CANCELLED" if status == 126 else "NOT_AUTHORIZED")
+        from . import installer
+        if argv[1:3] == [installer.HELPER, "live-apply"] and result and last in {
+                "OPERATION_FAILED", "STALE_PLAN", "CANCELLED", "PRECONDITION_FAILED", "BUSY"}:
+            error = (installer.reason("INSTALL_LIVE_FAILED", last)
+                     if last == "OPERATION_FAILED" else Error(last))
+            error.data = result
+            raise error
         reason, _, repository = (last or "").partition(" ")
         if reason == "SIGNATURE_POLICY" and re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.+-]{0,127}", repository):
             raise failure(reason, repository=repository)
         if last in MESSAGES:
             raise failure(last)
-        from . import backup, boot_edid, installer, performance, repository, rtc, snapshots, spi_manager
+        from . import backup, boot_edid, performance, repository, rtc, snapshots, spi_manager
         if last in backup.REASONS:
             backup.fail(last)
         if last in repository.REASONS:

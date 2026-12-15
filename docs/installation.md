@@ -277,3 +277,9 @@ volume as `opiarch-bootstrap.pub`. Use one provisioning mode. Boot with
 Ethernet, verify the host key and connect with
 `ssh -t -i ~/.ssh/id_ed25519 root@BOARD_IP`. Root key access is restricted
 to administrator creation. Reconnect under the new account to finish Setup.
+
+## OPI-032-FIX2 live migration
+
+After first boot and setup, use the [live installer](management.md#live-microsd-to-nvme-candidate) with a local administrator account. Keep the original microSD and an independent backup of the selected target. On-board NVMe migration and boot need acceptance. eMMC is covered by loop tests only. The original microSD menu remains the default fallback. An autonomous NVMe boot needs separately verified compatible SPI U-Boot.
+
+When AP6256 firmware is unavailable in a verified public repository, use Ethernet and the [local AP6256 package procedure](../firmware/local-package.md) if you have lawful compatible files. Initial image writing and independent MaskROM recovery may require another computer.

@@ -45,7 +45,7 @@ Enable immutable releases in the repository settings before publishing. Use the 
 
 ## Connect the current microSD
 
-Install the current compact kit first if the system predates the repository operations. Preserve the staged Recovery and follow the existing offline instructions. Transfer `owner-public.asc` through a trusted channel, then compare the fingerprint with the one displayed on gigarch.
+Install the current compact kit first if the system predates the repository operations. Preserve the staged Recovery and follow the existing offline instructions. Obtain the public repository key and its full fingerprint through the project's authenticated release instructions. Compare that fingerprint independently before trusting the key in Pacman. In the commands below, `owner-public.asc` is your local copy of the public key.
 
 ```bash
 gpg --show-keys --with-fingerprint owner-public.asc

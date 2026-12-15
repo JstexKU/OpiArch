@@ -341,12 +341,16 @@ devices. Physical migration remains disabled.
 
 ### Live microSD to NVMe candidate
 
-Select **Migrate installed system to NVMe** under **Storage**, or open the
-equivalent terminal menu. The CLI plan is
-`opiarch-install live-plan --device /dev/disk/by-id/ID`. The privileged
-`opiarch-install migrate --device /dev/disk/by-id/ID --confirm TOKEN --polkit`
-route is disabled by the production write gate in this candidate. The last
-operation state is available through `opiarch-install live-report --polkit`.
+In **Storage**, select **Migrate installed system to NVMe or eMMC** in Control Center or `opiarch-config`. Review the target model, capacity and stable by-id path. Confirm erasure of that target and authorize as local administrator. No external owner approval is used for storage. The CLI equivalent is:
+
+```bash
+sudo opiarchctl storage live-plan
+sudo opiarchctl storage live-plan --device /dev/disk/by-id/ID
+sudo opiarchctl storage live-apply --device /dev/disk/by-id/ID --confirm TOKEN
+sudo opiarchctl storage live-report
+```
+
+Use the token printed for the exact target. It is single use, bound to the boot and target inventory, and expires after 10 minutes if unused. Once accepted, it is consumed. Preparation can exceed 10 minutes. Before partitioning, the backend independently checks the source and target again while holding the exclusive disk descriptor. If the target or partition layout changes, generate a new plan. Progress includes source checksum comparison and target verification. A failure report identifies the phase and whether target writes may have begun.
 
 The executor blocks managed changes and Pacman, snapshots root and home with
 Btrfs, and compares inode timestamps, metadata and checksums in immutable home snapshots
@@ -386,18 +390,9 @@ Control Center can review an SPI candidate and create a private, double-read
 backup. Writes remain governed by signed authorization. eMMC migration
 uses the user area and verifies the loader readback. On-board eMMC boot is pending.
 
-## Owner-controlled physical operations
+## SPI engineering authorization
 
-Storage planning displays a per-operation owner request in Control Center.
-To export it from CLI, use
-`opiarchctl --json storage live-plan --device /dev/disk/by-id/ID` and extract
-`.data.owner_request`. Sign the exact JSON with the enrolled OpiArch
-repository owner key. Install the JSON and its detached signature as
-root-owned readable `/etc/opiarch/physical-approval/storage.json[.sig]`.
-Use a root-controlled directory (0755). The request binds the current boot,
-device inventory and confirmation token. It is valid for up to five minutes.
-Refresh the plan, review the target and confirm explicitly. A consumed token
-cannot authorize another write. Failed writes still require a new request.
+Public SPI writes remain closed. Installing or migrating to NVMe does not require changing SPI. On a qualified maintenance fixture, the steps below still apply. A future autonomous SPI workflow needs signed compatibility-policy verification and separate qualification of local authorization, rollback and recovery.
 
 SPI retains qualified RAM Recovery, the active foreground text console,
 hardware OTP validation, exact erase range, offline backup, isolation and
@@ -421,3 +416,14 @@ the text console for writes. The existing external ledger and
 `/var/lib/opiarch/backups` requirements remain in effect.
 
 Renewal also accepts the exact previously qualified candidate. A partial or unknown write requires the existing independent recovery path.
+
+### Public candidate autonomy review
+
+Local setup, profiles, account and network settings, graphical and terminal tools,
+snapshots, embedded Recovery, EDID, diagnostics and appearance use on-device
+software and state. Optional profiles and updates need reachable signed
+repositories. [Repository onboarding](package-repository.md) uses a verified public
+key and fingerprint, including signed database verification. The FIX2 package
+artifact is for owner qualification. The public channel still needs to deliver
+an approved generation with these fixes. [AP6256 local import](../firmware/local-package.md)
+and public SPI write restrictions are separate hardware conditions.

@@ -34,6 +34,7 @@ class Error(Exception):
         self.reason = reason
         self.detail = detail
         self.repository = repository
+        self.data = None
 
 
 def localized(en, ru):
@@ -46,6 +47,8 @@ def unavailable(en, ru):
 
 def response(module, operation, *, data=None, error=None):
     info = data if data is not None else {}
+    if error is not None and error.data is not None:
+        info = error.data
     result = {
         "schema_version": SCHEMA_VERSION, "module": module, "module_version": 1,
         "operation": operation, "ok": error is None, "data": info,

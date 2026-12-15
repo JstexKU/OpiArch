@@ -20,10 +20,8 @@ HELPER = "/usr/lib/opiarch/manage-install"
 GIB = 1024**3
 MIB = 1024**2
 NAME = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9._-]{0,80}\.img")
-PHASES = {"source_capture", "validation", "partitioning", "filesystems", "copying", "boot_configuration", "verification"}
+PHASES = {"source_capture", "source_verification", "target_verification", "validation", "partitioning", "filesystems", "copying", "boot_configuration", "verification"}
 DETAILS = {
-    "INSTALL_LIVE_GATE": ("A valid signed owner approval is required for this migration plan.",
-                          "Для этого плана переноса нужен действующий подписанный допуск владельца."),
     "INSTALL_LIVE_SOURCE": ("The current system is not a supported OpiArch microSD source.",
                             "Текущая система не подходит в качестве исходной microSD OpiArch."),
     "INSTALL_LIVE_SETUP": ("Complete first-boot setup before planning migration.",

@@ -126,7 +126,10 @@ class Center:
         reply = json.loads(output)
         if not reply["ok"]:
             error = reply["error"]
-            raise ValueError(error.get("detail", error["message"])["ru" if self.ui.ru else "en"])
+            message = error.get("detail", error["message"])["ru" if self.ui.ru else "en"]
+            if args[:2] == ("storage", "live-apply") and reply["data"]:
+                message += "\n\n" + json.dumps(reply["data"], ensure_ascii=False, indent=2)
+            raise ValueError(message)
         return reply["data"]
 
     def managed_view(self, module):
@@ -181,17 +184,17 @@ class Center:
             result = self.management("storage", "live-report", *auth, timeout=None)
         else:
             plan = self.management("storage", "live-plan", "--device", device, timeout=None)
-            self.view(title, json.dumps({k: v for k, v in plan.items() if k not in {"plan_token", "write_blocker"}},
+            self.view(title, json.dumps({k: v for k, v in plan.items() if k != "plan_token"},
                                        ensure_ascii=False, indent=2))
-            if not plan["write_gate_open"]:
-                detail = plan["write_blocker"]
-                self.ui.message(detail["en"], detail["ru"])
-                return
             if not self.ui.confirm(self.tr("Erase this device and migrate the installed system?",
                                            "Удалить данные на этом накопителе и перенести установленную систему?")):
                 return
             stages = {
                 "source_capture": ("Capturing the microSD source", "Подготовка снимка microSD"),
+                "source_verification": ("Comparing source snapshot metadata and checksums",
+                                        "Сверка метаданных и контрольных сумм снимков"),
+                "target_verification": ("Checking target identity, mounts and capacity",
+                                        "Проверка устройства, точек монтирования и ёмкости цели"),
                 "partitioning": ("Partitioning the reviewed target", "Разметка проверенного накопителя"),
                 "filesystems": ("Creating filesystems", "Создание файловых систем"),
                 "copying": ("Copying and comparing files", "Копирование и сверка файлов"),
@@ -446,7 +449,10 @@ class Center:
         envelope = json.loads(result.stdout)
         if not envelope["ok"]:
             error = envelope["error"]
-            raise ValueError(error.get("detail", error["message"])["ru" if self.ui.ru else "en"])
+            message = error.get("detail", error["message"])["ru" if self.ui.ru else "en"]
+            if args[:2] == ("storage", "live-apply") and reply["data"]:
+                message += "\n\n" + json.dumps(reply["data"], ensure_ascii=False, indent=2)
+            raise ValueError(message)
         plan = envelope["data"]
         title = self.tr("System updates", "Обновление системы")
         lines = [plan["checked_at"], self.tr("Packages", "Пакеты") + f": {plan['count']}"]

@@ -3,7 +3,9 @@
 from contextlib import contextmanager
 from importlib.machinery import SourceFileLoader
 from importlib.util import module_from_spec, spec_from_loader
+import hmac
 import os
+import secrets
 from pathlib import Path
 import re
 import shutil
@@ -13,12 +15,14 @@ import sys
 import tempfile
 import time
 
-from . import installer, packages, physical_approval, snapshots as s
-from .core import Error, digest, require_token
+from . import installer, packages, snapshots as s
+from .core import Error, require_token
 
 ENGINE = Path("/usr/lib/opiarch/installer")
 BY_ID = re.compile(r"/dev/disk/by-id/[A-Za-z0-9._:+-]{1,200}")
 JOURNAL = "last-live-install.json"
+CONFIRMATION = "live-install-confirmation.json"
+CONFIRMATION_SECONDS = 600
 
 
 def load_backend(name, filename):
@@ -32,55 +36,70 @@ def backend():
     return load_backend("opiarch_live_engine", "live-migration.py")
 
 
-def review(device=None, token=None):
+def inspect(device=None):
     if os.geteuid() != 0:
         raise Error("NOT_AUTHORIZED")
     if device is not None and not BY_ID.fullmatch(device):
         raise Error("INVALID_ARGUMENT")
-    if token is not None:
-        require_token(token)
-        if not device:
-            raise Error("INVALID_ARGUMENT")
     storage = load_backend("opiarch_storage_planner", "opiarch-storage.py")
-    signed_scope = physical_approval.live_storage_claim() if device else None
-    preferred = physical_approval.preferred_storage_token(signed_scope, device) if token is None else None
     try:
-        try:
-            data = storage.migration_plan(device, token or preferred)
-        except storage.StalePlan:
-            if not preferred:
-                raise
-            data = storage.migration_plan(device)
+        data = storage.migration_plan(device)
     except storage.SetupIncomplete:
         raise installer.reason("INSTALL_LIVE_SETUP") from None
     except storage.UnsupportedSource:
         raise installer.reason("INSTALL_LIVE_SOURCE") from None
     except storage.IneligibleTarget:
         raise installer.reason("INSTALL_LIVE_TARGET") from None
-    except storage.StalePlan:
-        raise Error("STALE_PLAN") from None
     except PermissionError:
         raise Error("NOT_AUTHORIZED") from None
     except (OSError, ValueError, KeyError, subprocess.SubprocessError):
         raise installer.reason("INSTALL_LIVE_INSPECTION", "OPERATION_FAILED") from None
-    data["targets"] = [entry for entry in data["targets"] if entry["medium"] in {"nvme", "emmc"}]
+    data["targets"] = [{key: value for key, value in entry.items() if key != "write_available"}
+                       for entry in data["targets"] if entry["medium"] in {"nvme", "emmc"}]
     if device and len(data["targets"]) != 1:
         raise installer.reason("INSTALL_LIVE_TARGET")
-    scope = None
-    if device:
-        scope = {"purpose": "opiarch-live-storage", "device": device,
-                 "boot_id": Path("/proc/sys/kernel/random/boot_id").read_text().strip(),
-                 "source": data["source"], "target": data["targets"][0], "plan_token": data["plan_token"]}
-    approved = scope is not None and signed_scope is not None and digest(scope) == digest(signed_scope)
-    return data | {"write_gate_open": approved,
-                   "write_blocker": installer.reason("INSTALL_LIVE_GATE").detail if device and not approved else None,
-                   "owner_request": ({"scope": scope, "issued_boottime": int(time.clock_gettime(time.CLOCK_BOOTTIME))}
-                                     if scope else None),
-                   "boot_modes": (("emmc-user-area", "original-microsd")
-                                  if device and data["targets"][0]["medium"] == "emmc" else
-                                  ("sd-uboot-nvme-root", "compatible-spi-uboot-nvme", "original-microsd")),
-                   "boot_modes_verified_on_board": False,
-                   "source_capture": "read-only Btrfs snapshots with a write-checked home bracket"}
+    return {key: data[key] for key in ("source", "root", "boot", "targets")}
+
+
+def review(device=None):
+    if device is None:
+        return inspect()
+    with s.lock():
+        plan = inspect(device)
+        token = secrets.token_hex(32)
+        s.save(s.STATE / CONFIRMATION, {"token": token, "device": device, "plan": plan,
+                                      "issued": time.clock_gettime(time.CLOCK_BOOTTIME),
+                                      "boot_id": boot_id()})
+    medium = plan["targets"][0]["medium"]
+    modes = ("emmc-user-area", "original-microsd") if medium == "emmc" else (
+        "sd-uboot-nvme-root", "compatible-spi-uboot-nvme", "original-microsd")
+    return plan | {"plan_token": token, "token_max_age_seconds": CONFIRMATION_SECONDS,
+                   "boot_modes": modes, "boot_modes_verified_on_board": False}
+
+
+def boot_id():
+    return Path("/proc/sys/kernel/random/boot_id").read_text().strip()
+
+
+def accept_confirmation(device, token):
+    """Called with the Management lock held. Consume before starting capture."""
+    path = s.STATE / CONFIRMATION
+    if not path.exists():
+        raise Error("STALE_PLAN")
+    confirmation = s.json_read(path)
+    if (not hmac.compare_digest(token, confirmation["token"]) or device != confirmation["device"]
+            or confirmation["boot_id"] != boot_id()
+            or not 0 <= time.clock_gettime(time.CLOCK_BOOTTIME) - confirmation["issued"] < CONFIRMATION_SECONDS):
+        raise Error("STALE_PLAN")
+    path.unlink()
+    s.flush_directory(path.parent)
+    check_plan(device, confirmation["plan"])
+    return confirmation["plan"]
+
+
+def check_plan(device, expected):
+    if inspect(device) != expected:
+        raise Error("STALE_PLAN")
 
 
 def boot_entry(engine, source_boot, stage, report, baseline):
@@ -137,40 +156,32 @@ def execute(device, token):
     if os.geteuid() != 0:
         raise Error("NOT_AUTHORIZED")
     require_token(token)
-    plan = review(device, token)
-    if not plan["write_gate_open"]:
-        raise installer.reason("INSTALL_LIVE_GATE")
     required = ("btrfs", "rsync", "sgdisk", "blockdev", "lsblk", "blkid", "findmnt", "mount", "umount",
                 "mkfs.vfat", "fsck.vfat", "mkfs.btrfs", "lsinitcpio", "unshare")
     if any(shutil.which(executable) is None for executable in required):
         installer.fail("INSTALL_TOOLS")
-    engine = backend()
     with s.lock(), catch_termination():
-        plan = review(device, token)
-        if not plan["write_gate_open"]:
-            raise installer.reason("INSTALL_LIVE_GATE")
-        if len(plan["targets"]) != 1:
-            raise Error("INVALID_ARGUMENT")
+        plan = accept_confirmation(device, token)
+        engine = backend()
         identity = s.layout()
         if identity["root_volume"] != "@" or (s.status().get("pending") or {}):
             raise installer.reason("INSTALL_LIVE_SOURCE")
         workspace = s.trusted(s.MOUNT, directory=True)
         journal = s.STATE / JOURNAL
-        final = {"state": "starting", "plan": plan, "started_at": s.now()}
-        final["plan"].pop("plan_token", None)
-        final["plan"].pop("owner_request", None)
+        final = {"state": "starting", "plan": plan, "started_at": s.now(),
+                 "report_path": str(journal), "target_write_started": False}
 
         def progress(stage):
             final["state"] = stage
+            if stage == "partitioning":
+                final["target_write_started"] = True
             s.save(journal, final)
             print("OPIARCH_PROGRESS " + stage, file=sys.stderr, flush=True)
 
         def recheck():
-            checked = review(device, token)
-            if (not checked["write_gate_open"] or checked["targets"] != plan["targets"]
-                    or s.layout() != identity):
+            check_plan(device, plan)
+            if s.layout() != identity:
                 raise Error("STALE_PLAN")
-            physical_approval.consume(token)
 
         item, = plan["targets"]
         disk = engine.Disk(Path(device), Path(item["device"]), item["major_minor"], item["disk_sequence"], item["bytes"], item["medium"])
@@ -207,8 +218,12 @@ def execute(device, token):
             final["diagnostic"] = diagnostic[:1000]
             s.save(journal, final)
             if isinstance(error, Error):
+                error.data = final
                 raise
-            raise installer.reason("INSTALL_LIVE_FAILED", "OPERATION_FAILED") from None
+            code = "CANCELLED" if isinstance(error, KeyboardInterrupt) else "OPERATION_FAILED"
+            failure = installer.reason("INSTALL_LIVE_FAILED", code)
+            failure.data = final
+            raise failure from None
         finally:
             final["finished_at"] = s.now()
             s.save(journal, final)

@@ -167,7 +167,7 @@ def migration_target(item, medium, aliases, swap, btrfs_members):
         raise ValueError("kernel disk sequence unavailable")
     return {"device": path, "by_id": sorted(aliases), "major_minor": item["maj:min"],
             "disk_sequence": int(identity), "medium": medium, "bytes": item["size"],
-            "model": item.get("model"), "serial": item["serial"], "partition_table": item.get("pttype"),
+            "model": item.get("model"), "serial": item["serial"], "partition_table": item.get("pttype"), "partition_table_id": item.get("ptuuid"),
             "partitions": [{key: node.get(key) for key in ("path", "maj:min", "start", "size", "partuuid", "parttype", "fstype", "uuid")}
                            for node in devices if node["type"] == "part"],
             "boot_path_verified": False, "write_available": False}
@@ -215,7 +215,7 @@ def migration_plan(target=None, token=None):
         except (ValueError, FileNotFoundError) as error:
             raise IneligibleTarget("target is no longer an eligible block device") from error
     data = json.loads(run("lsblk", "--tree", "-J", "-b", "-o",
-                          "PATH,TYPE,SIZE,RO,MOUNTPOINTS,MODEL,SERIAL,MAJ:MIN,PTTYPE,PARTUUID,FSTYPE,START,PARTTYPE,UUID"))
+                          "PATH,TYPE,SIZE,RO,MOUNTPOINTS,MODEL,SERIAL,MAJ:MIN,PTTYPE,PTUUID,PARTUUID,FSTYPE,START,PARTTYPE,UUID"))
     by_id = {}
     for link in BY_ID.glob("*"):
         if link.is_symlink():

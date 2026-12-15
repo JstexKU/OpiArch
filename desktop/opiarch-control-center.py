@@ -20,6 +20,11 @@ BACKEND = "/usr/bin/opiarch-desktop"
 MANAGEMENT = "/usr/bin/opiarchctl"
 # Complete EN/RU catalog; technical names and package identifiers stay intact.
 RU = {
+    "Comparing source snapshot metadata and checksums…": "Сверка метаданных и контрольных сумм снимков…",
+    "Checking target identity, mounts and capacity…": "Проверка устройства, точек монтирования и ёмкости цели…",
+    "Storage migration verified.": "Перенос системы проверен.",
+    "Target write started": "Запись на целевой накопитель началась",
+    "Diagnostic": "Диагностика", "Failed phase": "Этап сбоя", "Report path": "Путь к отчёту",
     "Review signed SPI update": "Проверить подписанное обновление SPI",
     "Review signed SPI restore": "Проверить подписанное восстановление SPI",
     "Execute SPI through opiarch-config on the active text console of qualified RAM Recovery.":
@@ -720,6 +725,8 @@ class App(Adw.Application):
                     "install": "Installing packages…", "hooks": "Running transaction hooks…",
                     "configure": "Configuring desktop…",
                     "source_capture": "Capturing the microSD source…", "validation": "Checking source image…",
+                    "source_verification": "Comparing source snapshot metadata and checksums…",
+                    "target_verification": "Checking target identity, mounts and capacity…",
                     "partitioning": ("Partitioning reviewed target…" if "live-apply" in arguments
                                      else "Partitioning disposable image…"),
                     "filesystems": "Creating filesystems…", "copying": "Copying and comparing files…",
@@ -753,7 +760,8 @@ class App(Adw.Application):
                             error = reply["error"]
                             lang = self.language()
                             detail = error.get("detail", {}).get(lang)
-                            data, message = None, detail or error["message"][lang]
+                            report = reply["data"] if "live-apply" in arguments else None
+                            data, message = report or None, detail or error["message"][lang]
                         else:
                             data, message = reply["data"], ""
                     except (GLib.Error, ValueError, KeyError, TypeError):
@@ -1300,7 +1308,8 @@ class App(Adw.Application):
                 except OSError:
                     self.notice(self.tr("Unavailable"))
             self.select_file(True, saved, "opiarch-install-report.json")
-        self.prompt("Export installation report", self.format_data(report), export)
+        detail = self.format_data(report)
+        self.prompt("Export installation report", f"{error}\n\n{detail}" if error else detail, export)
 
     def live_migration(self, page):
         if self.busy:
@@ -1330,13 +1339,6 @@ class App(Adw.Application):
                         "eMMC uses its user-area bootloader. The original microSD is preserved."
                         if plan["targets"][0]["medium"] == "emmc" else
                         "The SD menu keeps the original default. Autonomous NVMe boot requires compatible SPI U-Boot.")
-                    if not plan["write_gate_open"]:
-                        self.prompt("Review storage migration", summary + "\n\n" +
-                                    plan["write_blocker"][self.language()],
-                            lambda: self.copy_text(json.dumps(plan["owner_request"], ensure_ascii=False)),
-                            apply="Export request")
-                        return
-
                     def apply():
                         if self.busy:
                             return
@@ -1348,7 +1350,7 @@ class App(Adw.Application):
                         def done(report, failure):
                             self.operation_progress = None
                             self.set_busy(False)
-                            label.set_text(tr("NVMe migration verified.") if report else failure)
+                            label.set_text(failure or tr("Storage migration verified."))
                             self.show_install_report(report, failure)
                         self.query(["storage", "live-apply", "--device", alias, "--confirm",
                                     plan["plan_token"], "--polkit"], done)
