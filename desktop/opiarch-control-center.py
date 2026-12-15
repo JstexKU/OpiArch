@@ -22,6 +22,7 @@ MANAGEMENT = "/usr/bin/opiarchctl"
 RU = {
     "Comparing source snapshot metadata and checksums…": "Сверка метаданных и контрольных сумм снимков…",
     "Checking target identity, mounts and capacity…": "Проверка устройства, точек монтирования и ёмкости цели…",
+    "Storage migration failed.": "Перенос системы завершился ошибкой.",
     "Storage migration verified.": "Перенос системы проверен.",
     "Target write started": "Запись на целевой накопитель началась",
     "Diagnostic": "Диагностика", "Failed phase": "Этап сбоя", "Report path": "Путь к отчёту",
@@ -1294,7 +1295,7 @@ class App(Adw.Application):
         if data.get("interfaces"):
             page.append(group)
 
-    def show_install_report(self, report, error):
+    def show_install_report(self, report, error, title="Export installation report"):
         if not report:
             self.notice(error)
             return
@@ -1309,7 +1310,7 @@ class App(Adw.Application):
                     self.notice(self.tr("Unavailable"))
             self.select_file(True, saved, "opiarch-install-report.json")
         detail = self.format_data(report)
-        self.prompt("Export installation report", f"{error}\n\n{detail}" if error else detail, export)
+        self.prompt(title, f"{error}\n\n{detail}" if error else detail, export, apply="Export installation report")
 
     def live_migration(self, page):
         if self.busy:
@@ -1350,8 +1351,9 @@ class App(Adw.Application):
                         def done(report, failure):
                             self.operation_progress = None
                             self.set_busy(False)
-                            label.set_text(failure or tr("Storage migration verified."))
-                            self.show_install_report(report, failure)
+                            label.set_text(tr("Storage migration failed.") if failure else tr("Storage migration verified."))
+                            self.show_install_report(report, failure, "Storage migration failed." if failure
+                                                     else "Storage migration verified.")
                         self.query(["storage", "live-apply", "--device", alias, "--confirm",
                                     plan["plan_token"], "--polkit"], done)
 

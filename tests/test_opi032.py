@@ -95,6 +95,27 @@ class Fixes(unittest.TestCase):
                 self.fail("entered qualified executor without enrollment")
         self.assertEqual(stopped.exception.reason, "SPI_ENROLLMENT")
 
+    def test_pacman_lock_releases_own_inode_on_failure_and_preserves_replacement(self):
+        real_path = Path
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = real_path(tmp)
+            lock = directory / "db.lck"
+            from management import snapshots
+            with (patch.object(packages, "db_path", return_value=directory),
+                  patch.object(snapshots, "Path", return_value=directory)):
+                with self.assertRaises(KeyboardInterrupt), snapshots.pacman_idle():
+                    self.assertIn("opiarch-snapshot-lock", lock.read_text())
+                    raise KeyboardInterrupt
+                self.assertFalse(lock.exists())
+                with snapshots.pacman_idle():
+                    lock.rename(directory / "saved")
+                    lock.touch(mode=0)
+                self.assertTrue(lock.exists())
+                with self.assertRaises(Error) as stopped, snapshots.pacman_idle():
+                    self.fail("overrode a foreign lock")
+                self.assertEqual(stopped.exception.reason, "PACMAN_LOCK")
+                self.assertEqual(lock.stat().st_mode & 0o777, 0)
+
     def test_update_commit_requires_installed_matching_package(self):
         commit = "d" * 40
         with (patch.object(system, "text", return_value=f"0.1.0-24 {commit}"),

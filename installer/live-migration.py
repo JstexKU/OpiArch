@@ -146,7 +146,7 @@ def captured(source, work, progress=lambda stage: None):
         from itertools import zip_longest
         if (any(before != after for before, after in zip_longest(
                 inode_state(tree / "@home"), inode_state(tree / "home-check"))) or run(
-                "rsync", "-aHAXnc", "--numeric-ids", "--delete", "--itemize-changes",
+                "rsync", "-aHAXnc", "--info=nonreg0", "--no-specials", "--no-devices", "--numeric-ids", "--delete", "--itemize-changes",
                 str(tree / "@home") + "/", str(tree / "home-check") + "/", timeout=CHECKSUM_TIMEOUT)):
             raise ValueError("home changed during capture; stop writers and retry")
         snapshot(source.log, "@log")

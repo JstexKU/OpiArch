@@ -64,7 +64,9 @@ def error_marker(error):
 
 def classified(message):
     lowered = message.lower()
-    if any(x in lowered for x in ("lock database", "temporarily unavailable")):
+    if "lock database" in lowered:
+        return pacman_busy()
+    if "temporarily unavailable" in lowered:
         return Error("BUSY")
     for reason, markers in (
         ("SPACE", ("not enough free disk", "no space left", "disk space")),
@@ -131,9 +133,15 @@ def policy():
             raise failure("SIGNATURE_POLICY", repository=repo)
 
 
+def pacman_busy():
+    return Error("BUSY", "PACMAN_LOCK", localized(
+        "Pacman database is locked. Check the owning transaction before retrying.",
+        "База Pacman заблокирована. Перед повтором проверьте, какой транзакции принадлежит блокировка."))
+
+
 def preflight(required=None):
     if (db_path() / "db.lck").exists():
-        raise Error("BUSY")
+        raise pacman_busy()
     caches = capture(CONF, "CacheDir").splitlines()
     cache = Path(caches[0] if caches else "/var/cache/pacman/pkg")
     while not cache.exists():
@@ -209,7 +217,7 @@ def checked_plan(targets=()):
         if not (scratch / "sync").is_dir():
             raise failure("NETWORK", "OPERATION_FAILED")
         if (database / "db.lck").exists():
-            raise Error("BUSY")
+            raise pacman_busy()
         from . import repository
         if repository.CONFIG.exists():
             active = repository.status()["active"]
@@ -423,9 +431,9 @@ def authorize(argv, progress_sink=None, interactive=False, *, input_stream=None)
             raise Error("CANCELLED" if status == 126 else "NOT_AUTHORIZED")
         from . import installer
         if argv[1:3] == [installer.HELPER, "live-apply"] and result and last in {
-                "OPERATION_FAILED", "STALE_PLAN", "CANCELLED", "PRECONDITION_FAILED", "BUSY"}:
+                "OPERATION_FAILED", "STALE_PLAN", "CANCELLED", "PRECONDITION_FAILED", "BUSY", "PACMAN_LOCK"}:
             error = (installer.reason("INSTALL_LIVE_FAILED", last)
-                     if last == "OPERATION_FAILED" else Error(last))
+                     if last == "OPERATION_FAILED" else pacman_busy() if last == "PACMAN_LOCK" else Error(last))
             error.data = result
             raise error
         reason, _, repository = (last or "").partition(" ")
@@ -434,6 +442,8 @@ def authorize(argv, progress_sink=None, interactive=False, *, input_stream=None)
         if last in MESSAGES:
             raise failure(last)
         from . import backup, boot_edid, performance, repository, rtc, snapshots, spi_manager
+        if last == "PACMAN_LOCK":
+            raise pacman_busy()
         if last in backup.REASONS:
             backup.fail(last)
         if last in repository.REASONS:

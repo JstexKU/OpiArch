@@ -5,6 +5,8 @@ from dataclasses import replace
 from pathlib import Path
 import errno
 import os
+import socket
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -189,7 +191,7 @@ class LiveMigration(unittest.TestCase):
                     worker.stdin.close()
                     worker.wait(timeout=10)
 
-            storage = loop("source", 1024**3)
+            storage = loop("source", 2 * 1024**3)
             bootdisk = loop("source-boot", 128 * 1024**2)
             run("mkfs.btrfs", "-f", str(storage.path))
             run("mkfs.vfat", "-F32", str(bootdisk.path))
@@ -205,6 +207,22 @@ class LiveMigration(unittest.TestCase):
             (root / "var/lib/opiarch/setup-complete").touch()
             (root / f"usr/lib/modules/{release}/modules.dep").touch()
             (root / "etc/passwd").write_text("fixture:x:1000:1000::/home/fixture:/bin/bash\n")
+            shutil.copytree("/etc", root / "etc", dirs_exist_ok=True, symlinks=True,
+                            ignore=shutil.ignore_patterns("shadow*", "gshadow*", "ssh", "ssl"))
+            (root / "etc/passwd").write_text("fixture:x:1000:1000::/home/fixture:/bin/bash\n")
+            keyring = root / "etc/pacman.d/gnupg"
+            keyring.mkdir(parents=True)
+            (keyring / "pubring.kbx").write_bytes(b"fixture keyring")
+            for name in ("S.dirmngr", "S.gpg-agent", "S.gpg-agent.browser", "S.gpg-agent.extra",
+                         "S.gpg-agent.ssh", "S.keyboxd"):
+                with socket.socket(socket.AF_UNIX) as endpoint:
+                    endpoint.bind(str(keyring / name))
+            os.mkfifo(keyring / "ignored-fifo")
+            # Verify the original stdout false positive on the source fixture.
+            empty_copy = work / "rsync-probe"
+            empty_copy.mkdir()
+            self.assertIn("skipping non-regular file", run(
+                "rsync", "-aHAXnc", "--no-specials", "--no-devices", str(keyring) + "/", str(empty_copy)))
             lock = root / "var/lib/pacman/db.lck"
             lock.write_text("opiarch-snapshot-lock 123\n")
             changed = home / "settings"
@@ -226,7 +244,7 @@ class LiveMigration(unittest.TestCase):
             dtb.parent.mkdir(parents=True)
             dtb.write_text("fixture DTB\n")
             source = engine.Source(root, home, top / "@log", top / "@cache", boot, root_id, boot_id)
-            output = loop("target", 2 * 1024**3)
+            output = loop("target", 3 * 1024**3)
             # Fake only initramfs decoding on x86; all storage work is real.
             real_run = target.run
             target.run = lambda *a: Path(a[-1]).read_text() if a[0] == "lsinitcpio" else real_run(*a)
@@ -303,6 +321,29 @@ class LiveMigration(unittest.TestCase):
             self.assertEqual((restored / "@home/symlink").readlink(), Path("settings"))
             self.assertEqual(os.getxattr(restored / "@home/settings", "user.opiarch"), b"copied")
             self.assertIn("user:1001:r--", run("getfacl", "-ncp", str(restored / "@home/settings")))
+            copied_ring = restored / "@/etc/pacman.d/gnupg"
+            self.assertEqual(sorted(file.name for file in copied_ring.iterdir()), ["pubring.kbx"])
+            verifier = engine.module("copy_tests", "copy-system.py")
+            fixture = work / "check"
+            fixture.mkdir()
+            for field in ("checksum", "mode", "acl", "xattr"):
+                output_file = fixture / "settings"
+                output_file.write_bytes(changed.read_bytes())
+                run("rsync", "-aAX", str(changed), str(output_file))
+                if field == "checksum":
+                    output_file.write_bytes(b"changed user data\n")
+                    info = changed.stat()
+                    os.utime(output_file, ns=(info.st_atime_ns, info.st_mtime_ns))
+                elif field == "mode":
+                    output_file.chmod(0o600)
+                elif field == "acl":
+                    run("setfacl", "-m", "u:1001:rw-", str(output_file))
+                else:
+                    os.setxattr(output_file, "user.opiarch", b"altered")
+                with self.assertRaisesRegex(ValueError, r"(?s)copy verification failed: @.*settings"):
+                    verifier.verify_copy(real_command, "@", "-aHAXnc", str(changed), str(output_file))
+            with self.assertRaises(subprocess.CalledProcessError):
+                verifier.verify_copy(real_command, "@", "-aHAXnc", str(work / "missing"), str(fixture))
             self.assertFalse((restored / "@/var/lib/pacman/db.lck").exists())
             self.assertTrue(lock.exists())
             self.assertEqual((root / "etc/fstab").read_text(), fstab)
@@ -318,7 +359,7 @@ class LiveMigration(unittest.TestCase):
             loader_dir.mkdir(parents=True)
             loader = b"synthetic qualified-loader fixture"
             (loader_dir / "u-boot-rockchip.bin").write_bytes(loader)
-            emmc = replace(loop("emmc-user-area", 2 * 1024**3), medium="emmc")
+            emmc = replace(loop("emmc-user-area", 3 * 1024**3), medium="emmc")
 
             def verified_loader(*args, **kwargs):
                 if args[:2] == ("opiarch-boot", "check"):

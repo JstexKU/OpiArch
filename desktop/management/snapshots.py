@@ -178,14 +178,22 @@ def pacman_idle():
     try:
         fd = os.open(lock_path, os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_WRONLY, 0o600)
     except FileExistsError:
-        raise Error("BUSY") from None
-    try:
-        with os.fdopen(fd, "w") as stream:
+        from .packages import pacman_busy
+        raise pacman_busy() from None
+    with os.fdopen(fd, "w") as stream:
+        identity = os.fstat(stream.fileno())
+        try:
             stream.write(f"opiarch-snapshot-lock {os.getpid()}\n")
             stream.flush()
             yield
-    finally:
-        lock_path.unlink()
+        finally:
+            try:
+                current = lock_path.lstat()
+            except FileNotFoundError:
+                pass
+            else:
+                if os.path.samestat(identity, current):
+                    lock_path.unlink()
 
 
 def extlinux(config):
