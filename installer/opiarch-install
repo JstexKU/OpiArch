@@ -1,9 +1,12 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-only
-# Public entry point is read-only until physical recovery gates pass.
+# Physical targets are read-only. Private image preparation uses Management.
 set -euo pipefail
 case "${1:-}" in
     plan) shift; exec /usr/bin/opiarch-storage plan "$@" ;;
+    image-plan) shift; exec /usr/bin/opiarchctl storage install-plan "$@" ;;
+    image-apply) shift; exec /usr/bin/opiarchctl storage install-apply "$@" ;;
+    image-report) shift; exec /usr/bin/opiarchctl storage install-report "$@" ;;
     migrate) echo "Migration writes are disabled until physical target/recovery acceptance." >&2; exit 2 ;;
-    *) echo "Usage: opiarch-install plan [--target /dev/disk/by-id/ID [--recheck-token TOKEN]]" >&2; exit 2 ;;
+    *) echo "Usage: opiarch-install plan [--target /dev/disk/by-id/ID [--recheck-token TOKEN]] | image-plan | image-apply | image-report" >&2; exit 2 ;;
 esac

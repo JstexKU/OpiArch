@@ -12,7 +12,7 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "desktop"))
-from management import packages, recovery, registry, snapshots as s
+from management import backup, packages, recovery, registry, snapshots as s
 from management.core import Error
 
 SPEC = importlib.util.spec_from_file_location("layout", ROOT / "installer/image-layout.py")
@@ -109,7 +109,8 @@ class Contracts(unittest.TestCase):
         with patch.object(packages.os, "geteuid", return_value=0), patch.object(packages, "preflight"), \
              patch.object(packages, "checked_plan", return_value={"plan_token": "2" * 64, "count": 1, "download_bytes": 4}), \
              patch.object(packages, "verify_keyring"), patch.object(s, "lock", side_effect=nullcontext), \
-             patch.object(s, "checkpoint", failed), patch.object(packages, "transaction") as update:
+             patch.object(s, "checkpoint", failed), patch.object(packages, "transaction") as update, \
+             patch.object(backup, "before_change", return_value=None):
             with self.assertRaises(Error) as error:
                 packages.apply_privileged("2" * 64)
             self.assertEqual(error.exception.reason, "SNAPSHOT_SPACE")
@@ -123,6 +124,12 @@ def run(*args):
 @unittest.skipUnless(os.environ.get("OPIARCH_TEST_BTRFS") == "1", "needs isolated loop mounts")
 class Filesystems(unittest.TestCase):
     def test_snapshot_and_offline_restore(self):
+        self.exercise_restore(embedded=False)
+
+    def test_snapshot_and_embedded_restore(self):
+        self.exercise_restore(embedded=True)
+
+    def exercise_restore(self, *, embedded):
         with tempfile.TemporaryDirectory() as work, ExitStack() as cleanup:
             work = Path(work)
             top, boot, root, points = [work / name for name in ("top", "boot", "root", "points")]
@@ -184,16 +191,34 @@ class Filesystems(unittest.TestCase):
                     s.save(base / "pending.json", {"id": point["id"], "scheduled_at": s.now()})
                     (root / "etc/os-note").write_text("changed")
                     self.assertFalse((place / "root/home/document").exists())
-            with patch.object(packages, "capture", side_effect=lambda *a, **k: (
-                    "usr/lib/modules/test-kernel/kernel/file.ko" if a[0].endswith("lsinitcpio") else "opiarch-management 0.1.0-6")):
-                review = recovery.stage(top, boot, point["id"], "0" * 64)
-                with patch.object(recovery, "copy_verified", side_effect=OSError("interrupted")):
-                    with self.assertRaises(OSError):
-                        recovery.stage(top, boot, point["id"], review["plan_token"])
-                review = recovery.stage(top, boot, point["id"], "0" * 64)
-                result = recovery.stage(top, boot, point["id"], review["plan_token"])
-                repeated = recovery.stage(top, boot, point["id"], "0" * 64)
-                self.assertTrue(repeated["already_prepared"])
+                    if embedded:
+                        state = work / "state"
+                        state.mkdir(mode=0o700)
+                        with patch.object(s, "STATE", state), patch.object(s, "layout", return_value=IDENTITY), \
+                             patch.object(s, "pacman_idle", return_value=nullcontext()):
+                            s.index(base)
+                            review = s.plan("prepare-recovery", point["id"])
+                            with self.assertRaises(Error):
+                                s.change("prepare-recovery", point["id"], "a" * 64)
+                            with patch.object(recovery, "copy_verified", side_effect=OSError("interrupted")):
+                                with self.assertRaises(OSError):
+                                    s.change("prepare-recovery", point["id"], review["plan_token"])
+                            replay = s.plan("prepare-recovery", point["id"])
+                            self.assertNotEqual(review["plan_token"], replay["plan_token"])
+                            result = s.change("prepare-recovery", point["id"], replay["plan_token"])
+                            self.assertFalse(list(state.glob("opiarch-recovery-*")))
+                            self.assertEqual(s.status()["boot_review"]["state"], "prepared")
+            if not embedded:
+                with patch.object(packages, "capture", side_effect=lambda *a, **k: (
+                        "usr/lib/modules/test-kernel/kernel/file.ko" if a[0].endswith("lsinitcpio") else "opiarch-management 0.1.0-6")):
+                    review = recovery.stage(top, boot, point["id"], "0" * 64)
+                    with patch.object(recovery, "copy_verified", side_effect=OSError("interrupted")):
+                        with self.assertRaises(OSError):
+                            recovery.stage(top, boot, point["id"], review["plan_token"])
+                    review = recovery.stage(top, boot, point["id"], "0" * 64)
+                    result = recovery.stage(top, boot, point["id"], review["plan_token"])
+                    repeated = recovery.stage(top, boot, point["id"], "0" * 64)
+                    self.assertTrue(repeated["already_prepared"])
             restored = top / result["target"]
             self.assertEqual((restored / "etc/os-note").read_text(), "before")
             self.assertFalse((restored / "var/lib/pacman/db.lck").exists())

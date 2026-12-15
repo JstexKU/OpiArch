@@ -34,7 +34,7 @@ class PolicyTests(unittest.TestCase):
         for variant in ("base", "touch"):
             inventory = {name: {"version": version} for name, version in freeze["packages"].items()
                          if variant in catalog[name]["variants"]}
-            self.assertEqual(inventory["opiarch-management"]["version"], "0.1.0-18")
+            self.assertEqual(inventory["opiarch-management"]["version"], "0.1.0-19")
             evidence.verify_inventory(inventory, variant, freeze, catalog, "official-alpha")
             old = inventory | {"linux-aarch64": {"version": "7.3.8-1"}}
             evidence.verify_inventory(old, variant, freeze, catalog, "engineering")
@@ -63,6 +63,22 @@ class PolicyTests(unittest.TestCase):
             final.expected_inventory(touch, "base")
         with self.assertRaises(ValueError):
             final.expected_inventory(before | {"libxml2": "unknown"}, "base")
+
+
+    def test_nvme_confirmation_expires_and_binds_selected_alias(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("storage", ROOT / "installer/opiarch-storage.py")
+        storage = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(storage)
+        plan = {"selected_by_id": "/dev/disk/by-id/nvme-test", "disk_sequence": 5}
+        token = storage.migration_confirmation(plan, None, "test-boot", 410)["plan_token"]
+        self.assertEqual(storage.migration_confirmation(plan, token, "test-boot", 600)["plan_token"], token)
+        with self.assertRaises(ValueError):
+            storage.migration_confirmation(plan, token, "test-boot", 900)
+        with self.assertRaises(ValueError):
+            storage.migration_confirmation(plan | {"disk_sequence": 6}, token, "test-boot", 410)
+        with self.assertRaises(ValueError):
+            storage.migration_confirmation(plan, token, "other-boot", 410)
 
 
 if __name__ == "__main__":

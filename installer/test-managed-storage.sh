@@ -12,6 +12,18 @@ result="$work/target.img"
 top="$work/top"
 boot="$work/boot"
 mkdir "$top" "$boot" "$work/bin"
+from_backup=false
+layout_flags=(--splash --no-stock)
+stock=false
+for option in "$@"; do
+    case "$option" in
+        --backup) from_backup=true ;;
+        --legacy-kernel) stock=true; layout_flags=(--splash) ;;
+        *) echo "Unexpected fixture option: $option" >&2; exit 2 ;;
+    esac
+done
+patched_release=7.3.8-opiarch-pciefix
+stock_release=7.3.8-1-aarch64-ARCH
 loop=
 cleanup() {
     rc=$?
@@ -47,16 +59,22 @@ btrfs subvolume create "$top/@snapshots/opiarch/nested"
 echo test-recovery > "$top/@snapshots/opiarch/pending.json"
 root="$top/@"
 mkdir -p "$root/etc" "$root/var/lib/opiarch" "$root/usr/share/opiarch" "$root/var/lib/pacman/local" \
-    "$root/usr/lib/modules/test-kernel" "$top/@home/user" "$boot/dtbs/rockchip"
+    "$root/usr/lib/modules/$patched_release" "$top/@home/user" "$boot/dtbs/rockchip"
 touch "$root/usr/share/opiarch/sd-layout-v1" "$root/var/lib/opiarch/setup-complete"
-touch "$root/usr/lib/modules/test-kernel/modules.dep"
+touch "$root/usr/lib/modules/$patched_release/modules.dep"
 mkdir -p "$root/usr/share/opiarch/uboot"
 printf synthetic > "$root/usr/share/opiarch/uboot/u-boot-rockchip.bin"
 echo persistent > "$top/@home/user/file"
 echo test-only > "$root/etc/machine-id"
+printf 'fixture\n' > "$root/etc/migration-data"
+chmod 0640 "$root/etc/migration-data"
+ln "$root/etc/migration-data" "$root/etc/migration-link"
+ln -s migration-data "$root/etc/migration-symlink"
+setfacl -m u:12345:r-- "$root/etc/migration-data"
+setfattr -n user.opiarch -v migration "$root/etc/migration-data"
 ru=$(blkid -s UUID -o value "${loop}p2")
 bu=$(blkid -s UUID -o value "${loop}p1")
-python3 installer/image-layout.py configs "$ru" "$bu" "$work/config" --splash
+python3 installer/image-layout.py configs "$ru" "$bu" "$work/config" "${layout_flags[@]}"
 # Exercise an equivalent fstab from a configured user installation.
 {
     printf '%s\n' '# Edited stock mount table'
@@ -65,25 +83,30 @@ python3 installer/image-layout.py configs "$ru" "$bu" "$work/config" --splash
 install -Dm 644 "$work/config/extlinux.conf" "$boot/extlinux/extlinux.conf"
 printf 'LABEL recovery-%s\n  APPEND root=UUID=%s rootflags=subvol=@opiarch-restore-%s rw\n' \
     "$id" "$ru" "$id" >> "$boot/extlinux/extlinux.conf"
-for kernel in Image Image-opiarch-pciefix; do printf 'Linux version test-kernel synthetic\n' > "$boot/$kernel"; done
-for initrd in initramfs-linux.img initramfs-opiarch-pciefix.img initramfs-opiarch-splash.img; do
-    printf 'usr/lib/modules/test-kernel/kernel/synthetic.ko\n' > "$boot/$initrd"
+printf 'Linux version %s synthetic\n' "$patched_release" > "$boot/Image-opiarch-pciefix"
+for initrd in initramfs-opiarch-pciefix.img initramfs-opiarch-splash.img; do
+    printf 'usr/lib/modules/%s/kernel/synthetic.ko\n' "$patched_release" > "$boot/$initrd"
 done
-for dtb in rk3566-orangepi-3b-v2.1 rk3566-orangepi-3b-v2.1-pciefix; do echo synthetic > "$boot/dtbs/rockchip/$dtb.dtb"; done
+printf 'synthetic\n' > "$boot/dtbs/rockchip/rk3566-orangepi-3b-v2.1-pciefix.dtb"
+if "$stock"; then
+    mkdir "$root/usr/lib/modules/$stock_release"
+    touch "$root/usr/lib/modules/$stock_release/modules.dep"
+    printf 'Linux version %s synthetic\n' "$stock_release" > "$boot/Image"
+    printf 'usr/lib/modules/%s/kernel/synthetic.ko\n' "$stock_release" > "$boot/initramfs-linux.img"
+    printf 'synthetic\n' > "$boot/dtbs/rockchip/rk3566-orangepi-3b-v2.1.dtb"
+fi
 # Fake only the initramfs decoder: the rest of the migration, including kernel
 # release matching, uses real storage tools on disposable GPT/loop files.
 printf '#!/usr/bin/env bash\ntest "$1" = -l && cat -- "$2"\n' > "$work/bin/lsinitcpio"
 chmod +x "$work/bin/lsinitcpio"
 export PATH="$work/bin:$PATH"
-from_backup=false
-if [[ "${1:-}" == --backup ]]; then
-    from_backup=true
+if "$from_backup"; then
     mkdir "$work/restic" "$work/staging" "$work/extracted"
     mkdir "$work/staging/tree"
-    rsync -a "$root/" "$work/staging/tree/@/"
-    rsync -a "$top/@home/" "$work/staging/tree/@home/"
+    rsync -aHAX "$root/" "$work/staging/tree/@/"
+    rsync -aHAX "$top/@home/" "$work/staging/tree/@home/"
     mkdir "$work/staging/tree/"{@log,@cache,@snapshots}
-    rsync -a "$boot/" "$work/staging/boot/"
+    rsync -aHAX "$boot/" "$work/staging/boot/"
     python3 - "$ru" "$bu" "$work/staging" <<'PY_BACKUP'
 import hashlib
 import json
@@ -135,8 +158,21 @@ test "$new" != "$ru"
 test "$(blkid -s UUID -o value "${loop}p1")" != "$bu"
 grep -q "root=UUID=$new" "$boot/extlinux/extlinux.conf"
 ! grep -qE 'recovery-|@opiarch-restore-' "$boot/extlinux/extlinux.conf"
+if "$stock"; then
+    grep -Fx 'LABEL arch' "$boot/extlinux/extlinux.conf"
+    test -f "$top/@/usr/lib/modules/$stock_release/modules.dep"
+else
+    ! grep -Fx 'LABEL arch' "$boot/extlinux/extlinux.conf"
+    test ! -e "$boot/Image"
+    test ! -e "$top/@/usr/lib/modules/$stock_release"
+fi
 grep -q "UUID=$new /home" "$top/@/etc/fstab"
 test -z "$(ls -A "$top/@snapshots")"
 test "$(cat "$top/@home/user/file")" = persistent
 test "$(cat "$top/@/etc/machine-id")" = test-only
+test "$(stat -c '%a' "$top/@/etc/migration-data")" = 640
+test "$top/@/etc/migration-data" -ef "$top/@/etc/migration-link"
+test "$(readlink "$top/@/etc/migration-symlink")" = migration-data
+getfacl -ncp "$top/@/etc/migration-data" | grep -Fx 'user:12345:r--'
+test "$(getfattr --only-values -n user.opiarch "$top/@/etc/migration-data")" = migration
 echo "PASS: managed image GPT, stale digest, no-clobber, boot ABI, configured copy and recovery isolation"

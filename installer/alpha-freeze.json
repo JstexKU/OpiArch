@@ -19,8 +19,8 @@
     "opiarch-kernel-hooks": "1-1",
     "uboot-opiarch": "2026.01-3",
     "opiarch-branding": "0.1.0-10",
-    "opiarch-management": "0.1.0-18",
-    "opiarch-control-center": "0.1.0-14"
+    "opiarch-management": "0.1.0-19",
+    "opiarch-control-center": "0.1.0-15"
   },
   "minimum_restic": "0.20.0",
   "gates": {

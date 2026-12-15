@@ -70,6 +70,7 @@ def build_view(action=None, pending=None):
     review = {"default": "pciefix", "state": "prepared", "actions": [action]} if action else None
     ui.App.snapshot_controls(view, page, {"available": True, "free_bytes": 10, "root_volume": "@",
         "pending": pending, "boot_review": review,
+        "prepare_review": {"state": "scheduled"} if pending and not pending.get("staged") else None,
         "snapshots": [{"id": IDENT, "protected": False, "title": "Fixture", "created_at": "2026-01-01"}]})
     return view
 
@@ -79,6 +80,7 @@ class RecoveryButtons(unittest.TestCase):
         rows = (
             ("restore", "Schedule offline recovery", {}),
             ("cancel", "Cancel scheduled recovery", {"id": IDENT}),
+            ("prepare-recovery", "Prepare recovery on this device", {"id": IDENT}),
             ("boot-recovery", "Boot recovery on next restart", {"id": IDENT, "staged": True}),
             ("confirm-boot", "Confirm recovered system", {"id": IDENT, "staged": True}),
             ("boot-original", "Boot original system on next restart", {"id": IDENT, "staged": True}),

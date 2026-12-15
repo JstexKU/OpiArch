@@ -44,18 +44,24 @@ class StorageInstaller(unittest.TestCase):
 
     def test_physical_plan_token_changes_when_the_reviewed_device_changes(self):
         item = {"path": "/dev/nvme0n1", "type": "disk", "ro": False}
-        chosen = {"device": item["path"], "disk_sequence": 42, "write_available": False}
         with tempfile.TemporaryDirectory() as work, patch.object(storage, "STATE", Path(work)), \
+                patch.object(storage, "BY_ID", Path(work)), \
                 patch.object(storage, "sd_source", return_value=("/dev/mmcblk0", "/dev/mmcblk0p1", "/dev/mmcblk0p2")), \
-                patch.object(storage, "block", side_effect=lambda value: value), \
+                patch.object(storage, "block", side_effect=lambda value: str(value.resolve())), \
                 patch.object(storage, "run", return_value='{"blockdevices": [{"path": "/dev/nvme0n1", "type": "disk", "ro": false}]}'), \
-                patch.object(storage, "migration_target", return_value=chosen):
+                patch.object(storage, "migration_target") as candidate:
             (Path(work) / "setup-complete").touch()
-            token = storage.migration_plan(item["path"])["plan_token"]
-            self.assertEqual(storage.migration_plan(item["path"], token)["plan_token"], token)
+            alias = Path(work) / "nvme-fixture"
+            alias.symlink_to(item["path"])
+            chosen = {"device": item["path"], "by_id": [str(alias)], "disk_sequence": 42, "write_available": False}
+            candidate.return_value = chosen
+            token = storage.migration_plan(str(alias))["plan_token"]
+            self.assertEqual(storage.migration_plan(str(alias), token)["plan_token"], token)
             chosen["disk_sequence"] += 1
-            with self.assertRaisesRegex(ValueError, "changed since planning"):
-                storage.migration_plan(item["path"], token)
+            with self.assertRaisesRegex(ValueError, "changed"):
+                storage.migration_plan(str(alias), token)
+            with self.assertRaisesRegex(ValueError, "stable"):
+                storage.migration_plan(item["path"])
             self.assertNotIn("plan_token", storage.migration_plan())
 
     def test_device_roles_and_dependencies(self):

@@ -195,3 +195,7 @@ OPI-020 freezes the feature set. See the [release notes](RELEASE_NOTES.md) and [
 ### OPI-022 final Alpha fixes
 
 Only the accepted RTC, display, dialog and offline recovery defects are in scope. OPI-023 is the separate publication step. Recovery Kit remains experimental.
+
+## OPI-030 candidate
+
+See [Management](docs/management.md#embedded-recovery-and-wireless-firmware) for on-device Recovery, private firmware import and NVMe preflight. Physical migration and public release acceptance remain pending.

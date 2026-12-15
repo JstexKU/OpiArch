@@ -305,3 +305,7 @@ OPI-020 freezes the feature set. See the [release notes](RELEASE_NOTES.md) and [
 ### OPI-022 Alpha release candidate
 
 Feature freeze remains in effect. The candidate corrects RTC enrollment and identity, small-display controls and EDID cleanup. See the [release notes](RELEASE_NOTES.md) for the short hardware recheck and known limits.
+
+## OPI-030 candidate
+
+See [Management](docs/management.md#embedded-recovery-and-wireless-firmware) for on-device Recovery, private firmware import and NVMe preflight. Physical migration and public release acceptance remain pending.

@@ -304,3 +304,37 @@ See [hardware integration](hardware-integration.md#opi-016-radio-and-display).
 ## Signed package channels
 
 OPI-018 adds signed generation staging and a managed Pacman repository. The owner publishes the first generation and enrolls the signing key. [Signed package channels](package-repository.md)
+
+## Embedded recovery and wireless firmware
+
+In **Snapshots and recovery**, create a point, schedule it, then choose
+**Prepare recovery on this device**. If the point was scheduled before the
+upgrade, refresh the boot details first. Preparation verifies the snapshot and
+its boot files, creates a separate writable Btrfs root, and preserves the
+original Extlinux default. Select **Boot recovery on next restart** explicitly.
+From the alternate root, confirm the recovery, select **Boot original system
+on next restart**, then finish recovery after booting back into the original
+system. Independent offline Recovery remains available if the system fails to
+start. The terminal menu exposes the same actions. In the CLI, review
+`opiarchctl snapshots plan --action prepare-recovery --snapshot ID`, then use
+`snapshots apply` with the same options and `--confirm TOKEN --polkit`.
+
+In **Wi-Fi & Bluetooth**, read Wi-Fi and Bluetooth state separately. The report
+omits addresses, network names and credentials. On the supported board, select
+the private AP6256 `.pkg.tar.zst` with its matching `.sig` beside it. Import
+requires a signer already trusted in the Pacman keyring and the installed
+`wireless-regdb` dependency. The archive is verified against the package
+identity and firmware hashes. Pacman owns the installed files and manages
+removal, and Management follows the configured pre-package recovery-point
+policy. Restart to load the firmware. A signed local archive can be used
+offline. No compatible public AP6256 firmware package has been established.
+Use the terminal menu or `opiarchctl wireless plan --action install --path FILE`
+and `wireless apply` with the same options plus `--confirm TOKEN --polkit`.
+For removal use `--action remove` without a path.
+
+`opiarch-install plan --target /dev/disk/by-id/ID` remains read-only. Recheck
+with the same alias and `--recheck-token TOKEN` within 5 minutes. The token binds
+the boot session and target inventory. `opiarch-install image-plan`,
+`image-apply` and `image-report` use the existing Management installer with an
+offline source image and a new private regular image through temporary loop
+devices. Physical migration remains disabled.

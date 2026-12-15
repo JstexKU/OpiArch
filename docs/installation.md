@@ -261,3 +261,7 @@ root, verify `findmnt` and keep the original SD as the return path.
 ## Alpha 0.1.0-alpha.1
 
 OPI-020 freezes the feature set. See the [release notes](../RELEASE_NOTES.md) and [acceptance checklist](alpha-acceptance.md) for current status. Older engineering images are historical results or reuse inputs.
+
+## OPI-030 candidate
+
+See [Management](management.md#embedded-recovery-and-wireless-firmware) for on-device Recovery, private firmware import and NVMe preflight. Physical migration and public release acceptance remain pending.

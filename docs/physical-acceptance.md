@@ -83,3 +83,14 @@ rollback. Stage and restart a recovery, confirm the recovered root, select the
 original root and verify the completed operation is archived. Check the GDM
 keyboard and Phosh unlock row at the actual logical resolution. Earlier OPI-015
 boot, Ethernet, audio, OpenGL, V4L2 and manual recovery remain recorded evidence.
+
+## OPI-030 candidate
+
+See [Management](management.md#embedded-recovery-and-wireless-firmware) for on-device Recovery, private firmware import and NVMe preflight. Physical migration and public release acceptance remain pending.
+
+1. Verify the candidate checksum. On a spare microSD, boot Touch and check first boot, SSH, the desktop and wallpaper gallery.
+2. Start cold with networking disconnected and inspect the RTC. Reconnect and verify NTP synchronization.
+3. Create a test snapshot. Prepare Recovery on the device, verify the original boot default, select Recovery, confirm the alternate root, then return to the original root and finish.
+4. Run NVMe preflight against its stable by-id name. Check the independent Recovery path and restore a backup of the existing NVMe to a disposable destination before authorizing any physical changes.
+5. On the supported board, privately test the signed AP6256 package, restart, and verify Wi-Fi association and Bluetooth separately.
+6. After separate owner authorization and independent review, test the approved NVMe boot path, a cold restart and a return to the microSD. End with `systemctl --failed` and preserve the logs.

@@ -512,6 +512,18 @@ RU = {
     "This will remove the selected recovery point.": "Выбранная точка восстановления будет удалена.",
     "Schedule offline recovery": "Запланировать офлайн-восстановление",
     "Preparing a plan does not change the running system.": "Работающая система при подготовке плана не меняется.",
+    "Restart to reload wireless firmware.": "Перезагрузите устройство, чтобы загрузить прошивку.",
+    "Apply wireless firmware change?": "Применить изменение беспроводной прошивки?",
+    "Select a trusted .pkg.tar.zst with its matching .sig beside it.": "Выберите доверенный .pkg.tar.zst. Его файл .sig должен находиться рядом.",
+    "Install or reinstall local firmware": "Установить или переустановить локальную прошивку",
+    "Remove managed wireless firmware": "Удалить управляемую беспроводную прошивку",
+    "blocked": "Заблокировано", "detected": "Обнаружено",
+    "hardware not detected": "Устройство не обнаружено", "firmware mismatch": "Прошивка не совпадает с проверенной",
+    "firmware missing": "Прошивка отсутствует", "initialized": "Инициализировано",
+    "driver unavailable": "Драйвер недоступен", "initialization unconfirmed": "Инициализация не подтверждена",
+    "initialization error": "Ошибка инициализации", "Kernel errors": "Ошибки ядра",
+    "Prepare recovery on this device": "Подготовить восстановление на этом устройстве",
+    "Prepare alternate root and boot files without switching the default boot entry?": "Подготовить отдельный корневой раздел и загрузочные файлы без переключения записи загрузки по умолчанию?",
     "Cancel scheduled recovery": "Отменить запланированное восстановление",
     "Cancel the request before starting offline recovery.": "Отменить заявку до запуска офлайн-восстановления.",
     "Snapshots": "Снимки",
@@ -943,6 +955,8 @@ class App(Adw.Application):
             if capabilities.get("connection_editor", {}).get("available"):
                 self.module_button(page, "Saved Wi-Fi and Ethernet settings", self.open_network_editor)
             self.network_cards(page, data)
+        elif name == "wireless":
+            self.wireless_controls(page, data)
         elif name == "regional":
             def sync_rtc():
                 self.prompt("Synchronize hardware clock", "Use synchronized network time to update the hardware clock?",
@@ -962,7 +976,7 @@ class App(Adw.Application):
         for key, value in data.items():
             if key in {"capabilities", "warnings", "logo", "wallpapers", "last_review", "logo_status",
                        "repository", "roadmap", "documentation", "roadmap_ru", "documentation_ru"} or (
-                    name == "snapshots" and key in {"snapshots", "free_bytes", "pending", "boot_review", "recovery_history"}) or (
+                    name == "snapshots" and key in {"snapshots", "free_bytes", "pending", "boot_review", "prepare_review", "recovery_history"}) or (
                     name == "storage" and key == "devices") or (
                     name == "network" and key in {"interfaces", "addresses"}) or (
                     name == "updates" and key in {"last_failed_check", "checked_at", "pending_packages", "download_bytes"}):
@@ -1535,6 +1549,44 @@ class App(Adw.Application):
             dialog.destroy()
         chooser.connect("response", selected)
         chooser.show()
+
+    def wireless_controls(self, page, data):
+        tr = self.tr
+
+        def done(result, error):
+            self.set_busy(False)
+            self.refresh_module("wireless")
+            self.notice(tr("Restart to reload wireless firmware.") if result else error)
+
+        def review(action, path=None):
+            if self.busy:
+                return
+            args = ["--action", action]
+            if path:
+                args.extend(["--path", path])
+
+            def confirm(plan, error):
+                if not plan:
+                    self.notice(error)
+                    return
+
+                def apply():
+                    if not self.busy:
+                        self.set_busy(True)
+                        self.query(["wireless", "apply", *args, "--confirm", plan["plan_token"], "--polkit"], done)
+
+                fields = {key: plan[key] for key in ("package", "installed_version", "version", "archive_sha256")}
+                self.prompt("Apply wireless firmware change?", self.format_data(fields), apply)
+
+            self.query(["wireless", "plan", *args], confirm)
+
+        if data.get("local_available"):
+            page.append(self.label(tr("Select a trusted .pkg.tar.zst with its matching .sig beside it.")))
+            self.module_button(page, "Install or reinstall local firmware",
+                               lambda: self.select_file(False, lambda path: review("install", path)))
+        if data.get("installed_version") and data.get("board_compatible"):
+            self.module_button(page, "Remove managed wireless firmware", lambda: review("remove"))
+        self.module_button(page, "Copy report", lambda: self.copy_text(self.format_data(data)))
 
     def diagnostic_controls(self, page, data):
         tr = self.tr
@@ -2258,7 +2310,7 @@ class App(Adw.Application):
         if review:
             self.row(recovery, tr("Default"), review["default"])
         page.append(recovery)
-        if pending.get("staged"):
+        if pending:
             buttons.append(self.module_button(page, "Refresh recovery boot details",
                                               lambda: run(["refresh-recovery", "--polkit"])))
         def review_action(action, title):
@@ -2268,9 +2320,14 @@ class App(Adw.Application):
                     self.notice(error)
                     return
                 fields = {key: plan[key] for key in ("active_root", "default", "original_default")}
-                self.prompt(title, tr("Apply this recovery action?") + "\n" + self.format_data(fields),
+                prompt = ("Prepare alternate root and boot files without switching the default boot entry?"
+                          if action == "prepare-recovery" else "Apply this recovery action?")
+                self.prompt(title, tr(prompt) + "\n" + self.format_data(fields),
                             lambda: run(["apply", *common, "--confirm", plan["plan_token"], "--polkit"]))
             self.query(["snapshots", "plan", *common], planned)
+        if data.get("prepare_review") and data.get("root_volume") == "@":
+            title = "Prepare recovery on this device"
+            buttons.append(self.module_button(page, title, lambda: review_action("prepare-recovery", title)))
         for action, title in (
             ("boot-recovery", "Boot recovery on next restart"), ("confirm-boot", "Confirm recovered system"),
             ("boot-original", "Boot original system on next restart"), ("finish-recovery", "Finish recovery"), ("cancel-prepared", "Cancel prepared recovery"),

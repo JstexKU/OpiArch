@@ -207,7 +207,7 @@ jobs:
       - name: Verify encrypted backup, isolated SFTP and recovery image
         if: steps.refresh.outputs.backup == 'true' || github.event_name == 'workflow_dispatch'
         run: |
-          sudo apt-get install -y --no-install-recommends btrfs-progs dosfstools gdisk rsync openssh-server bzip2
+          sudo apt-get install -y --no-install-recommends btrfs-progs dosfstools gdisk rsync acl attr openssh-server bzip2
           mkdir -p "$RUNNER_TEMP/alpha-tools"
           with_sha="$RUNNER_TEMP/alpha-tools/restic.bz2"
           curl --fail --silent --show-error --location --retry 2 --max-time 180 \
@@ -223,7 +223,7 @@ jobs:
       - name: Verify the storage installer on disposable loop images
         if: steps.refresh.outputs.storage_installer == 'true'
         run: |
-          sudo apt-get install -y --no-install-recommends btrfs-progs dosfstools gdisk rsync
+          sudo apt-get install -y --no-install-recommends btrfs-progs dosfstools gdisk rsync acl attr
           sudo env GITHUB_ACTIONS=true bash installer/test-managed-storage.sh
       - name: GTK4 and Libadwaita smoke in English and Russian
         run: |

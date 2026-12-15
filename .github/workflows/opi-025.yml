@@ -30,7 +30,14 @@ jobs:
             ':(exclude)desktop/sync-rtc' ':(exclude)desktop/97-opiarch-rtc-sync.hook' \
             ':(exclude)desktop/opiarch-rtc-sync.path' ':(exclude)desktop/opiarch-clock-floor.service' \
             ':(exclude)profiles/base/packages.json' ':(exclude)packaging/opiarch-management/PKGBUILD' \
-            ':(exclude)docs/installation.md' ':(exclude)docs/installation.ru.md'
+            ':(exclude)desktop/config-tui.py' ':(exclude)desktop/manage-wireless' \
+            ':(exclude)desktop/management/devices.py' ':(exclude)desktop/management/packages.py' ':(exclude)desktop/management/recovery.py' ':(exclude)desktop/management/registry.py' ':(exclude)desktop/management/snapshots.py' ':(exclude)desktop/management/wireless.py' \
+            ':(exclude)desktop/org.opiarch.desktop.policy' \
+            ':(exclude)docs/installation.md' ':(exclude)docs/installation.ru.md' \
+            ':(exclude)docs/control-center.md' ':(exclude)docs/control-center.ru.md' \
+            ':(exclude)docs/management.md' ':(exclude)docs/management.ru.md' \
+            ':(exclude)docs/nvme-acceptance.md' ':(exclude)docs/nvme-acceptance.ru.md' \
+            ':(exclude)docs/physical-acceptance.md' ':(exclude)docs/physical-acceptance.ru.md'
           python3 tests/test_alpha_kernel_policy.py
           jq -e '.gates|all(.==false)' installer/alpha-freeze.json
           pins=release/alpha-final-candidate-pins.json
@@ -51,24 +58,30 @@ jobs:
             install -m644 "$pkg" engineering-packages/third-party/
           done
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends makepkg pacman-package-manager fakeroot zstd librsvg2-bin libarchive-tools python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 gir1.2-nm-1.0 xvfb xauth dbus
-          for suite in test_desktop test_firstboot test_setup_tui test_management_hardware_lifecycle test_storage_installer test_management_snapshots; do
+          sudo apt-get install -y --no-install-recommends makepkg pacman-package-manager fakeroot zstd librsvg2-bin libarchive-tools python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 gir1.2-nm-1.0 xvfb xauth dbus btrfs-progs dosfstools gdisk rsync acl attr
+          for suite in test_desktop test_firstboot test_setup_tui test_management_hardware_lifecycle test_storage_installer test_management_snapshots test_wireless_firmware; do
             python3 "tests/$suite.py"
           done
           GTK_A11Y=none xvfb-run -a dbus-run-session -- python3 tests/test_control_center_recovery.py
+          sudo unshare --mount --propagation private env OPIARCH_TEST_BTRFS=1 python3 tests/test_management_snapshots.py -v
+          sudo unshare --mount --propagation private env GITHUB_ACTIONS=true bash installer/test-managed-storage.sh
+          sudo unshare --mount --propagation private env GITHUB_ACTIONS=true bash installer/test-managed-storage.sh --legacy-kernel
           python3 tests/test_branding.py
           python3 branding/wallpapers/check-collection.py
           work=$(mktemp -d)
           cp /etc/makepkg.conf "$work/makepkg.conf"
           printf '\nPKGEXT=.pkg.tar.zst\n' >> "$work/makepkg.conf"
           bash scripts/package-management.sh build "$work/built" "$work/makepkg.conf" both
-          cp -r branding "$work/"
-          cp packaging/opiarch-branding/PKGBUILD "$work/"
-          rsvg-convert -w 72 -h 65 "$work/branding/logo.svg" -o "$work/branding/gdm/logo.png"
-          rsvg-convert -w 180 -h 162 "$work/branding/logo.svg" -o "$work/branding/plymouth/logo.png"
-          rsvg-convert "$work/branding/plymouth/indicator.svg" -o "$work/branding/plymouth/indicator.png"
-          (cd "$work"; PKGDEST="$work/built" makepkg --config "$work/makepkg.conf" --nodeps --noconfirm)
-          python3 branding/wallpapers/check-collection.py "$work/built/opiarch-branding-0.1.0-10-any.pkg.tar.zst"
+          # Preserve the accepted wallpaper and Branding package bytes.
+          branding_id=16829402887
+          branding_digest=7567045dd4bf1f59cbc1d2108ad3f0b8193e8f8efaf79b4494142f0917808a25
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$branding_id" |
+            jq -e --arg digest "sha256:$branding_digest" '.digest == $digest and .workflow_run.id == 49431805649 and .workflow_run.head_sha == "103d91e4ad24ef77bc5b04ffd2a7badd0a8d2588" and (.expired | not)'
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$branding_id/zip" > "$work/accepted-branding.zip"
+          printf '%s  %s\n' "$branding_digest" "$work/accepted-branding.zip" | sha256sum -c -
+          branding_package=opiarch-branding-0.1.0-10-any.pkg.tar.zst
+          unzip -p "$work/accepted-branding.zip" "engineering-packages/$branding_package" > "$work/built/$branding_package"
+          python3 branding/wallpapers/check-collection.py "$work/built/$branding_package"
           rm -- engineering-packages/opiarch-branding-*.pkg.tar.zst engineering-packages/opiarch-control-center-*.pkg.tar.zst engineering-packages/opiarch-management-*.pkg.tar.zst
           cp "$work/built/"*.pkg.tar.zst engineering-packages/
           export GNUPGHOME=$(mktemp -d)
@@ -83,6 +96,7 @@ jobs:
           done
           printf '%s\n' "$GITHUB_SHA" > engineering-packages/package-build-commit.txt
           cp original-stage-inputs.sha256 engineering-packages/original-stage-inputs.sha256
+          printf '%s  %s\n' "$branding_digest" "GitHub-Actions-artifact-$branding_id.zip" > engineering-packages/accepted-branding-input.sha256
           cp "$pins" engineering-packages/final-candidate-input-pins.json
           (cd engineering-packages; find . -type f ! -name SHA256SUMS -printf '%P\0' | sort -z | xargs -0 sha256sum > SHA256SUMS; sha256sum -c SHA256SUMS)
           mkdir accepted
@@ -141,15 +155,15 @@ jobs:
           sudo env GITHUB_ACTIONS=true OPIARCH_IMAGE_VISIBILITY=public OPIARCH_OFFICIAL_ALPHA=true \
             bash installer/build-sd-image.sh "$VARIANT" engineering 2>&1 | tee sd-logs/build.log
           sed -e 's/^opiarch-branding 0[.]1[.]0-8$/opiarch-branding 0.1.0-10/' \
-              -e 's/^opiarch-management 0[.]1[.]0-17$/opiarch-management 0.1.0-18/' \
-              -e 's/^opiarch-control-center 0[.]1[.]0-13$/opiarch-control-center 0.1.0-14/' \
+              -e 's/^opiarch-management 0[.]1[.]0-17$/opiarch-management 0.1.0-19/' \
+              -e 's/^opiarch-control-center 0[.]1[.]0-13$/opiarch-control-center 0.1.0-15/' \
               "accepted/accepted-$VARIANT-packages.txt" > "$RUNNER_TEMP/expected-packages.txt"
           cmp "$RUNNER_TEMP/expected-packages.txt" sd-output/packages.txt
           cmp "accepted/accepted-$VARIANT-boot.sha256" sd-output/reused-boot.sha256
           jq -e '.gates|all(.==false)' sd-output/candidate-build.json
           grep -Fx 'libxml2 2.15.4-1' sd-output/packages.txt
           (cd sd-output; sha256sum -c SHA256SUMS)
-          grep -F "  opiarch-$VARIANT-aarch64.img.zst" sd-output/SHA256SUMS >> "$GITHUB_STEP_SUMMARY"
+          grep -F "  opiarch-$VARIANT-aarch64.img.zst" sd-output/SHA256SUMS | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: opi-028-${{ matrix.variant }}-candidate-${{ github.sha }}

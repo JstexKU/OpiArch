@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from pathlib import Path
 import os
 
-from . import appearance, backup, boot_edid, connectivity, desktop, installer, devices, diagnostics, display, edid, media, monitor_config, packages, performance, regional, repository, rtc, snapshots, system
+from . import appearance, backup, boot_edid, connectivity, desktop, installer, devices, diagnostics, display, edid, media, monitor_config, packages, performance, regional, repository, rtc, snapshots, system, wireless
 from .core import Error, SCHEMA_VERSION, VERSION, localized
 
 
@@ -16,6 +16,7 @@ SEARCH = {
     "storage": ("disk microSD NVMe eMMC USB filesystem migration", "диск раздел файловая система перенос"),
     "snapshots": ("Btrfs backup restore rollback subvolumes", "резервирование откат восстановление подтома"),
     "backup": ("external backup restic usb sftp disaster recovery", "внешние резервные копии usb sftp восстановление"),
+    "wireless": ("Wi-Fi Bluetooth firmware AP6256 rfkill", "вайфай блютуз прошивка AP6256"),
     "network": ("Wi-Fi wifi Bluetooth Ethernet SSH DNS route IP MAC", "вайфай блютуз подключение маршруты адрес"),
     "bootloader": ("U-Boot SPI NOR firmware recovery", "прошивка загрузчик восстановление"),
     "appearance": ("wallpaper theme greeting Fastfetch font", "обои тема приветствие шрифт"),
@@ -84,6 +85,8 @@ MODULES = {mod.id: mod for mod in (
                    "restore", "protect", "unprotect", "retention-plan", "forget", "prune", "schedule", "history", "configure")))),
     Module("network", "Network and connectivity", "Сеть и подключения", devices.network,
            extra=(("scan", "read-only"), ("plan-bluetooth", "read-only"), ("apply-bluetooth", "root"))),
+    Module("wireless", "Wi-Fi & Bluetooth", "Wi-Fi и Bluetooth", wireless.status,
+           extra=(("plan", "read-only"), ("apply", "admin"))),
     Module("bootloader", "Bootloader and firmware", "Загрузчик и микропрограммы", devices.bootloader,
            ("/usr/bin/opiarch-boot",)),
     Module("appearance", "Appearance", "Персонализация", appearance.status,
@@ -144,6 +147,8 @@ def dispatch(module, action, options):
         return installer.request(action, **options)
     if module == "snapshots":
         return snapshots.request(action, **options)
+    if module == "wireless":
+        return wireless.request(action, **options)
     if module == "performance":
         if action in {"media", "diagnostics"} and not options:
             return (media.status if action == "media" else performance.diagnostics)()

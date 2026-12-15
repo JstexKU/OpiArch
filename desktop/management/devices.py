@@ -79,7 +79,8 @@ def service(name):
 
 
 def ap6256_firmware(root=Path("/usr/lib/firmware/brcm")):
-    manifest = text("/usr/lib/opiarch/firmware/confirmed.sha256")
+    manifest = (text("/usr/lib/opiarch/firmware/ap6256-manifest.sha256") or
+                text("/usr/lib/opiarch/firmware/confirmed.sha256"))
     if manifest is None:
         return None
     status = {}

@@ -314,12 +314,19 @@ def index(base, *, boot=None, identity=None):
         trusted(history_dir, directory=True, mode_mask=0o077)
         history = sorted((json_read(path) for path in history_dir.glob("*.json")),
                          key=lambda item: item["recorded_at"], reverse=True)[:30]
-    review = None
-    if queued and queued.get("staged"):
+    review = prepare_review = None
+    if queued:
         from . import recovery
-        review = recovery.review_online(queued, identity or layout(), boot or BOOT)
+        if queued.get("staged"):
+            review = recovery.review_online(queued, identity or layout(), boot or BOOT)
+        else:
+            try:
+                prepare_review = recovery.preparation(queued, identity or layout(), boot or BOOT)
+            except Error:
+                pass
     save(base.parent / "opiarch-index.json",
-         {"points": result, "pending": queued, "recovery_history": history, "boot_review": review}, 0o644)
+         {"points": result, "pending": queued, "recovery_history": history, "boot_review": review,
+          "prepare_review": prepare_review}, 0o644)
 
 
 def archive_recovery(base, queued, state):
@@ -445,6 +452,7 @@ def status():
                                               review["original_default"])
             review |= {"state": state, "actions": actions, "active_root": identity["root_volume"]}
         return {"available": True, "root_volume": identity["root_volume"], "boot_review": review,
+                "prepare_review": report.get("prepare_review"),
                 "snapshots": [public_point(point) for point in report["points"]],
                 "pending": report["pending"], "recovery_history": report.get("recovery_history", []), "free_bytes": shutil.disk_usage(MOUNT).free,
                 "policy": settings, "filesystem": tool("btrfs", "filesystem", "usage", "-b", str(MOUNT), optional=True),

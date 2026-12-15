@@ -19,3 +19,7 @@ Keep serials, UUIDs, host keys and other private details local. Confirm source i
 3. Quiesce source/offline copy preserving Btrfs subvolumes, ACLs, xattrs, ownership, links, accounts, package state, firmware, network configuration. Exclude runtime mounts and target. Generate unique partition/filesystem IDs; update target fstab/extlinux and regenerate both initramfs against target. Verify copied files and boot config. Preserve SD unchanged by transfer.
 4. Shut down; test NVMe boot using verified boot procedure without flashing SPI. Check actual root and boot devices, kernel, SSH/sudo, network, Phosh or CLI, filesystem health and zero failed services. Test cold restart, then independent SD recovery. Do not run both copies with identical identity concurrently.
 5. Record PASS/FAIL and keep SD as recovery. If NVMe fails, stop and boot SD using verified path; no automatic SPI or disk repair. eMMC remains unverified unless separately tested.
+
+## OPI-030 candidate
+
+See [Management](management.md#embedded-recovery-and-wireless-firmware) for on-device Recovery, private firmware import and NVMe preflight. Physical migration and public release acceptance remain pending.

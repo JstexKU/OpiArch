@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""Offline recovery into an alternate Btrfs root with a non-default boot entry."""
+"""Prepare and select an alternate Btrfs recovery root."""
 import argparse
 import json
 import os
@@ -107,7 +107,10 @@ def copy_verified(source, target, checksum):
 
 def stage(top, boot, ident, token):
     s.require_token(token)
-    identity = assert_offline(top, boot)
+    return stage_root(top, boot, ident, token, assert_offline(top, boot))
+
+
+def stage_root(top, boot, ident, token, identity, *, online=False):
     base = s.store(top / "@snapshots")
     place = s.entry_dir(base, ident)
     journal = base / "pending.json"
@@ -130,6 +133,8 @@ def stage(top, boot, ident, token):
         raise Error("STALE_PLAN")
     target = report["target"]
     target_path = top / target
+    if online:
+        assert_target_unmounted(target)
     destination = boot / "opiarch-recovery" / ident
     if any(path.is_symlink() for path in (target_path, destination.parent, destination)):
         s.fail("SNAPSHOT_BOOT")
@@ -140,7 +145,7 @@ def stage(top, boot, ident, token):
         pending |= {"state": "preparing", "original_config_sha256": report["boot_config_sha256"],
                     "previous_default": s.extlinux(config)[0]}
         s.save(journal, pending)
-        s.index(base)
+        s.index(base, boot=boot, identity=identity | {"root_volume": "@"})
     if os.path.lexists(prior):
         if s.file_digest(prior) != pending["original_config_sha256"]:
             s.fail("SNAPSHOT_BOOT")
@@ -193,7 +198,67 @@ def stage(top, boot, ident, token):
     return report | {"staged": True, "boot_label": "recovery-" + ident, "state": "prepared"}
 
 
-BOOT_ACTIONS = {"boot-recovery", "confirm-boot", "boot-original", "finish-recovery", "cancel-prepared"}
+def assert_target_unmounted(target):
+    root = "/" + target
+    for table in Path("/proc").glob("[0-9]*/mountinfo"):
+        try:
+            rows = table.read_text().splitlines()
+        except (FileNotFoundError, ProcessLookupError):
+            continue
+        for row in rows:
+            mounted_root = row.split()[3]
+            if mounted_root == root or mounted_root.startswith(root + "/"):
+                s.fail("RECOVERY_ACTIVE")
+
+
+def preparation(queued, identity, boot):
+    if (identity["root_volume"] != "@" or not queued or queued.get("staged") or
+            queued.get("state", "scheduled") not in {"scheduled", "preparing"}):
+        s.fail("RECOVERY_STATE")
+    if not isinstance(queued.get("id"), str) or not s.ID.fullmatch(queued["id"]):
+        s.fail("RECOVERY_STATE")
+    config = s.asset(boot, "extlinux/extlinux.conf")
+    data = config.read_text()
+    default, _ = s.extlinux(data)
+    s.boot_entry(data, identity, default)
+    if queued.get("state") == "preparing" and default != queued.get("previous_default"):
+        raise Error("STALE_PLAN")
+    return {"id": queued["id"], "state": queued.get("state", "scheduled"), "action": "prepare-recovery",
+            "active_root": "@", "default": default, "original_default": default,
+            "config_digest": s.file_digest(config), "pending": queued, "target": "@opiarch-restore-" + queued["id"]}
+
+
+def prepare_online(snapshot, token, identity, queued):
+    s.require_token(token)
+    review = preparation(queued, identity, s.BOOT)
+    if review["id"] != snapshot or s.digest(review) != token:
+        raise Error("STALE_PLAN")
+    s.check_health()
+    top = Path(tempfile.mkdtemp(prefix="opiarch-recovery-", dir=s.STATE))
+    mounted = False
+    try:
+        tool("mount", "--no-mtab", "-t", "btrfs", "-o", "subvolid=5",
+             "UUID=" + identity["root_uuid"], str(top), timeout=30)
+        mounted = True
+        root = s.mounted(top)
+        if (root["fstype"] != "btrfs" or root["fsroot"] != "/" or
+                (root["uuid"] or "").lower() != identity["root_uuid"]):
+            s.fail("LAYOUT")
+        if preparation(queued, s.layout(), s.BOOT) != review:
+            raise Error("STALE_PLAN")
+        plan = stage_root(top, s.BOOT, snapshot, "0" * 64, identity, online=True)
+        if (plan.get("pending") != queued or
+                plan.get("boot_config_sha256") != review["config_digest"]):
+            raise Error("STALE_PLAN")
+        return stage_root(top, s.BOOT, snapshot, plan["plan_token"], identity, online=True)
+    finally:
+        if mounted:
+            tool("umount", "--no-mtab", str(top), timeout=30)
+        # rmdir must never descend into a filesystem left mounted by a failed command.
+        top.rmdir()
+
+
+BOOT_ACTIONS = {"prepare-recovery", "boot-recovery", "confirm-boot", "boot-original", "finish-recovery", "cancel-prepared"}
 
 
 def state_for(queued, current):
@@ -242,6 +307,11 @@ def plan_online(action, snapshot):
     queued = status.get("pending") or {}
     if snapshot != queued.get("id"):
         s.fail("RECOVERY_STATE")
+    if action == "prepare-recovery":
+        review = status.get("prepare_review")
+        if not review or status.get("root_volume") != "@" or review.get("pending") != queued:
+            s.fail("RECOVERY_STATE")
+        return review | {"plan_token": s.digest(review)}
     review = status.get("boot_review")
     if not review or action not in review["actions"]:
         s.fail("RECOVERY_STATE")
@@ -280,6 +350,8 @@ def apply_online(action, snapshot, token):
         queued = s.json_read(journal)
         if queued.get("id") != snapshot:
             s.fail("RECOVERY_STATE")
+        if action == "prepare-recovery":
+            return prepare_online(snapshot, token, identity, queued)
         review = review_online(queued, identity, s.BOOT)
         if action not in review["actions"] or s.digest(review | {"action": action}) != token:
             raise Error("STALE_PLAN")

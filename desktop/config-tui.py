@@ -205,8 +205,10 @@ class Center:
             ("create", "Create snapshot", "Создать снимок"), ("protect", "Toggle protection", "Изменить защиту"),
             ("delete", "Delete snapshot", "Удалить снимок"), ("restore", "Schedule offline recovery", "Запланировать офлайн-восстановление"),
             ("cancel", "Cancel scheduled recovery", "Отменить восстановление")]
-        if pending.get("staged"):
+        if pending:
             actions.append(("refresh", "Refresh recovery boot details", "Обновить сведения о загрузке восстановления"))
+        if status.get("prepare_review") and status.get("root_volume") == "@":
+            actions.append(("prepare-recovery", "Prepare recovery on this device", "Подготовить восстановление на устройстве"))
         actions.extend((key, en, ru) for key, en, ru in (
             ("boot-recovery", "Boot recovery on next restart", "Загрузить восстановленную систему при перезапуске"),
             ("confirm-boot", "Confirm recovered system", "Подтвердить работу восстановленной системы"),
@@ -233,7 +235,7 @@ class Center:
             if not choices:
                 self.ui.message("No recovery points.", "Нет точек восстановления.")
                 return
-            picked = pending["id"] if action in review.get("actions", []) else self.ui.choose(
+            picked = pending["id"] if action in {"prepare-recovery", *review.get("actions", [])} else self.ui.choose(
                                     self.tr("Select a recovery point", "Выберите точку восстановления"),
                                     [(key, (row["title"] or key) + " · " + row["created_at"]) for key, row in choices.items()])
             if not picked:
@@ -248,6 +250,35 @@ class Center:
                 return
             result = self.management("snapshots", "apply", *args, "--confirm", plan["plan_token"], *auth, timeout=None)
         self.view(self.tr("Recovery points", "Точки восстановления"), json.dumps(result, ensure_ascii=False, indent=2))
+
+    def wireless_manager(self):
+        title = self.tr("Wi-Fi & Bluetooth", "Wi-Fi и Bluetooth")
+        status = self.management("wireless", "status")
+        choices = [("status", self.tr("Diagnostics", "Диагностика"))]
+        if status["local_available"]:
+            choices.append(("install", self.tr("Install or reinstall a signed local package",
+                                               "Установить или переустановить локальный пакет с подписью")))
+        if status["board_compatible"] and status["installed_version"]:
+            choices.append(("remove", self.tr("Remove managed firmware", "Удалить управляемую прошивку")))
+        action = self.ui.choose(title, choices)
+        if not action:
+            return
+        if action == "status":
+            self.view(title, json.dumps(status, ensure_ascii=False, indent=2))
+            return
+        args = ["--action", action]
+        if action == "install":
+            path = self.ui.dialog("--inputbox", self.tr("Path to .pkg.tar.zst with matching .sig beside it",
+                                                       "Путь к .pkg.tar.zst с подписью .sig рядом"), "0", "0")
+            if not path:
+                return
+            args += ["--path", path]
+        plan = self.management("wireless", "plan", *args)
+        self.view(title, json.dumps({k: v for k, v in plan.items() if k != "plan_token"}, ensure_ascii=False, indent=2))
+        if self.ui.confirm(self.tr("Apply the firmware change?", "Применить изменение прошивки?")):
+            auth = [] if os.geteuid() == 0 else ["--polkit"]
+            result = self.management("wireless", "apply", *args, "--confirm", plan["plan_token"], *auth, timeout=None)
+            self.view(title, json.dumps(result, ensure_ascii=False, indent=2))
 
     def backup_manager(self):
         title = self.tr("External backup", "Внешнее резервирование")
@@ -579,6 +610,7 @@ class Center:
             ("snapshots", None, []),
             ("backup", None, []),
             ("network", "network", []),
+            ("wireless", None, []),
             ("bootloader", "hardware", []),
             ("appearance", None, []),
             ("diagnostics", "diagnostics", []),
@@ -617,6 +649,8 @@ class Center:
                 ))
             if module == "network":
                 actions.append(("m:network-scan", self.tr("Cached Wi-Fi networks", "Последний список Wi-Fi")))
+            if module == "wireless":
+                actions.append(("wireless-manager", self.tr("Manage wireless firmware", "Управление беспроводной прошивкой")))
             if module == "regional":
                 actions.append(("sync-rtc", self.tr("Synchronize hardware clock", "Синхронизировать аппаратные часы")))
                 actions.extend(items("system", move["system"] - {"font"}))
@@ -720,6 +754,8 @@ class Center:
                 self.view(self.tr("Hardware clock", "Аппаратные часы"), json.dumps(result, indent=2))
         elif action.startswith("m:"):
             self.managed_view(action[2:])
+        elif action == "wireless-manager":
+            self.wireless_manager()
         elif action == "backup-manager":
             self.backup_manager()
         elif action.startswith("u:"):

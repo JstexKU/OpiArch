@@ -397,11 +397,12 @@ def changelog(package):
         (v for k, v in urls.items() if k.strip() == "URL" and v.startswith("https://")), None)}
 
 
-def authorize(argv, progress_sink=None, interactive=False):
+def authorize(argv, progress_sink=None, interactive=False, *, input_stream=None):
     """Relay only typed stages and structured results across the privilege boundary."""
     last = None
     result = None
-    with subprocess.Popen(argv, stdin=None if interactive else subprocess.DEVNULL,
+    stdin = input_stream if input_stream is not None else (None if interactive else subprocess.DEVNULL)
+    with subprocess.Popen(argv, stdin=stdin,
                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                           text=True, errors="replace") as proc:
         for line in proc.stdout:
@@ -440,7 +441,7 @@ def authorize(argv, progress_sink=None, interactive=False):
             rtc.fail(last, "OPERATION_FAILED" if last == "RTC_VERIFY" else "PRECONDITION_FAILED")
         if last in performance.DETAILS:
             performance.fail(last)
-        if last in {"STALE_PLAN", "BUSY", "NOT_AUTHORIZED", "CANCELLED", "NOT_INSTALLED", "TIMEOUT", "INVALID_ARGUMENT"}:
+        if last in {"STALE_PLAN", "BUSY", "NOT_AUTHORIZED", "CANCELLED", "NOT_INSTALLED", "TIMEOUT", "INVALID_ARGUMENT", "UNSUPPORTED"}:
             raise Error(last)
         raise failure("TRANSACTION", "OPERATION_FAILED")
     return result or {}

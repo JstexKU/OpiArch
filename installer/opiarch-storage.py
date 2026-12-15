@@ -12,10 +12,13 @@ import re
 import stat
 import subprocess
 import sys
+import time
 
 STATE = Path("/var/lib/opiarch")
 BLOCK_SYSFS = Path("/sys/class/block")
+BY_ID = Path("/dev/disk/by-id")
 MARKER = Path("/usr/share/opiarch/sd-layout-v1")
+PLAN_WINDOW = 300
 LINUX = "0FC63DAF-8483-4772-8E79-3D69D8477DE4"
 FAT = "EBD0A0A2-B9E5-4433-87C0-68B6B72699C7"
 
@@ -165,7 +168,7 @@ def migration_target(item, medium, aliases, swap, btrfs_members):
     return {"device": path, "by_id": sorted(aliases), "major_minor": item["maj:min"],
             "disk_sequence": int(identity), "medium": medium, "bytes": item["size"],
             "model": item.get("model"), "serial": item["serial"], "partition_table": item.get("pttype"),
-            "partitions": [{key: node.get(key) for key in ("path", "maj:min", "size", "partuuid", "fstype")}
+            "partitions": [{key: node.get(key) for key in ("path", "maj:min", "start", "size", "partuuid", "parttype", "fstype", "uuid")}
                            for node in devices if node["type"] == "part"],
             "boot_path_verified": False, "write_available": False}
 
@@ -176,14 +179,17 @@ def migration_plan(target=None, token=None):
         raise ValueError("complete first-boot setup before migration")
     if token and not target:
         raise ValueError("explicit target required to recheck a plan")
-    if target is not None:
-        target = block(target)
+    alias = Path(target) if target is not None else None
+    if alias is not None:
+        if alias.parent != BY_ID or not alias.is_symlink():
+            raise ValueError("use a stable /dev/disk/by-id target")
+        target = block(alias)
     data = json.loads(run("lsblk", "--tree", "-J", "-b", "-o",
-                          "PATH,TYPE,SIZE,RO,MOUNTPOINTS,MODEL,SERIAL,MAJ:MIN,PTTYPE,PARTUUID,FSTYPE"))
+                          "PATH,TYPE,SIZE,RO,MOUNTPOINTS,MODEL,SERIAL,MAJ:MIN,PTTYPE,PARTUUID,FSTYPE,START,PARTTYPE,UUID"))
     by_id = {}
-    for alias in Path("/dev/disk/by-id").glob("*"):
-        if alias.is_symlink():
-            by_id.setdefault(str(alias.resolve()), []).append(str(alias))
+    for link in BY_ID.glob("*"):
+        if link.is_symlink():
+            by_id.setdefault(str(link.resolve()), []).append(str(link))
     swap = {str(Path(line.split()[0]).resolve()) for line in
             Path("/proc/swaps").read_text().splitlines()[1:] if line.split()}
     btrfs_members = {entry.name for entry in Path("/sys/fs/btrfs").glob("*/devices/*")}
@@ -204,17 +210,30 @@ def migration_plan(target=None, token=None):
         candidate = migration_target(item, medium, by_id.get(path, []), swap, btrfs_members)
         if candidate is not None:
             candidates.append(candidate)
-    if target is not None and len(candidates) != 1:
+    if alias is not None and (len(candidates) != 1 or str(alias) not in candidates[0]["by_id"] or
+                              block(alias) != target):
         raise ValueError("target not eligible; no writes permitted")
     result = {"source": disk, "root": root, "boot": boot, "targets": candidates,
               "status": "read-only plan; physical writes unavailable",
               "policy": "offline/quiesced source, new UUIDs, preserve accounts and settings, retain SD"}
     if target:
-        reviewed = hashlib.sha256(json.dumps(result, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
-        if token and not hmac.compare_digest(token, reviewed):
-            raise ValueError("migration target or layout changed since planning")
-        result["plan_token"] = reviewed
+        boot_id = Path("/proc/sys/kernel/random/boot_id").read_text().strip()
+        result |= migration_confirmation(result | {"selected_by_id": str(alias)}, token, boot_id, time.monotonic())
     return result
+
+
+def migration_confirmation(plan, token, boot_id, uptime):
+    slot = int(uptime) // PLAN_WINDOW
+
+    def for_slot(number):
+        state = json.dumps([boot_id, number, plan], sort_keys=True, separators=(",", ":")).encode()
+        return hashlib.sha256(state).hexdigest()
+
+    current = for_slot(slot)
+    if token is not None and not any(hmac.compare_digest(token, digest) for digest in (current, for_slot(slot - 1))):
+        raise ValueError("migration target or layout changed, or the plan expired")
+    return {"selected_by_id": plan["selected_by_id"], "plan_token": token or current,
+            "token_max_age_seconds": PLAN_WINDOW * 2}
 
 
 def main():

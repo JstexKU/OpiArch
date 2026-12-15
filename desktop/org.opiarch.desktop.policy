@@ -81,4 +81,12 @@
     <defaults><allow_any>no</allow_any><allow_inactive>no</allow_inactive><allow_active>auth_admin</allow_active></defaults>
     <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/opiarch/manage-backup</annotate>
   </action>
+  <action id="org.opiarch.wireless.packages">
+    <description>Manage verified OpiArch wireless firmware</description>
+    <description xml:lang="ru">Управление проверенной беспроводной прошивкой OpiArch</description>
+    <message>Administrator authentication is required to change the wireless firmware package</message>
+    <message xml:lang="ru">Для изменения пакета прошивки требуется авторизация администратора</message>
+    <defaults><allow_any>no</allow_any><allow_inactive>no</allow_inactive><allow_active>auth_admin</allow_active></defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/opiarch/manage-wireless</annotate>
+  </action>
 </policyconfig>
