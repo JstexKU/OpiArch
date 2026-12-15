@@ -58,7 +58,7 @@ jobs:
           rsvg-convert -w 180 -h 162 "$work/branding/logo.svg" -o "$work/branding/plymouth/logo.png"
           rsvg-convert "$work/branding/plymouth/indicator.svg" -o "$work/branding/plymouth/indicator.png"
           (cd "$work"; PKGDEST="$work/built" makepkg --config "$work/makepkg.conf" --nodeps --noconfirm)
-          python3 branding/wallpapers/check-collection.py "$work/built/opiarch-branding-0.1.0-9-any.pkg.tar.zst"
+          python3 branding/wallpapers/check-collection.py "$work/built/opiarch-branding-0.1.0-10-any.pkg.tar.zst"
           rm -- engineering-packages/opiarch-branding-*.pkg.tar.zst engineering-packages/opiarch-control-center-*.pkg.tar.zst
           cp "$work/built/"*.pkg.tar.zst engineering-packages/
           export GNUPGHOME=$(mktemp -d)
@@ -130,7 +130,7 @@ jobs:
           set -euo pipefail
           sudo env GITHUB_ACTIONS=true OPIARCH_IMAGE_VISIBILITY=public OPIARCH_OFFICIAL_ALPHA=true \
             bash installer/build-sd-image.sh "$VARIANT" engineering 2>&1 | tee sd-logs/build.log
-          sed -e 's/^opiarch-branding 0[.]1[.]0-8$/opiarch-branding 0.1.0-9/' \
+          sed -e 's/^opiarch-branding 0[.]1[.]0-8$/opiarch-branding 0.1.0-10/' \
               -e 's/^opiarch-control-center 0[.]1[.]0-13$/opiarch-control-center 0.1.0-14/' \
               "accepted/accepted-$VARIANT-packages.txt" > "$RUNNER_TEMP/expected-packages.txt"
           cmp "$RUNNER_TEMP/expected-packages.txt" sd-output/packages.txt
