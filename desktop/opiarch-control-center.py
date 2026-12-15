@@ -20,6 +20,10 @@ BACKEND = "/usr/bin/opiarch-desktop"
 MANAGEMENT = "/usr/bin/opiarchctl"
 # Complete EN/RU catalog; technical names and package identifiers stay intact.
 RU = {
+    "Login greeting": "Приветствие при входе", "System default": "Системное значение",
+    "My preference": "Мой выбор", "Use system default": "Как в системе",
+    "Compact MOTD": "Компактное MOTD", "Expanded MOTD": "Расширенное MOTD",
+
     "Samples every 4 seconds · last 72 seconds": "Интервал 4 секунды · последние 72 секунды",
     "Source": "Источник", "Output": "Результат", "Medium": "Носитель",
     "Scenario": "Сценарий", "Size gib": "Размер образа, ГиБ", "Boot mib": "Загрузочный раздел, МиБ",
@@ -1012,7 +1016,7 @@ class App(Adw.Application):
         group = Adw.PreferencesGroup(title=tr("State"))
         page.append(group)
         for key, value in data.items():
-            if key in {"capabilities", "warnings", "logo", "wallpapers", "last_review", "logo_status",
+            if key in {"capabilities", "warnings", "logo", "wallpapers", "last_review", "logo_status", "greeting_modes",
                        "repository", "roadmap", "documentation", "roadmap_ru", "documentation_ru"} or (
                     name == "snapshots" and key in {"snapshots", "free_bytes", "pending", "boot_review", "prepare_review", "recovery_history"}) or (
                     name == "storage" and key == "devices") or (
@@ -1796,7 +1800,20 @@ class App(Adw.Application):
             button.connect("clicked", lambda _, n=name, restore=enabled:
                            self.change_appearance("violet", ("restore-" if restore else "install-") + n))
             page.append(button)
-        if capabilities.get("greeting", {}).get("available"):
+        greeting = data.get("greeting_modes")
+        if greeting:
+            names = {"inherit": "Use system default", "compact": "Compact MOTD",
+                     "expanded": "Expanded MOTD", "fastfetch": "Fastfetch", "off": "Disabled"}
+            group = Adw.PreferencesGroup(title=tr("Login greeting"))
+            for scope, title in (("system", "System default"), ("user", "My preference")):
+                options = [key for key in names if scope == "user" or key != "inherit"]
+                row = Adw.ComboRow(title=tr(title), model=Gtk.StringList.new([tr(names[key]) for key in options]))
+                row.set_selected(options.index(greeting[scope]))
+                row.connect("notify::selected", lambda widget, _, kind=scope, keys=options:
+                            self.change_appearance("greeting-" + kind, keys[widget.get_selected()]))
+                group.add(row)
+            page.append(group)
+        elif capabilities.get("greeting", {}).get("available"):
             enabled = data["local_greeting_enabled"]
             button = Gtk.Button(label=tr("Disable login greeting" if enabled else "Enable login greeting"))
             button.connect("clicked", lambda *_: self.change_appearance("greeting", "off" if enabled else "on"))
@@ -1818,13 +1835,16 @@ class App(Adw.Application):
             dialog.set_default_response("cancel")
             def respond(_, answer):
                 if answer != "apply":
+                    if setting in {"greeting-user", "greeting-system"}:
+                        self.refresh_module("appearance")
                     return
                 def applied(result, error):
                     if result:
                         self.refresh_module("appearance")
                     else:
                         page.append(self.label(error))
-                self.query(["appearance", "apply", *args, "--confirm", plan["plan_token"]], applied)
+                self.query(["appearance", "apply", *args, "--confirm", plan["plan_token"],
+                            *(["--polkit"] if setting == "greeting-system" else [])], applied)
             dialog.connect("response", respond)
             dialog.present()
         self.query(["appearance", "plan", *args], planned)

@@ -1,0 +1,17 @@
+#!/usr/bin/python -I
+# SPDX-License-Identifier: GPL-3.0-only
+import json
+import sys
+
+sys.path.insert(0, "/usr/lib/opiarch")
+from management import appearance
+from management.core import Error
+
+try:
+    if len(sys.argv) != 3:
+        raise Error("INVALID_ARGUMENT")
+    print("OPIARCH_RESULT " + json.dumps(appearance.apply("greeting-system", *sys.argv[1:])))
+except Error as exc:
+    sys.exit("OPIARCH_ERROR " + exc.code)
+except OSError:
+    sys.exit("OPIARCH_ERROR OPERATION_FAILED")

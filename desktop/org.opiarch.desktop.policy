@@ -97,4 +97,12 @@
     <defaults><allow_any>no</allow_any><allow_inactive>no</allow_inactive><allow_active>auth_admin</allow_active></defaults>
     <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/opiarch/manage-spi-backup</annotate>
   </action>
+  <action id="org.opiarch.greeting.apply">
+    <description>Change the system login greeting</description>
+    <description xml:lang="ru">Изменить системное приветствие</description>
+    <message>Administrator authentication is required to change the system login greeting</message>
+    <message xml:lang="ru">Для смены системного приветствия нужна авторизация администратора</message>
+    <defaults><allow_any>no</allow_any><allow_inactive>no</allow_inactive><allow_active>auth_admin</allow_active></defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/opiarch/manage-greeting</annotate>
+  </action>
 </policyconfig>

@@ -1,6 +1,27 @@
-# OpiArch branding
+# OpiArch Branding
 
-Base and Touch ship the OpiArch mark and wallpaper set in `opiarch-branding`. Fastfetch and its dependencies are installed from signed Arch Linux ARM packages. `opiarch-fastfetch --graphical` enables the logo graphics in a Kitty-compatible terminal. Bash and Fish show the text banner once per local interactive login after first boot. SSH and automated sessions stay quiet.
+Base and Touch ship the OpiArch logo, wallpaper set and interactive login
+greeting. Bash and Fish login shells show the greeting once on a local
+text console or SSH session with an interactive terminal. Root bootstrap,
+graphical terminal tabs, and SSH commands without an interactive login
+stay quiet.
+
+In **Control Center → Appearance → Login greeting**, choose Compact MOTD
+(the default), Expanded MOTD, Fastfetch or Disabled. The system default
+requires administrator authorization. A user can inherit or override it.
+An existing per-user quiet-login marker becomes an effective Disabled
+override until the user chooses another mode.
+
+The MOTD reads local kernel state, system services and existing update
+and snapshot caches. It uses no remote checks. Update counts older than
+24 hours or followed by a failed refresh are marked stale. An absent cache
+or unsupported reading displays as unavailable. The reboot indicator covers
+the explicit local marker and installed kernel modules. RF status reports
+kernel detection and known rfkill blocks. For plain terminals and
+`NO_COLOR`, the greeting uses text without color escapes.
+
+`opiarch-fastfetch --graphical` still enables the logo graphics in a
+Kitty-compatible terminal.
 
 GNOME uses the light and dark desktop defaults and Phosh uses the portrait default. The landscape wallpaper is also available in the gallery. KDE Plasma seeds a wallpaper on the first run of its desktop update script when the image setting is unset. XFCE seeds missing settings for connected Xorg outputs on first use and applies the default to fresh accounts. Both leave custom wallpapers alone. GDM uses its supported logo setting, SDDM uses the Breeze background override, and LightDM GTK uses its greeter drop-in. GDM's stock shell background stays in use because the greeter has no supported wallpaper setting.
 

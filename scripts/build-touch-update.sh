@@ -20,7 +20,10 @@ SH
 chmod 700 "$work/pacman-query"
 if [[ $# = 2 ]]; then
     inputs=$(realpath -e -- "$2")
-    for name in opiarch-management opiarch-control-center; do
+    for name in opiarch-management opiarch-control-center opiarch-branding; do
+        if [[ "$name" == opiarch-branding ]] && ! compgen -G "$inputs/$name-*.pkg.tar.zst" >/dev/null; then
+            continue
+        fi
         packages=("$inputs/$name"-*.pkg.tar.zst)
         test "${#packages[@]}" = 1 && test -f "${packages[0]}"
         cp -- "${packages[0]}" "$out/"
@@ -61,7 +64,8 @@ for path in sorted(Path(".").glob("*.pkg.tar.zst")):
     packages[name] = {"version": version, "filename": path.name, "arch": metadata["arch"], "sha256": checksum,
                       "depends": sorted(line.split(" = ", 1)[1] for line in raw.splitlines()
                                         if line.startswith("depend = "))}
-if set(packages) != {"opiarch-management", "opiarch-control-center"}:
+required = {"opiarch-management", "opiarch-control-center"}
+if not required <= packages.keys() <= required | {"opiarch-branding"}:
     raise SystemExit("Unexpected public package set")
 Path("build.json").write_text(json.dumps({"schema": 1, "source_commit": sys.argv[1],
                                          "packages": packages}, indent=2) + "\n")

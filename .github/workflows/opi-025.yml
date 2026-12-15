@@ -23,6 +23,8 @@ jobs:
           baseline=c6183f2ed1e1df7a863d3985e593b06790910754
           git diff --exit-code "$baseline" HEAD -- desktop config profiles docs branding packaging/opiarch-management packaging/opiarch-control-center packaging/opiarch-branding scripts/migrate-management.py installer/backup-recovery.py installer/migrate-offline-image.sh installer/copy-system.py installer/migration-target.py installer/image-layout.py installer/rebuild-migrated-initramfs.sh kernel bootloader packaging/uboot-opiarch packaging/opiarch-kernel-hooks \
             ':(exclude)desktop/opiarch-control-center.py' ':(exclude)branding/gnome-background.xml' \
+            ':(exclude)branding/README.md' ':(exclude)branding/README.ru.md' \
+            ':(exclude)branding/profile.sh' ':(exclude)branding/opiarch-motd' ':(exclude)branding/motd.py' ':(exclude)branding/fish/opiarch-branding.fish' \
             ':(exclude)branding/wallpapers/**' ':(exclude)packaging/opiarch-branding/PKGBUILD' \
             ':(exclude)packaging/opiarch-control-center/PKGBUILD' \
             ':(exclude)desktop/firstboot-entry.py' ':(exclude)desktop/opiarch-desktop.py' \
@@ -42,7 +44,7 @@ jobs:
             ':(exclude)docs/physical-acceptance.md' ':(exclude)docs/physical-acceptance.ru.md' \
             ':(exclude)desktop/setup-tui.py' ':(exclude)scripts/migrate-management.py' ':(exclude)installer/migrate-offline-image.sh' \
             ':(exclude)config/opiarch-firstboot.py' ':(exclude)config/violet/**' \
-            ':(exclude)desktop/manage-spi-backup' ':(exclude)desktop/management/spi_manager.py' \
+            ':(exclude)desktop/manage-greeting' ':(exclude)desktop/manage-spi-backup' ':(exclude)desktop/management/spi_manager.py' \
             ':(exclude)desktop/management/system.py' ':(exclude)desktop/management/appearance.py' ':(exclude)desktop/management/violet.py' \
             ':(exclude)desktop/management/backup.py' ':(exclude)docs/touch-update.md' ':(exclude)docs/touch-update.ru.md'
           python3 tests/test_alpha_kernel_policy.py
@@ -75,23 +77,23 @@ jobs:
           sudo unshare --mount --propagation private env GITHUB_ACTIONS=true bash installer/test-managed-storage.sh
           sudo unshare --mount --propagation private env GITHUB_ACTIONS=true bash installer/test-managed-storage.sh --legacy-kernel
           GTK_A11Y=none xvfb-run -a dbus-run-session -- python3 tests/test_wallpaper_gallery.py
+          python3 tests/test_motd.py
           python3 tests/test_branding.py
           python3 branding/wallpapers/check-collection.py
           work=$(mktemp -d)
           cp /etc/makepkg.conf "$work/makepkg.conf"
           printf '\nPKGEXT=.pkg.tar.zst\n' >> "$work/makepkg.conf"
           bash scripts/package-management.sh build "$work/built" "$work/makepkg.conf" both
+          # Rebuild just the userspace Branding package with the accepted artwork.
+          cp -r branding "$work/"
+          jq -er .version installer/alpha-freeze.json > "$work/branding/release-version"
+          cp packaging/opiarch-branding/PKGBUILD "$work/"
+          rsvg-convert -w 72 -h 65 "$work/branding/logo.svg" -o "$work/branding/gdm/logo.png"
+          rsvg-convert -w 180 -h 162 "$work/branding/logo.svg" -o "$work/branding/plymouth/logo.png"
+          rsvg-convert "$work/branding/plymouth/indicator.svg" -o "$work/branding/plymouth/indicator.png"
+          (cd "$work"; PKGDEST="$work/built" makepkg --config "$work/makepkg.conf" --nodeps --noconfirm)
+          python3 branding/wallpapers/check-collection.py "$work/built/opiarch-branding-0.1.0-11-any.pkg.tar.zst"
           bash scripts/build-touch-update.sh "$RUNNER_TEMP/opi031-owner-packages" "$work/built"
-          # Preserve the accepted wallpaper and Branding package bytes.
-          branding_id=16829402887
-          branding_digest=7567045dd4bf1f59cbc1d2108ad3f0b8193e8f8efaf79b4494142f0917808a25
-          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$branding_id" |
-            jq -e --arg digest "sha256:$branding_digest" '.digest == $digest and .workflow_run.id == 49431805649 and .workflow_run.head_sha == "103d91e4ad24ef77bc5b04ffd2a7badd0a8d2588" and (.expired | not)'
-          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$branding_id/zip" > "$work/accepted-branding.zip"
-          printf '%s  %s\n' "$branding_digest" "$work/accepted-branding.zip" | sha256sum -c -
-          branding_package=opiarch-branding-0.1.0-10-any.pkg.tar.zst
-          unzip -p "$work/accepted-branding.zip" "engineering-packages/$branding_package" > "$work/built/$branding_package"
-          python3 branding/wallpapers/check-collection.py "$work/built/$branding_package"
           rm -- engineering-packages/opiarch-branding-*.pkg.tar.zst engineering-packages/opiarch-control-center-*.pkg.tar.zst engineering-packages/opiarch-management-*.pkg.tar.zst
           cp "$work/built/"*.pkg.tar.zst engineering-packages/
           export GNUPGHOME=$(mktemp -d)
@@ -106,7 +108,6 @@ jobs:
           done
           printf '%s\n' "$GITHUB_SHA" > engineering-packages/package-build-commit.txt
           cp original-stage-inputs.sha256 engineering-packages/original-stage-inputs.sha256
-          printf '%s  %s\n' "$branding_digest" "GitHub-Actions-artifact-$branding_id.zip" > engineering-packages/accepted-branding-input.sha256
           cp "$pins" engineering-packages/final-candidate-input-pins.json
           (cd engineering-packages; find . -type f ! -name SHA256SUMS -printf '%P\0' | sort -z | xargs -0 sha256sum > SHA256SUMS; sha256sum -c SHA256SUMS)
           mkdir accepted
@@ -170,9 +171,9 @@ jobs:
           set -euo pipefail
           sudo env GITHUB_ACTIONS=true OPIARCH_IMAGE_VISIBILITY=public OPIARCH_OFFICIAL_ALPHA=true \
             bash installer/build-sd-image.sh "$VARIANT" engineering 2>&1 | tee sd-logs/build.log
-          sed -e 's/^opiarch-branding 0[.]1[.]0-8$/opiarch-branding 0.1.0-10/' \
-              -e 's/^opiarch-management 0[.]1[.]0-17$/opiarch-management 0.1.0-21/' \
-              -e 's/^opiarch-control-center 0[.]1[.]0-13$/opiarch-control-center 0.1.0-17/' \
+          sed -e 's/^opiarch-branding 0[.]1[.]0-8$/opiarch-branding 0.1.0-11/' \
+              -e 's/^opiarch-management 0[.]1[.]0-17$/opiarch-management 0.1.0-22/' \
+              -e 's/^opiarch-control-center 0[.]1[.]0-13$/opiarch-control-center 0.1.0-18/' \
               "accepted/accepted-$VARIANT-packages.txt" > "$RUNNER_TEMP/expected-packages.txt"
           cmp "$RUNNER_TEMP/expected-packages.txt" sd-output/packages.txt
           cmp "accepted/accepted-$VARIANT-boot.sha256" sd-output/reused-boot.sha256

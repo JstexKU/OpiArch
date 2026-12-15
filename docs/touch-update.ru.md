@@ -144,10 +144,10 @@ bash scripts/sign-touch-update.sh . "$FPR"
 ```bash
 sha256sum -c SHA256SUMS
 sudo /usr/bin/python -I scripts/migrate-management.py install --snapshot-before \
-  ./opiarch-management-0.1.0-21-any.pkg.tar.zst \
-  ./opiarch-control-center-0.1.0-17-any.pkg.tar.zst
+  ./opiarch-management-0.1.0-22-any.pkg.tar.zst \
+  ./opiarch-control-center-0.1.0-18-any.pkg.tar.zst \
+  ./opiarch-branding-0.1.0-11-any.pkg.tar.zst
 pacman -Q opiarch-management opiarch-control-center opiarch-branding
 ```
 
-Закройте и снова запустите Control Center. Branding и установленный частный
-AP6256 сохраняются. Ядро, DTB и U-Boot остаются принятых версий.
+Закройте и снова запустите Control Center. Branding обновляется до 0.1.0-11. Установленный частный AP6256 сохраняется. Ядро, DTB и U-Boot остаются принятых версий.

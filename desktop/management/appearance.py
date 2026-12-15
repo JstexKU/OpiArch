@@ -38,8 +38,45 @@ def greeting_supported():
     return "quiet-login" in profile and "quiet-login" in fish
 
 
+def motd():
+    try:
+        import branding_motd
+    except ImportError:
+        raise Error("NOT_INSTALLED") from None
+    return branding_motd
+
+
+def greeting_plan(setting, value):
+    api = motd()
+    system = setting == "greeting-system"
+    if value not in (api.MODES if system else ("inherit", *api.MODES)):
+        raise Error("INVALID_ARGUMENT")
+    record = {"setting": setting, "current": api.settings()["system" if system else "user"],
+              "proposed": value}
+    return record | {"plan_token": digest(record), "authorization": "admin" if system else "user",
+                     "requires_reboot": False, "affected": [setting]}
+
+
+def greeting_system(value, token):
+    from . import snapshots
+    if os.geteuid() != 0:
+        raise Error("NOT_AUTHORIZED")
+    with snapshots.lock():
+        if greeting_plan("greeting-system", value)["plan_token"] != token:
+            raise Error("STALE_PLAN")
+        setting = motd().SYSTEM
+        setting.parent.mkdir(mode=0o755, parents=True, exist_ok=True)
+        snapshots.trusted(setting.parent, directory=True)
+        snapshots.atomic(setting, value + "\n", 0o644)
+    return {"setting": "greeting-system", "verified": True, "requires_reboot": False}
+
+
 def status():
     graphic = supported_session()
+    try:
+        greeting = motd().settings()
+    except Error:
+        greeting = None
     ui_theme = tool("gsettings", "get", "org.gnome.desktop.interface", "color-scheme",
                     optional=True) if graphic else None
     return {
@@ -53,6 +90,7 @@ def status():
                             optional=True) if graphic else None, "fastfetch_installed": Path("/usr/bin/fastfetch").is_file(),
         "violet_components": {name: (config() / ("violet-" + name + ".json")).is_file()
                               for name in violet.COMPONENTS} if os.geteuid() != 0 and violet.ASSETS.is_dir() else {},
+        "greeting_modes": greeting,
         "local_greeting_enabled": not (config() / "quiet-login").exists() if os.geteuid() != 0 else None,
         "console_current": [line for line in (text("/etc/vconsole.conf") or "").splitlines()
                             if line.startswith("FONT=")],
@@ -72,6 +110,8 @@ def status():
 
 
 def plan(setting, value):
+    if setting in {"greeting-system", "greeting-user"}:
+        return greeting_plan(setting, value)
     if os.geteuid() == 0:
         raise Error("NOT_AUTHORIZED")
     if setting == "greeting":
@@ -103,8 +143,16 @@ def plan(setting, value):
                          if setting == "greeting" else [])}
 
 
-def apply(setting, value, token):
+def apply(setting, value, token, polkit=False):
     require_token(token)
+    if setting == "greeting-system":
+        if polkit:
+            from .packages import authorize
+            return authorize(["/usr/bin/pkexec", "/usr/lib/opiarch/manage-greeting", value, token])
+        return greeting_system(value, token)
+    if polkit:
+        raise Error("INVALID_ARGUMENT")
+
     if os.geteuid() == 0:
         raise Error("NOT_AUTHORIZED")
     folder = config()
@@ -118,7 +166,12 @@ def apply(setting, value, token):
         planned = plan(setting, value)
         if planned["plan_token"] != token:
             raise Error("STALE_PLAN")
-        if setting == "greeting":
+        if setting == "greeting-user":
+            from . import violet
+            violet.atomic(folder / "greeting", (value + "\n").encode())
+            (folder / "quiet-login").unlink(missing_ok=True)
+            verified = motd().settings()["user"] == value
+        elif setting == "greeting":
             flag = folder / "quiet-login"
             if value == "off":
                 fd = os.open(flag, os.O_CREAT | os.O_NOFOLLOW | os.O_WRONLY, 0o600)

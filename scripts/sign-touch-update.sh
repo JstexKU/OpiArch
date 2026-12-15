@@ -17,14 +17,16 @@ import json
 from pathlib import Path
 import re
 r = json.loads(Path("build.json").read_text())
-for name in ("opiarch-management", "opiarch-control-center"):
+for name in ("opiarch-management", "opiarch-control-center", "opiarch-branding"):
+    if name == "opiarch-branding" and name not in r["packages"]:
+        continue
     filename = r["packages"][name]["filename"]
     if not re.fullmatch(name + r"-[a-zA-Z0-9_.+-]+-any\.pkg\.tar\.zst", filename):
         raise SystemExit("Invalid package filename")
     print(Path(filename).resolve())
 PY
 )
-test "${#packages[@]}" = 2
+[[ "${#packages[@]}" == 2 || "${#packages[@]}" == 3 ]]
 if [[ -n "$private" ]]; then
     python3 firmware/verify-ap6256-package.py "$private"
     packages+=("$private")

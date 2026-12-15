@@ -37,7 +37,7 @@
       ]
     },
     "opiarch-branding": {
-      "version": "0.1.0-10",
+      "version": "0.1.0-11",
       "source": "candidate-build",
       "variants": [
         "base",
@@ -45,7 +45,7 @@
       ]
     },
     "opiarch-management": {
-      "version": "0.1.0-21",
+      "version": "0.1.0-22",
       "source": "candidate-build",
       "variants": [
         "base",
@@ -53,7 +53,7 @@
       ]
     },
     "opiarch-control-center": {
-      "version": "0.1.0-17",
+      "version": "0.1.0-18",
       "source": "candidate-build",
       "variants": [
         "touch"
