@@ -1,0 +1,13 @@
+[Unit]
+Description=Restore the last verified OpiArch clock floor
+DefaultDependencies=no
+After=local-fs.target
+Before=sysinit.target time-set.target systemd-timesyncd.service shutdown.target
+Conflicts=shutdown.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/opiarch/sync-rtc --restore-clock-floor
+
+[Install]
+WantedBy=sysinit.target

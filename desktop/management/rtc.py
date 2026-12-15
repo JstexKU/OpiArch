@@ -12,6 +12,9 @@ import time
 from .core import Error, localized, text, tool
 
 CLOCK = Path("/var/lib/systemd/timesync/clock")
+SYNC_MARKER = Path("/run/systemd/timesync/synchronized")
+TRUSTED_CLOCK = Path("/var/lib/opiarch/last-ntp-clock.json")
+MAX_SYNC_AGE = 120
 RTC_CLASS = Path("/sys/class/rtc")
 DEVICE_DIR = Path("/dev")
 DRIVER = Path("/sys/bus/platform/drivers/rk808-rtc")
@@ -56,10 +59,35 @@ def reading(path):
 
 
 def saved_epoch():
+    from . import snapshots
     try:
-        return CLOCK.stat().st_mtime
+        snapshots.trusted(TRUSTED_CLOCK, mode_mask=0o077)
+        data = snapshots.json_read(TRUSTED_CLOCK)
+        epoch = data.get("epoch") if isinstance(data, dict) else None
+        return epoch if type(epoch) is int and EARLIEST <= epoch < 4102444800 else None
+    except (OSError, Error):
+        return None
+
+
+def fresh_ntp_epoch(now):
+    try:
+        marker = SYNC_MARKER.lstat()
     except OSError:
         return None
+    epoch = int(marker.st_mtime)
+    if stat.S_ISREG(marker.st_mode) and EARLIEST <= epoch < 4102444800 and -2 <= now - epoch <= MAX_SYNC_AGE:
+        return epoch
+    return None
+
+
+def restore_floor():
+    if os.geteuid() != 0:
+        raise Error("NOT_AUTHORIZED")
+    epoch = saved_epoch()
+    if epoch is not None and time.time() < epoch:
+        time.clock_settime(time.CLOCK_REALTIME, epoch)
+        return True
+    return False
 
 
 def clock_source():
@@ -109,6 +137,14 @@ def sync(*, automatic=False):
                 fail("RTC_TIME")
             if current < max(EARLIEST, (saved_epoch() or 0) - 2):
                 fail("RTC_TIME")
+            epoch = fresh_ntp_epoch(current)
+            if epoch is None:
+                fail("RTC_UNSYNCED")
+            previous = saved_epoch()
+            if previous is not None and epoch < previous:
+                fail("RTC_TIME")
+            if epoch != previous:
+                snapshots.save(TRUSTED_CLOCK, {"epoch": epoch})
             changed = abs(current - value) > TOLERANCE
             if changed:
                 if find_rtc() != hardware:
@@ -127,13 +163,13 @@ def sync(*, automatic=False):
 def enable_timer():
     if os.geteuid() != 0:
         raise Error("NOT_AUTHORIZED")
-    timer = "opiarch-rtc-sync.timer"
-    tool("systemctl", "--root=/", "enable", timer)
+    units = ("opiarch-rtc-sync.timer", "opiarch-rtc-sync.path", "opiarch-clock-floor.service")
+    tool("systemctl", "--root=/", "enable", *units)
     # Package installation in a chroot enables the unit without contacting the host.
     if Path("/run/systemd/system").is_dir() and subprocess.run(
             ["/usr/bin/systemd-detect-virt", "--chroot"], timeout=5).returncode == 1:
         tool("systemctl", "daemon-reload")
-        tool("systemctl", "start", timer)
+        tool("systemctl", "start", *units[:2])
 
 
 def request(polkit=False):

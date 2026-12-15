@@ -1,0 +1,165 @@
+{
+  "abstract": {
+    "en": "Abstract",
+    "ru": "Абстракция",
+    "recommended": [
+      "desktop",
+      "touch"
+    ],
+    "mark": {
+      "corner": "northeast",
+      "primary": "#a8cddd",
+      "accent": "#c3bfdc",
+      "opacity_percent": 55
+    }
+  },
+  "sea": {
+    "en": "Sea",
+    "ru": "Море",
+    "recommended": [
+      "desktop",
+      "touch"
+    ],
+    "mark": {
+      "corner": "northeast",
+      "primary": "#a6c8d8",
+      "accent": "#d2e3e7",
+      "opacity_percent": 58
+    }
+  },
+  "beach": {
+    "en": "Beach",
+    "ru": "Пляж",
+    "recommended": [
+      "desktop",
+      "touch"
+    ],
+    "mark": {
+      "corner": "southeast",
+      "primary": "#c2ddd6",
+      "accent": "#e0d0b4",
+      "opacity_percent": 55
+    }
+  },
+  "mountains": {
+    "en": "Mountains",
+    "ru": "Горы",
+    "recommended": [
+      "desktop"
+    ],
+    "mark": {
+      "corner": "northeast",
+      "primary": "#adc0e6",
+      "accent": "#c0afd9",
+      "opacity_percent": 55
+    }
+  },
+  "forest": {
+    "en": "Forest",
+    "ru": "Лес",
+    "recommended": [
+      "desktop",
+      "touch"
+    ],
+    "mark": {
+      "corner": "northwest",
+      "primary": "#a2c8ad",
+      "accent": "#becbb1",
+      "opacity_percent": 57
+    }
+  },
+  "forest-and-mountains": {
+    "en": "Forest and Mountains",
+    "ru": "Лес и горы",
+    "recommended": [
+      "desktop"
+    ],
+    "mark": {
+      "corner": "northeast",
+      "primary": "#adc1d5",
+      "accent": "#e1b098",
+      "opacity_percent": 56
+    }
+  },
+  "desert": {
+    "en": "Desert",
+    "ru": "Пустыня",
+    "recommended": [
+      "desktop"
+    ],
+    "mark": {
+      "corner": "northeast",
+      "primary": "#bac4df",
+      "accent": "#e6b190",
+      "opacity_percent": 55
+    }
+  },
+  "space": {
+    "en": "Space",
+    "ru": "Космос",
+    "recommended": [
+      "desktop"
+    ],
+    "mark": {
+      "corner": "northeast",
+      "primary": "#a9bfdc",
+      "accent": "#c8c1d8",
+      "opacity_percent": 59
+    }
+  },
+  "lake": {
+    "en": "Lake",
+    "ru": "Озеро",
+    "recommended": [
+      "desktop",
+      "touch"
+    ],
+    "mark": {
+      "corner": "northeast",
+      "primary": "#bad1dc",
+      "accent": "#dfc7b5",
+      "opacity_percent": 57
+    }
+  },
+  "sunset": {
+    "en": "Sunset",
+    "ru": "Закат",
+    "recommended": [
+      "desktop",
+      "touch"
+    ],
+    "mark": {
+      "corner": "northeast",
+      "primary": "#dfbbdb",
+      "accent": "#edc9a9",
+      "opacity_percent": 57
+    }
+  },
+  "sunset-on-water": {
+    "en": "Sunset on Water",
+    "ru": "Закат на воде",
+    "recommended": [
+      "desktop",
+      "touch"
+    ],
+    "mark": {
+      "corner": "northeast",
+      "primary": "#dbc4da",
+      "accent": "#f1d7b9",
+      "opacity_percent": 57
+    }
+  },
+  "anime-girl": {
+    "en": "Anime Girl",
+    "ru": "Аниме-девочка",
+    "recommended": [
+      "desktop"
+    ],
+    "mark": {
+      "corner": "northwest",
+      "primary": "#a7b9cc",
+      "accent": "#c4ad92",
+      "opacity_percent": 55
+    }
+  }
+}

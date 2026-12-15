@@ -2,7 +2,6 @@
   "schema": 1,
   "required": [
     "base",
-    "linux-aarch64",
     "linux-firmware",
     "mkinitcpio",
     "kmod",

@@ -1,5 +1,7 @@
 <div align="center">
 
+[OPI-030 wallpaper collection and exports](branding/wallpapers/README.md)
+
 **Current direction (2026-12-14):** [finish Alpha and focus subsequent releases on the patched kernel](release/maintenance-policy.md). Later historical milestones are not commitments.
 
 OPI-025 prepares OpiArch-only boot for new public images. Existing installations retain their configured boot entries. Alpha retains signed upstream libxml2 with documented residual risk. Corresponding-source obligations, physical acceptance and owner approval remain required.

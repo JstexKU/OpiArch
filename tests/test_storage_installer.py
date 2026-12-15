@@ -16,11 +16,48 @@ from management.core import Error
 spec = importlib.util.spec_from_file_location("target", ROOT / "installer/migration-target.py")
 target = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(target)
+storage_spec = importlib.util.spec_from_file_location("storage", ROOT / "installer/opiarch-storage.py")
+storage = importlib.util.module_from_spec(storage_spec)
+storage_spec.loader.exec_module(storage)
 ROOT_UUID = "11111111-2222-4333-8444-555555555555"
 NEW_UUID = "66666666-7777-4888-8999-aaaaaaaaaaaa"
 
 
 class StorageInstaller(unittest.TestCase):
+    def test_nvme_target_rejects_partitions_in_use(self):
+        item = {"path": "/dev/nvme0n1", "type": "disk", "ro": False, "serial": "FIXTURE",
+                "maj:min": "259:0", "size": 16 * installer.GIB, "children": [
+                    {"path": "/dev/nvme0n1p1", "type": "part", "partuuid": "fixture"}]}
+        with tempfile.TemporaryDirectory() as work, patch.object(storage, "BLOCK_SYSFS", Path(work)):
+            for name in ("nvme0n1", "nvme0n1p1"):
+                (Path(work) / name / "holders").mkdir(parents=True)
+            (Path(work) / "nvme0n1/diskseq").write_text("42")
+            aliases = ["/dev/disk/by-id/nvme-fixture"]
+            plan = storage.migration_target(item, "nvme", aliases, set(), set())
+            self.assertEqual(plan["disk_sequence"], 42)
+            self.assertEqual(plan["partitions"][0]["partuuid"], "fixture")
+            self.assertFalse(plan["write_available"])
+            self.assertIsNone(storage.migration_target(item, "nvme", aliases, {"/dev/nvme0n1p1"}, set()))
+            self.assertIsNone(storage.migration_target(item, "nvme", aliases, set(), {"nvme0n1p1"}))
+            (Path(work) / "nvme0n1p1/holders/dm-0").touch()
+            self.assertIsNone(storage.migration_target(item, "nvme", aliases, set(), set()))
+
+    def test_physical_plan_token_changes_when_the_reviewed_device_changes(self):
+        item = {"path": "/dev/nvme0n1", "type": "disk", "ro": False}
+        chosen = {"device": item["path"], "disk_sequence": 42, "write_available": False}
+        with tempfile.TemporaryDirectory() as work, patch.object(storage, "STATE", Path(work)), \
+                patch.object(storage, "sd_source", return_value=("/dev/mmcblk0", "/dev/mmcblk0p1", "/dev/mmcblk0p2")), \
+                patch.object(storage, "block", side_effect=lambda value: value), \
+                patch.object(storage, "run", return_value='{"blockdevices": [{"path": "/dev/nvme0n1", "type": "disk", "ro": false}]}'), \
+                patch.object(storage, "migration_target", return_value=chosen):
+            (Path(work) / "setup-complete").touch()
+            token = storage.migration_plan(item["path"])["plan_token"]
+            self.assertEqual(storage.migration_plan(item["path"], token)["plan_token"], token)
+            chosen["disk_sequence"] += 1
+            with self.assertRaisesRegex(ValueError, "changed since planning"):
+                storage.migration_plan(item["path"], token)
+            self.assertNotIn("plan_token", storage.migration_plan())
+
     def test_device_roles_and_dependencies(self):
         tree = {"name": "ambient-test", "type": "disk", "tran": "usb", "children": [
             {"name": "ambient-test-p1", "type": "part", "mountpoints": ["/", "/.snapshots"]},

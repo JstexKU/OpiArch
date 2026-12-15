@@ -12,6 +12,8 @@ try:
     args = sys.argv[1:]
     if args == ["--enable-timer"] and "PKEXEC_UID" not in os.environ:
         rtc.enable_timer()
+    elif args == ["--restore-clock-floor"] and "PKEXEC_UID" not in os.environ:
+        print("OPIARCH_RESULT " + json.dumps({"floor_applied": rtc.restore_floor()}))
     elif args in ([], ["--automatic"]):
         print("OPIARCH_RESULT " + json.dumps(rtc.sync(automatic=bool(args))))
     else:

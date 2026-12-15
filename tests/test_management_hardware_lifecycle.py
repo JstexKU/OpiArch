@@ -65,12 +65,30 @@ class HardwareLifecycle(unittest.TestCase):
                 self.assertEqual(error.exception.reason, reason)
                 command.assert_not_called()
 
+    def test_clock_floor_and_fresh_ntp_marker(self):
+        with patch.object(rtc.os, "geteuid", return_value=0), \
+                patch.object(rtc, "saved_epoch", return_value=1_800_000_000), \
+                patch.object(rtc.time, "time", side_effect=[1_500_000_000, 1_800_000_000]), \
+                patch.object(rtc.time, "clock_settime") as set_time:
+            self.assertTrue(rtc.restore_floor())
+            self.assertFalse(rtc.restore_floor())
+            set_time.assert_called_once_with(rtc.time.CLOCK_REALTIME, 1_800_000_000)
+        with tempfile.TemporaryDirectory() as directory:
+            marker = Path(directory) / "synchronized"
+            marker.touch()
+            os.utime(marker, (1_800_000_000, 1_800_000_000))
+            with patch.object(rtc, "SYNC_MARKER", marker):
+                self.assertEqual(rtc.fresh_ntp_epoch(1_800_000_030), 1_800_000_000)
+                self.assertIsNone(rtc.fresh_ntp_epoch(1_900_000_000))
+
     def test_rtc_rechecks_hardware_after_writing(self):
         for observed in (1, 1_800_000_000):
             with patch.object(snapshots, "lock", side_effect=nullcontext), patch.object(rtc.os, "geteuid", return_value=0), \
                  patch.object(rtc, "find_rtc", return_value=(Path("/sys/rtc-fixture"), Path("/dev/rtc7"))), \
                  patch.object(rtc, "reading", side_effect=[1, observed, observed]), patch.object(rtc, "saved_epoch", return_value=0), \
                  patch.object(rtc, "clock_source", return_value={"NTPSynchronized": "yes", "LocalRTC": "no"}), \
+                 patch.object(rtc, "fresh_ntp_epoch", return_value=1_800_000_000), \
+                 patch.object(snapshots, "save"), \
                  patch.object(rtc.time, "time", return_value=1_800_000_000), patch.object(rtc, "tool") as command:
                 if observed == 1:
                     with self.assertRaises(Error) as error:

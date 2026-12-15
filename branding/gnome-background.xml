@@ -17,4 +17,76 @@
     <filename>/usr/share/backgrounds/opiarch/touch-landscape.svg</filename>
     <options>zoom</options>
   </wallpaper>
+  <wallpaper deleted="false">
+    <name>OpiArch · Abstract</name>
+    <name xml:lang="ru">OpiArch · Абстракция</name>
+    <filename>/usr/share/backgrounds/opiarch/collection/abstract.webp</filename>
+    <options>zoom</options>
+  </wallpaper>
+  <wallpaper deleted="false">
+    <name>OpiArch · Sea</name>
+    <name xml:lang="ru">OpiArch · Море</name>
+    <filename>/usr/share/backgrounds/opiarch/collection/sea.webp</filename>
+    <options>zoom</options>
+  </wallpaper>
+  <wallpaper deleted="false">
+    <name>OpiArch · Beach</name>
+    <name xml:lang="ru">OpiArch · Пляж</name>
+    <filename>/usr/share/backgrounds/opiarch/collection/beach.webp</filename>
+    <options>zoom</options>
+  </wallpaper>
+  <wallpaper deleted="false">
+    <name>OpiArch · Mountains</name>
+    <name xml:lang="ru">OpiArch · Горы</name>
+    <filename>/usr/share/backgrounds/opiarch/collection/mountains.webp</filename>
+    <options>zoom</options>
+  </wallpaper>
+  <wallpaper deleted="false">
+    <name>OpiArch · Forest</name>
+    <name xml:lang="ru">OpiArch · Лес</name>
+    <filename>/usr/share/backgrounds/opiarch/collection/forest.webp</filename>
+    <options>zoom</options>
+  </wallpaper>
+  <wallpaper deleted="false">
+    <name>OpiArch · Forest and Mountains</name>
+    <name xml:lang="ru">OpiArch · Лес и горы</name>
+    <filename>/usr/share/backgrounds/opiarch/collection/forest-and-mountains.webp</filename>
+    <options>zoom</options>
+  </wallpaper>
+  <wallpaper deleted="false">
+    <name>OpiArch · Desert</name>
+    <name xml:lang="ru">OpiArch · Пустыня</name>
+    <filename>/usr/share/backgrounds/opiarch/collection/desert.webp</filename>
+    <options>zoom</options>
+  </wallpaper>
+  <wallpaper deleted="false">
+    <name>OpiArch · Space</name>
+    <name xml:lang="ru">OpiArch · Космос</name>
+    <filename>/usr/share/backgrounds/opiarch/collection/space.webp</filename>
+    <options>zoom</options>
+  </wallpaper>
+  <wallpaper deleted="false">
+    <name>OpiArch · Lake</name>
+    <name xml:lang="ru">OpiArch · Озеро</name>
+    <filename>/usr/share/backgrounds/opiarch/collection/lake.webp</filename>
+    <options>zoom</options>
+  </wallpaper>
+  <wallpaper deleted="false">
+    <name>OpiArch · Sunset</name>
+    <name xml:lang="ru">OpiArch · Закат</name>
+    <filename>/usr/share/backgrounds/opiarch/collection/sunset.webp</filename>
+    <options>zoom</options>
+  </wallpaper>
+  <wallpaper deleted="false">
+    <name>OpiArch · Sunset on Water</name>
+    <name xml:lang="ru">OpiArch · Закат на воде</name>
+    <filename>/usr/share/backgrounds/opiarch/collection/sunset-on-water.webp</filename>
+    <options>zoom</options>
+  </wallpaper>
+  <wallpaper deleted="false">
+    <name>OpiArch · Anime Girl</name>
+    <name xml:lang="ru">OpiArch · Аниме-девочка</name>
+    <filename>/usr/share/backgrounds/opiarch/collection/anime-girl.webp</filename>
+    <options>zoom</options>
+  </wallpaper>
 </wallpapers>

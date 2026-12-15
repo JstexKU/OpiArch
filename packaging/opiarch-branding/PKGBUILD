@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 pkgname=opiarch-branding
 pkgver=0.1.0
-pkgrel=8
+pkgrel=10
 pkgdesc='OpiArch integrated visual identity'
 arch=('any')
 url='https://github.com/JstexKU/OpiArch'
@@ -51,5 +51,9 @@ package() {
     install -Dm644 plymouth/indicator.png "$pkgdir/usr/share/plymouth/themes/opiarch/indicator.png"
     for file in wallpapers/*.svg; do
         install -Dm644 "$file" "$pkgdir/usr/share/backgrounds/opiarch/${file##*/}"
+    done
+    install -Dm644 wallpapers/collection/catalog.json "$pkgdir/usr/share/backgrounds/opiarch/collection/catalog.json"
+    for file in wallpapers/collection/*.webp wallpapers/collection/previews/*.webp; do
+        install -Dm644 "$file" "$pkgdir/usr/share/backgrounds/opiarch/${file#wallpapers/}"
     done
 }

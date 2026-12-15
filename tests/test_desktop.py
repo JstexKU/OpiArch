@@ -17,6 +17,12 @@ class DesktopTests(unittest.TestCase):
         self.profiles = json.loads((root / "desktop/profiles.json").read_text())
         self.manifest = json.loads((root / "profiles/base/packages.json").read_text())
 
+    def test_current_and_legacy_manifests_do_not_require_the_stock_kernel(self):
+        self.assertNotIn("linux-aarch64", self.manifest["required"])
+        self.assertIn("linux-opiarch", desktop.mandatory_packages(self.manifest))
+        legacy = self.manifest | {"required": self.manifest["required"] + ["linux-aarch64"]}
+        self.assertEqual(desktop.mandatory_packages(legacy), desktop.mandatory_packages(self.manifest))
+
     def test_profiles(self):
         for name in self.profiles:
             result = desktop.profile_plan(self.profiles, self.manifest, name, ["console"])

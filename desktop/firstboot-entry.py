@@ -114,6 +114,14 @@ def main():
                 if not wizard.select_language():
                     return
                 configure(base, desktop, wizard=wizard)
+    except desktop.Error as exc:
+        language = "ru" if os.environ.get("LANG", "").startswith("ru") else "en"
+        detail = (exc.detail or {}).get(language, exc.reason or exc.code)
+        resume = ("Войдите как администратор и запустите sudo opiarch-firstboot configure."
+                  if language == "ru" else
+                  "Log in as administrator and run sudo opiarch-firstboot configure.")
+        print(f"{detail} {resume}", file=sys.stderr)
+        raise SystemExit(1) from None
     except (OSError, ValueError, KeyError, subprocess.CalledProcessError,
             EOFError, KeyboardInterrupt) as exc:
         print(f"Setup stopped: {exc}. Retry or choose the preinstalled profile without extra groups.", file=sys.stderr)

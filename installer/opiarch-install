@@ -5,5 +5,5 @@ set -euo pipefail
 case "${1:-}" in
     plan) shift; exec /usr/bin/opiarch-storage plan "$@" ;;
     migrate) echo "Migration writes are disabled until physical target/recovery acceptance." >&2; exit 2 ;;
-    *) echo "Usage: opiarch-install plan [--target /dev/DEVICE]" >&2; exit 2 ;;
+    *) echo "Usage: opiarch-install plan [--target /dev/disk/by-id/ID [--recheck-token TOKEN]]" >&2; exit 2 ;;
 esac

@@ -77,6 +77,12 @@ def atomic(path, value, mode=0o600):
             os.unlink(temp)
 
 
+def mandatory_packages(manifest):
+    local = manifest["local"]
+    return [name for name in manifest["required"]
+            if name != "linux-aarch64" or "linux-opiarch" not in local] + local
+
+
 def profile_plan(profiles, manifest, profile, groups):
     if profile not in profiles or not set(groups) <= manifest["groups"].keys():
         raise ValueError("unknown profile or package group")
@@ -257,7 +263,7 @@ def apply_profile(result, *, allow_install=False, noninteractive=False):
         if not installed(result["packages"]):
             raise transactions.failure("DEPENDENCIES", "OPERATION_FAILED") if transactions else ValueError("incomplete package installation")
     manifest = read(MANIFEST)
-    if not installed(manifest["required"] + manifest["local"]):
+    if not installed(mandatory_packages(manifest)):
         raise transactions.failure("SYSTEM_PACKAGES") if transactions else ValueError("mandatory system packages missing")
     saved_profile = read(SELECTED)["profile"] if SELECTED.is_file() else None
     changed = saved_profile != result["profile"]

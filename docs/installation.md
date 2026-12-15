@@ -124,6 +124,12 @@ Check `sudo test -f /var/lib/opiarch/sd-expanded && echo "SD expanded"` and `sud
 
 ## 5. Network, SSH and desktop
 
+### Headless setup
+
+On Linux or in WSL with the boot volume mounted, run `bash scripts/prepare-ssh-bootstrap.sh /path/to/OPIARCH_BOOT` before first boot. The helper prompts twice and writes only a SHA-512 crypt hash. Eject the card, boot on a trusted local network, and obtain the address from the router. Verify the SSH host key through a trusted channel. Connect with `ssh -t root@BOARD_IP` to create the administrator, then reconnect under that account. Use `sudo opiarch-firstboot configure` to continue interrupted setup. The shared bootstrap uses its existing separate opt-in.
+
+The RTC service responds to a recent timesyncd synchronization marker. The verified timestamp can advance the clock at the next offline boot. An offline floor is approximate and does not establish current network synchronization.
+
 Use `ip -br addr` or the router's DHCP table to identify the test board address. From Linux or Windows PowerShell use the OpenSSH client: `ssh YOUR_ADMIN@BOARD_IP`. Replace both placeholders; verify the host key independently using the local console before accepting it (`ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` on the board). If the key changes after reflashing, verify the new key; never disable host-key checking. Test password-protected sudo using `sudo -v`; root SSH should be refused. For first qualification keep Internet access disabled and do not install extra packages. Wi-Fi can be configured locally with NetworkManager's `nmtui` if available, or through Phosh, when needed; never publish credentials.
 
 Touch: select Phosh at GDM login, test keyboard, touchscreen, display, audio and Control Center. GNOME session components are installed as Phosh dependencies; Phosh remains the default. Base stays in CLI. Profiles and presets:
@@ -136,7 +142,7 @@ opiarch-desktop status
 
 Server = CLI, Tablet = Phosh, Desktop = Xfce. Plasma/GNOME/Xfce are experimental optional profiles; selecting one may require additional packages. For the first run avoid installations. Later, on an approved test system with resolved security gates and working signed upstream repositories, the explicit `--install` option permits a full signed upgrade with selected packages. Do not use partial upgrades or bypass signature checks.
 
-On Touch, test console fallback using `sudo opiarch-desktop apply --profile cli --confirm`, then reboot. Restore Phosh using `sudo opiarch-desktop apply --profile phosh --confirm` and reboot again. These commands apply already-installed profiles and do not start a package download. If graphical login fails, try local tty or SSH and return to CLI. Record cold boot and the stock-kernel fallback from the actual boot menu; do not assume the stock kernel supports NVMe.
+On Touch, test console fallback using `sudo opiarch-desktop apply --profile cli --confirm`, then reboot. Restore Phosh using `sudo opiarch-desktop apply --profile phosh --confirm` and reboot again. These commands apply already-installed profiles and do not start a package download. If graphical login fails, try local tty or SSH and return to CLI. Record cold boot and the OpiArch diagnostic entry from the boot menu. Verify NVMe boot separately.
 
 ## 6. Choose where to keep the configured system
 
@@ -148,6 +154,8 @@ opiarch-boot status
 opiarch-boot check --medium spi
 sudo opiarch-install plan
 ```
+
+For one explicitly selected device, use the stable path from `by_id` with `opiarch-install plan --target /dev/disk/by-id/ID`. Repeat with `--recheck-token TOKEN` to verify that the disk sequence, identity and partition layout still match. This operation reads device metadata and leaves the disk untouched.
 
 The plan lists eligible unmounted NVMe or eMMC targets with size and medium. A target name is not proof of boot compatibility. After identifying the exact device, you may inspect one candidate with `sudo opiarch-install plan --target /dev/ACTUAL_TARGET` (replace placeholder). For eMMC, also use `opiarch-boot check --medium sd-emmc`. Never assume /dev/mmcblk0 is SD or /dev/nvme0n1 is a spare disk.
 

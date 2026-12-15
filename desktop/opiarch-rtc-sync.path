@@ -1,0 +1,9 @@
+[Unit]
+Description=Update the RK808 clock after time synchronization
+
+[Path]
+PathModified=/run/systemd/timesync/synchronized
+Unit=opiarch-rtc-sync.service
+
+[Install]
+WantedBy=multi-user.target

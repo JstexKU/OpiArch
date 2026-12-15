@@ -43,7 +43,12 @@ awk -v fp="$key" '$1=="[GNUPG:]" && $2=="VALIDSIG" && ($3==fp || $NF==fp) {ok=1}
 printf '%s\n' "$source_url" > "$out/rootfs-source.txt"
 (cd "$work"; sha256sum "$rootfs") > "$out/upstream-rootfs.sha256"
 docker import --platform linux/arm64 "$work/$rootfs" opiarch-base:ci
-python3 config/opiarch-config.py required > "$work/required.txt"
+# The historical rootfs build needs the stock kernel as a build fixture.
+# Installed OpiArch systems require only the separately supplied OpiArch kernel.
+{
+    python3 config/opiarch-config.py required
+    printf '%s\n' linux-aarch64
+} > "$work/required.txt"
 # Only signed repository dependencies in the network-connected stage.
 docker run --name opiarch-base-deps --platform linux/arm64 \
   --mount "type=bind,src=$work/required.txt,dst=/required.txt,readonly" \

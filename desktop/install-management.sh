@@ -27,7 +27,7 @@ install -Dm644 "$layer/opiarch-performance.service" "$root/usr/lib/systemd/syste
 install -Dm644 "$layer/50-opiarch-performance.preset" "$root/usr/lib/systemd/system-preset/50-opiarch-performance.preset"
 install -Dm644 "$layer/96-opiarch-performance.hook" "$root/usr/share/libalpm/hooks/96-opiarch-performance.hook"
 install -Dm755 "$layer/sync-rtc" "$root/usr/lib/opiarch/sync-rtc"
-for unit in opiarch-rtc-sync.service opiarch-rtc-sync.timer; do
+for unit in opiarch-rtc-sync.service opiarch-rtc-sync.timer opiarch-rtc-sync.path opiarch-clock-floor.service; do
     install -Dm644 "$layer/$unit" "$root/usr/lib/systemd/system/$unit"
 done
 install -Dm644 "$layer/97-opiarch-rtc-sync.hook" "$root/usr/share/libalpm/hooks/97-opiarch-rtc-sync.hook"

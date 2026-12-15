@@ -3,6 +3,8 @@
 """Guarded SD expansion and read-only migration planning."""
 import argparse
 import fcntl
+import hashlib
+import hmac
 import json
 import os
 from pathlib import Path
@@ -12,6 +14,7 @@ import subprocess
 import sys
 
 STATE = Path("/var/lib/opiarch")
+BLOCK_SYSFS = Path("/sys/class/block")
 MARKER = Path("/usr/share/opiarch/sd-layout-v1")
 LINUX = "0FC63DAF-8483-4772-8E79-3D69D8477DE4"
 FAT = "EBD0A0A2-B9E5-4433-87C0-68B6B72699C7"
@@ -137,16 +140,57 @@ def expand():
         return result
 
 
-def migration_plan(target=None):
+def migration_target(item, medium, aliases, swap, btrfs_members):
+    path = item["path"]
+    if item["type"] != "disk" or item["ro"] or not aliases or not item.get("serial"):
+        return None
+
+    def walk(node):
+        yield node
+        for child in node.get("children", []):
+            yield from walk(child)
+
+    devices = list(walk(item))
+    for node in devices:
+        name = Path(node["path"]).name
+        sysfs = BLOCK_SYSFS / name
+        if (any(node.get("mountpoints") or []) or node["type"] not in {"disk", "part"}
+                or node["path"] in swap or name in btrfs_members
+                or any((sysfs / "holders").iterdir())):
+            return None
+
+    identity = (BLOCK_SYSFS / Path(path).name / "diskseq").read_text().strip()
+    if not identity.isdecimal():
+        raise ValueError("kernel disk sequence unavailable")
+    return {"device": path, "by_id": sorted(aliases), "major_minor": item["maj:min"],
+            "disk_sequence": int(identity), "medium": medium, "bytes": item["size"],
+            "model": item.get("model"), "serial": item["serial"], "partition_table": item.get("pttype"),
+            "partitions": [{key: node.get(key) for key in ("path", "maj:min", "size", "partuuid", "fstype")}
+                           for node in devices if node["type"] == "part"],
+            "boot_path_verified": False, "write_available": False}
+
+
+def migration_plan(target=None, token=None):
     disk, boot, root = sd_source()
     if not (STATE / "setup-complete").is_file():
         raise ValueError("complete first-boot setup before migration")
-    data = json.loads(run("lsblk", "-J", "-b", "-o",
-                          "PATH,TYPE,SIZE,RO,MOUNTPOINTS,PKNAME,TRAN,RM,MODEL,SERIAL"))
+    if token and not target:
+        raise ValueError("explicit target required to recheck a plan")
+    if target is not None:
+        target = block(target)
+    data = json.loads(run("lsblk", "--tree", "-J", "-b", "-o",
+                          "PATH,TYPE,SIZE,RO,MOUNTPOINTS,MODEL,SERIAL,MAJ:MIN,PTTYPE,PARTUUID,FSTYPE"))
+    by_id = {}
+    for alias in Path("/dev/disk/by-id").glob("*"):
+        if alias.is_symlink():
+            by_id.setdefault(str(alias.resolve()), []).append(str(alias))
+    swap = {str(Path(line.split()[0]).resolve()) for line in
+            Path("/proc/swaps").read_text().splitlines()[1:] if line.split()}
+    btrfs_members = {entry.name for entry in Path("/sys/fs/btrfs").glob("*/devices/*")}
     candidates = []
     for item in data["blockdevices"]:
         path = item["path"]
-        if item["type"] != "disk" or path == disk or item["ro"]:
+        if item["type"] != "disk" or path == disk or item["ro"] or target and path != target:
             continue
         if re.fullmatch(r"/dev/nvme\d+n\d+", path):
             medium = "nvme"
@@ -157,23 +201,20 @@ def migration_plan(target=None):
             medium = "emmc"
         else:
             continue
-        # Reject any mounted descendant or active dm/raid holder.
-        def busy(node):
-            return bool(any(node.get("mountpoints") or []) or
-                        node["type"] not in {"disk", "part"} or
-                        any(busy(child) for child in node.get("children", [])))
-        if busy(item):
-            continue
-        candidates.append({"device": path, "medium": medium, "bytes": item["size"],
-                           "model": item.get("model"), "serial": item.get("serial"),
-                           "boot_path_verified": False, "write_available": False})
-    if target is not None:
-        candidates = [c for c in candidates if c["device"] == target]
-        if not candidates:
-            raise ValueError("target not eligible; no writes permitted")
-    return {"source": disk, "root": root, "boot": boot, "targets": candidates,
-            "status": "read-only plan; actual target writes blocked until boot/recovery acceptance",
-            "policy": "offline/quiesced source, new UUIDs, preserve accounts and settings, retain SD"}
+        candidate = migration_target(item, medium, by_id.get(path, []), swap, btrfs_members)
+        if candidate is not None:
+            candidates.append(candidate)
+    if target is not None and len(candidates) != 1:
+        raise ValueError("target not eligible; no writes permitted")
+    result = {"source": disk, "root": root, "boot": boot, "targets": candidates,
+              "status": "read-only plan; physical writes unavailable",
+              "policy": "offline/quiesced source, new UUIDs, preserve accounts and settings, retain SD"}
+    if target:
+        reviewed = hashlib.sha256(json.dumps(result, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+        if token and not hmac.compare_digest(token, reviewed):
+            raise ValueError("migration target or layout changed since planning")
+        result["plan_token"] = reviewed
+    return result
 
 
 def main():
@@ -182,9 +223,10 @@ def main():
     sub.add_parser("expand")
     p = sub.add_parser("plan")
     p.add_argument("--target")
+    p.add_argument("--recheck-token")
     args = parser.parse_args()
     try:
-        result = expand() if args.action == "expand" else migration_plan(args.target)
+        result = expand() if args.action == "expand" else migration_plan(args.target, args.recheck_token)
         print(json.dumps(result, indent=2))
     except (OSError, ValueError, KeyError, subprocess.CalledProcessError) as exc:
         print(f"Storage operation stopped: {exc}", file=sys.stderr)

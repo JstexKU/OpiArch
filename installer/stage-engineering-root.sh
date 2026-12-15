@@ -207,6 +207,12 @@ CHROOT
 # The builder supplies the fresh partition UUIDs after installation.
 : > "$root/etc/fstab"
 install -Dm644 installer/image-layout.py "$root/usr/lib/opiarch/image-layout.py"
+# The historic image carries this entry point as an unowned image overlay.
+if chroot "$root" /usr/bin/pacman -Qqo /usr/bin/opiarch-firstboot >/dev/null 2>&1; then
+    echo "Unexpected package ownership for the first-boot image overlay" >&2
+    exit 1
+fi
+install -Dm755 desktop/firstboot-entry.py "$root/usr/bin/opiarch-firstboot"
 install -Dm755 scripts/opiarch-radio-evidence.sh "$root/usr/bin/opiarch-radio-evidence"
 if [[ -x "$root/usr/bin/dconf" ]]; then
     chroot "$root" /usr/bin/dconf update
