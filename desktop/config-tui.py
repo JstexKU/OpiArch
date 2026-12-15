@@ -168,7 +168,7 @@ class Center:
                   json.dumps(result, ensure_ascii=False, indent=2))
 
     def live_migration(self):
-        title = self.tr("Migrate installed system to NVMe", "Перенести установленную систему на NVMe")
+        title = self.tr("Migrate installed system to NVMe or eMMC", "Перенести установленную систему на NVMe или eMMC")
         found = self.management("storage", "live-plan")
         choices = [(item["by_id"][0], f'{item["model"] or "NVMe"} · {item["bytes"]} B · {item["by_id"][0]}')
                    for item in found["targets"]]
@@ -187,8 +187,8 @@ class Center:
                 self.ui.message("Physical migration is closed pending independent review and owner approval.",
                                 "Физический перенос закрыт до независимого ревью и решения владельца.")
                 return
-            if not self.ui.confirm(self.tr("Erase this NVMe and migrate the installed system?",
-                                           "Удалить данные на этом NVMe и перенести установленную систему?")):
+            if not self.ui.confirm(self.tr("Erase this device and migrate the installed system?",
+                                           "Удалить данные на этом накопителе и перенести установленную систему?")):
                 return
             stages = {
                 "source_capture": ("Capturing the microSD source", "Подготовка снимка microSD"),
@@ -298,7 +298,9 @@ class Center:
     def wireless_manager(self):
         title = self.tr("Wi-Fi & Bluetooth", "Wi-Fi и Bluetooth")
         status = self.management("wireless", "status")
-        choices = [("status", self.tr("Diagnostics", "Диагностика"))]
+        choices = [("status", self.tr("Diagnostics", "Диагностика")),
+                   ("catalog", self.tr("Search configured firmware repositories",
+                                       "Искать прошивки в подключённых репозиториях"))]
         if status["local_available"]:
             choices.append(("install", self.tr("Install or reinstall a signed local package",
                                                "Установить или переустановить локальный пакет с подписью")))
@@ -307,10 +309,21 @@ class Center:
         action = self.ui.choose(title, choices)
         if not action:
             return
-        if action == "status":
-            self.view(title, json.dumps(status, ensure_ascii=False, indent=2))
-            return
         args = ["--action", action]
+        if action in {"status", "catalog"}:
+            data = status if action == "status" else self.management("wireless", "catalog")
+            self.view(title, json.dumps(data, ensure_ascii=False, indent=2))
+            if action == "status" or not status["board_compatible"]:
+                return
+            choices = [(row["repository"], row["repository"] + " · " + row["version"])
+                       for row in data["candidates"] if row["package"] == "opiarch-firmware-ap6256"]
+            if not choices:
+                return
+            repository = self.ui.choose(self.tr("Review signed firmware from repository",
+                                                "Проверить подписанный пакет из репозитория"), choices)
+            if not repository:
+                return
+            args = ["--action", "install", "--source", repository]
         if action == "install":
             path = self.ui.dialog("--inputbox", self.tr("Path to .pkg.tar.zst with matching .sig beside it",
                                                        "Путь к .pkg.tar.zst с подписью .sig рядом"), "0", "0")
@@ -677,8 +690,8 @@ class Center:
             if key:
                 actions.extend(item for item in old[key] if item[0] not in move.get(key, set()))
             if module == "storage":
-                actions.append(("live-migration", self.tr("Migrate installed system to NVMe",
-                                                           "Перенести установленную систему на NVMe")))
+                actions.append(("live-migration", self.tr("Migrate installed system to NVMe or eMMC",
+                                                           "Перенести установленную систему на NVMe или eMMC")))
                 actions.append(("prepare-storage-image", self.tr("Prepare storage image", "Подготовить образ накопителя")))
             if module == "snapshots":
                 actions.append(("recovery-points", self.tr("Manage recovery points", "Управление точками восстановления")))

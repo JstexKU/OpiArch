@@ -142,6 +142,7 @@ if [[ "$mode" == configured ]]; then
 else
     test ! -e "$st/@/var/lib/opiarch/setup-complete"
     test ! -e "$sb/opiarch-bootstrap.hash"
+    test ! -e "$sb/opiarch-bootstrap.pub"
     test ! -e "$sb/opiarch-bootstrap.allow-shared"
 fi
 boot_used=$(du --apparent-size --bytes --summarize "$sb" | cut -f1)

@@ -48,3 +48,7 @@ See [Management](management.md#embedded-recovery-and-wireless-firmware) for on-d
 ## Live migration candidate
 
 Use the [live migration guide](management.md#live-microsd-to-nvme-candidate) to review the source capture, target and boot options. Physical write approval and on-board boot qualification are pending.
+
+## OPI-031
+
+Review the [candidate update procedure](touch-update.md#updating-the-opi-031-candidate) to update an existing microSD installation. SPI authorization and physical storage qualification remain separate.

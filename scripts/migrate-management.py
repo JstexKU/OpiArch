@@ -364,6 +364,7 @@ def main():
     sub = parser.add_subparsers(dest="action", required=True)
     migrate = sub.add_parser("install")
     migrate.add_argument("packages", nargs="+", type=Path)
+    migrate.add_argument("--snapshot-before", action="store_true")
     migrate.add_argument("--archive-modified", action="append", default=[], metavar="USR_RELATIVE_PATH")
     private = sub.add_parser("firmware-private")
     private.add_argument("archive", type=Path)
@@ -397,6 +398,21 @@ def main():
                 else:
                     if len(args.packages) not in (2, 3):
                         fail("Provide the two management packages and optionally the branding update")
+                    if args.snapshot_before:
+                        # The distribution helper uses the same lock as this migration.
+                        # Hold the real Pacman exclusion during creation of the recovery point.
+                        sys.path.insert(0, "/usr/lib/opiarch")
+                        try:
+                            from management import snapshots
+                            from management.core import Error as SnapshotError
+                            with snapshots.pacman_idle():
+                                point = snapshots.create(snapshots.store(create=True), snapshots.layout(),
+                                                         "manual", "Before OpiArch candidate update")
+                        except (ImportError, OSError, ValueError, RuntimeError) as error:
+                            fail(f"Recovery point failed: {error}")
+                        except SnapshotError as error:
+                            fail(f"Recovery point failed: {error}")
+                        print(f"Btrfs recovery point: {point['id']}")
                     snapshot = install(root, pacman, directory, args.packages, expected, set(args.archive_modified))
                 print("Verified package versions and file ownership")
                 if snapshot:

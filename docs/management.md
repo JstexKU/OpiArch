@@ -368,3 +368,20 @@ until it has been staged again. To return to the original system, select the
 original SD entry. Shut down the NVMe system before starting the SD copy or
 running either copy elsewhere, as system and SSH identities are preserved.
 Autonomous boot depends on independently verified compatible SPI U-Boot.
+
+## OPI-031 candidate
+
+Appearance decodes WebP previews explicitly. OpiArch Violet offers
+independently reversible Foot and Starship templates based on the owner's
+palette. The firmware catalog displays configured repository metadata.
+For AP6256, use the verified signed local package or review the same package
+in a configured HTTPS repository. For example, use
+`opiarchctl wireless plan --action install --source REPO`, then use
+`wireless apply` with the same arguments plus `--confirm TOKEN --polkit`.
+The applied package must match the pinned payload hashes and pass both the
+detached signature check and Pacman's trusted-signature policy. The Broadcom
+meta-candidate does not establish Orange Pi calibration compatibility.
+
+Control Center can review an SPI candidate and create a private, double-read
+backup. Writes remain governed by signed authorization. eMMC migration
+uses the user area and verifies the loader readback. On-board eMMC boot is pending.

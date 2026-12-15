@@ -41,7 +41,9 @@ def clock_status():
     except OSError:
         last_known = None
     boolean = {"yes": True, "no": False}
-    return {"system_time": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+    now = time.time()
+    return {"system_time": time.strftime("%Y-%m-%dT%H:%M:%S%z", time.localtime(now)),
+            "utc_time": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now)),
             "rtc_detected": any(Path("/sys/class/rtc").glob("rtc*")),
             "rtc_time": values.get("RTCTimeUSec") or None, "rtc_local": boolean.get(values.get("LocalRTC")),
             "ntp_enabled": boolean.get(values.get("NTP")), "ntp_synchronized": boolean.get(values.get("NTPSynchronized")),

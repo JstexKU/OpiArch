@@ -269,3 +269,11 @@ See [Management](management.md#embedded-recovery-and-wireless-firmware) for on-d
 ## Live migration candidate
 
 Use the [live migration guide](management.md#live-microsd-to-nvme-candidate) to review the source capture, target and boot options. Physical write approval and on-board boot qualification are pending.
+
+### Headless setup with a public key
+
+Before first boot, copy a single OpenSSH Ed25519 public key to the boot
+volume as `opiarch-bootstrap.pub`. Use one provisioning mode. Boot with
+Ethernet, verify the host key and connect with
+`ssh -t -i ~/.ssh/id_ed25519 root@BOARD_IP`. Root key access is restricted
+to administrator creation. Reconnect under the new account to finish Setup.

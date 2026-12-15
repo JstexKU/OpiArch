@@ -217,6 +217,23 @@ def checklist_values(values, answer):
     return [values[i - 1] for i in dict.fromkeys(indices)]
 
 
+def apply_violet_for_administrator(name):
+    command = ["/usr/bin/runuser", "-u", name, "--", "/usr/bin/env", "-i",
+               "HOME=/home/" + name, "PATH=/usr/bin:/bin", "/usr/bin/opiarchctl", "--json", "appearance"]
+    for component in ("foot", "starship"):
+        args = ["--setting", "violet", "--value", "install-" + component]
+        planned = subprocess.run([*command, "plan", *args], capture_output=True, text=True, timeout=15)
+        plan = json.loads(planned.stdout)
+        if planned.returncode or not plan["ok"]:
+            return False
+        applied = subprocess.run([*command, "apply", *args, "--confirm", plan["data"]["plan_token"]],
+                                 capture_output=True, text=True, timeout=15)
+        if applied.returncode:
+            return False
+    return True
+
+
+
 class Wizard:
     def __init__(self, title='OpiArch Setup'):
         self.ru = False
@@ -488,6 +505,16 @@ class Wizard:
                     base.atomic(base.COMPLETE, json.dumps({"administrator": name, "profile": state["profile"],
                         "groups": state["groups"], "hostname": state["host"], "locale": state["locale"],
                         "timezone": state["zone"], "keymap": state["keymap"]}) + "\n")
+                    if Path("/usr/share/opiarch/violet/foot.ini").is_file() and self.confirm(self.tr(
+                            "Apply the optional OpiArch Violet Foot and Starship profiles?",
+                            "Применить необязательные профили OpiArch Violet для Foot и Starship?")):
+                        try:
+                            styled = apply_violet_for_administrator(name)
+                        except (OSError, ValueError, KeyError, subprocess.SubprocessError):
+                            styled = False
+                        if not styled:
+                            print(self.tr("Review OpiArch Violet in Control Center after login.",
+                                          "Проверьте OpiArch Violet в Центре управления после входа."), flush=True)
                     if self.confirm(self.tr("OpiArch is ready. Reboot now?", "OpiArch готова. Перезагрузить сейчас?")):
                         subprocess.run(["/usr/bin/systemctl", "reboot"], check=True)
                     return

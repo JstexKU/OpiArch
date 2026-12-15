@@ -89,4 +89,12 @@
     <defaults><allow_any>no</allow_any><allow_inactive>no</allow_inactive><allow_active>auth_admin</allow_active></defaults>
     <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/opiarch/manage-wireless</annotate>
   </action>
+  <action id="org.opiarch.spi.backup">
+    <description>Make a verified SPI readback backup</description>
+    <description xml:lang="ru">Создать проверенную резервную копию SPI</description>
+    <message>Administrator authentication is required to read SPI into private storage</message>
+    <message xml:lang="ru">Для копирования SPI в закрытый каталог нужна авторизация администратора</message>
+    <defaults><allow_any>no</allow_any><allow_inactive>no</allow_inactive><allow_active>auth_admin</allow_active></defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/opiarch/manage-spi-backup</annotate>
+  </action>
 </policyconfig>

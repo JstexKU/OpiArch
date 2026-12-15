@@ -82,7 +82,18 @@ def hostname(value):
     return value.lower()
 
 
-def ssh_config(bootstrap):
+def bootstrap_key(line):
+    fields = line.strip().split(maxsplit=2)
+    if len(fields) < 2 or fields[0] != "ssh-ed25519" or not re.fullmatch(r"[A-Za-z0-9+/]{68}", fields[1]):
+        raise ValueError("use a single OpenSSH Ed25519 public key")
+    import base64
+    decoded = base64.b64decode(fields[1], validate=True)
+    if not decoded.startswith(b"\x00\x00\x00\x0bssh-ed25519\x00\x00\x00\x20") or len(decoded) != 51:
+        raise ValueError("invalid Ed25519 public key")
+    return " ".join(fields[:2]) + "\n"
+
+
+def ssh_config(bootstrap, key_only=False):
     common = """Port 22
 UsePAM yes
 PasswordAuthentication yes
@@ -95,24 +106,25 @@ MaxStartups 3:50:6
 X11Forwarding no
 """
     if bootstrap:
-        return common + """PermitRootLogin yes
+        policy = "prohibit-password" if key_only else "yes"
+        return common + f"""PermitRootLogin {policy}
 DisableForwarding yes
 PermitTunnel no
 AllowAgentForwarding no
 Match User root
     ForceCommand /usr/bin/opiarch-firstboot ssh
     PermitTTY yes
-"""
+""" + (f"    AuthorizedKeysFile {STATE / 'bootstrap-authorized-key'}\n" if key_only else "")
     return common + """PermitRootLogin no
 Subsystem sftp internal-sftp
 """
 
 
-def configure_ssh(bootstrap):
+def configure_ssh(bootstrap, key_only=False):
     # No Include or accepted client env in the bootstrap configuration.
     # Validate the candidate before replacing the active configuration.
     path = SSH_CONFIG.with_name(".opiarch-sshd-config")
-    atomic(path, ssh_config(bootstrap), 0o600)
+    atomic(path, ssh_config(bootstrap, key_only), 0o600)
     try:
         run("/usr/bin/sshd", "-t", "-f", str(path))
         os.replace(path, SSH_CONFIG)
@@ -136,13 +148,21 @@ def prepare():
             # Do not overwrite administrator-customized SSH config after setup.
             if not COMPLETE.exists():
                 configure_ssh(False)
+            (STATE / "bootstrap-authorized-key").unlink(missing_ok=True)
             return
         shared = BOOT / "opiarch-bootstrap.allow-shared"
         hashed = BOOT / "opiarch-bootstrap.hash"
+        key = BOOT / "opiarch-bootstrap.pub"
         if not ARMED.exists():
-            if shared.exists() and hashed.exists():
+            if sum(path.exists() for path in (shared, hashed, key)) > 1:
                 raise ValueError("choose only one bootstrap provisioning mode")
-            if hashed.exists():
+            if key.exists():
+                if key.is_symlink() or not key.is_file() or key.stat().st_size > 1024:
+                    raise ValueError("invalid bootstrap public key file")
+                atomic(STATE / "bootstrap-authorized-key", bootstrap_key(key.read_text()))
+                atomic(ARMED, "key\n")
+                key.unlink()
+            elif hashed.exists():
                 value = hashed.read_text().strip()
                 # Only precomputed SHA512-crypt or yescrypt hashes; no plaintext.
                 if not re.fullmatch(r"\$(?:6|y)\$[./A-Za-z0-9$=,]{20,250}", value):
@@ -158,7 +178,10 @@ def prepare():
                 run("chpasswd", input="root:opiarch\n")
         # A crash after ARMED but before chpasswd fails closed; console resumes.
         # Do not recreate or reset a bootstrap password on a later boot.
-        configure_ssh(ARMED.exists())
+        if ARMED.exists() and ARMED.read_text().strip() == "key":
+            configure_ssh(True, key_only=True)
+        else:
+            configure_ssh(ARMED.exists())
 
 
 def validate_password(secret):
@@ -224,6 +247,7 @@ def create_admin(*, continue_local=False, ask_name=None, ask_password=None):
         atomic(ADMIN, name + "\n")
         run("usermod", "-p", "!", "root")
         configure_ssh(False)
+        (STATE / "bootstrap-authorized-key").unlink(missing_ok=True)
         PENDING.unlink(missing_ok=True)
         reload_ssh()
         if continue_local:

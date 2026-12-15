@@ -126,3 +126,28 @@ WPA2-AES-only, свежий профиль на microSD и на эталоне N
 на каждой системе. Снимите `opiarch-radio-evidence` до и после попытки,
 сопоставьте живой FDT, runtime PM SDIO и параметры профиля. Результат
 смешанного WPA2/WPA3 проверяется отдельно после чистого A/B.
+
+## Обновление кандидата OPI-031
+
+Кандидат с Management 0.1.0-20 и Control Center 0.1.0-16 можно обновить без
+перезаписи microSD. CI выдаёт комплект `opi-031-owner-update-*` с пакетами,
+манифестом и SHA256. Распакуйте его на компьютере владельца, сверив хеш
+артефакта на GitHub. Используйте уже доверенный ключ владельца.
+
+```bash
+sha256sum -c SHA256SUMS
+bash scripts/sign-touch-update.sh . "$FPR"
+```
+
+Перенесите подписанный комплект на Orange Pi и из его каталога выполните:
+
+```bash
+sha256sum -c SHA256SUMS
+sudo /usr/bin/python -I scripts/migrate-management.py install --snapshot-before \
+  ./opiarch-management-0.1.0-21-any.pkg.tar.zst \
+  ./opiarch-control-center-0.1.0-17-any.pkg.tar.zst
+pacman -Q opiarch-management opiarch-control-center opiarch-branding
+```
+
+Закройте и снова запустите Control Center. Branding и установленный частный
+AP6256 сохраняются. Ядро, DTB и U-Boot остаются принятых версий.

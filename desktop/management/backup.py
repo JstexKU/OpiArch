@@ -282,7 +282,7 @@ def boot_files(location):
         for name in sorted(names):
             p = folder / name
             if name in {"extlinux.opiarch.previous", "extlinux.before-edid",
-                        "opiarch-bootstrap.hash", "opiarch-bootstrap.allow-shared"}:
+                        "opiarch-bootstrap.hash", "opiarch-bootstrap.pub", "opiarch-bootstrap.allow-shared"}:
                 continue
             if p.is_symlink() or not p.is_file():
                 fail("BACKUP_WORKSPACE")

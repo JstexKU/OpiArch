@@ -39,7 +39,12 @@ jobs:
             ':(exclude)docs/control-center.md' ':(exclude)docs/control-center.ru.md' \
             ':(exclude)docs/management.md' ':(exclude)docs/management.ru.md' \
             ':(exclude)docs/nvme-acceptance.md' ':(exclude)docs/nvme-acceptance.ru.md' \
-            ':(exclude)docs/physical-acceptance.md' ':(exclude)docs/physical-acceptance.ru.md'
+            ':(exclude)docs/physical-acceptance.md' ':(exclude)docs/physical-acceptance.ru.md' \
+            ':(exclude)desktop/setup-tui.py' ':(exclude)scripts/migrate-management.py' ':(exclude)installer/migrate-offline-image.sh' \
+            ':(exclude)config/opiarch-firstboot.py' ':(exclude)config/violet/**' \
+            ':(exclude)desktop/manage-spi-backup' ':(exclude)desktop/management/spi_manager.py' \
+            ':(exclude)desktop/management/system.py' ':(exclude)desktop/management/appearance.py' ':(exclude)desktop/management/violet.py' \
+            ':(exclude)desktop/management/backup.py' ':(exclude)docs/touch-update.md' ':(exclude)docs/touch-update.ru.md'
           python3 tests/test_alpha_kernel_policy.py
           jq -e '.gates|all(.==false)' installer/alpha-freeze.json
           pins=release/alpha-final-candidate-pins.json
@@ -62,19 +67,21 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends makepkg pacman-package-manager fakeroot zstd librsvg2-bin libarchive-tools python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 gir1.2-nm-1.0 xvfb xauth dbus btrfs-progs dosfstools gdisk rsync acl attr
           sudo unshare --mount --propagation private env GITHUB_ACTIONS=true OPIARCH_TEST_LIVE_MIGRATION=1 python3 tests/test_live_migration.py -v
-          for suite in test_desktop test_firstboot test_setup_tui test_management_hardware_lifecycle test_storage_installer test_management_snapshots test_wireless_firmware test_live_migration; do
+          for suite in test_desktop test_firstboot test_setup_tui test_management_hardware_lifecycle test_storage_installer test_management_snapshots test_wireless_firmware test_live_migration test_opi031; do
             python3 "tests/$suite.py"
           done
           GTK_A11Y=none xvfb-run -a dbus-run-session -- python3 tests/test_control_center_recovery.py
           sudo unshare --mount --propagation private env OPIARCH_TEST_BTRFS=1 python3 tests/test_management_snapshots.py -v
           sudo unshare --mount --propagation private env GITHUB_ACTIONS=true bash installer/test-managed-storage.sh
           sudo unshare --mount --propagation private env GITHUB_ACTIONS=true bash installer/test-managed-storage.sh --legacy-kernel
+          GTK_A11Y=none xvfb-run -a dbus-run-session -- python3 tests/test_wallpaper_gallery.py
           python3 tests/test_branding.py
           python3 branding/wallpapers/check-collection.py
           work=$(mktemp -d)
           cp /etc/makepkg.conf "$work/makepkg.conf"
           printf '\nPKGEXT=.pkg.tar.zst\n' >> "$work/makepkg.conf"
           bash scripts/package-management.sh build "$work/built" "$work/makepkg.conf" both
+          bash scripts/build-touch-update.sh "$RUNNER_TEMP/opi031-owner-packages" "$work/built"
           # Preserve the accepted wallpaper and Branding package bytes.
           branding_id=16829402887
           branding_digest=7567045dd4bf1f59cbc1d2108ad3f0b8193e8f8efaf79b4494142f0917808a25
@@ -114,6 +121,12 @@ jobs:
             engineering-packages/
             desktop-package-resolution/
             accepted/
+          retention-days: 90
+          if-no-files-found: error
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: opi-031-owner-update-${{ github.sha }}
+          path: ${{ runner.temp }}/opi031-owner-packages/
           retention-days: 90
           if-no-files-found: error
   images:
@@ -158,8 +171,8 @@ jobs:
           sudo env GITHUB_ACTIONS=true OPIARCH_IMAGE_VISIBILITY=public OPIARCH_OFFICIAL_ALPHA=true \
             bash installer/build-sd-image.sh "$VARIANT" engineering 2>&1 | tee sd-logs/build.log
           sed -e 's/^opiarch-branding 0[.]1[.]0-8$/opiarch-branding 0.1.0-10/' \
-              -e 's/^opiarch-management 0[.]1[.]0-17$/opiarch-management 0.1.0-20/' \
-              -e 's/^opiarch-control-center 0[.]1[.]0-13$/opiarch-control-center 0.1.0-16/' \
+              -e 's/^opiarch-management 0[.]1[.]0-17$/opiarch-management 0.1.0-21/' \
+              -e 's/^opiarch-control-center 0[.]1[.]0-13$/opiarch-control-center 0.1.0-17/' \
               "accepted/accepted-$VARIANT-packages.txt" > "$RUNNER_TEMP/expected-packages.txt"
           cmp "$RUNNER_TEMP/expected-packages.txt" sd-output/packages.txt
           cmp "accepted/accepted-$VARIANT-boot.sha256" sd-output/reused-boot.sha256

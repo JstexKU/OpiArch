@@ -64,3 +64,12 @@ attempt on each of the spare SD and known-good NVMe. Capture
 `opiarch-radio-evidence` before and after each attempt and compare the live FDT,
 SDIO runtime PM and connection profile. Test WPA2/WPA3 mixed mode separately
 after the controlled comparison.
+
+## Updating the OPI-031 candidate
+
+The `opi-031-owner-update-*` artifact updates the existing microSD installation.
+Verify its digest and `SHA256SUMS`, then use
+`bash scripts/sign-touch-update.sh . "$FPR"` with the existing trusted owner
+key. On the board, verify `SHA256SUMS` again, then run the updater with its recovery-point option
+`sudo /usr/bin/python -I scripts/migrate-management.py install --snapshot-before ./opiarch-management-0.1.0-21-any.pkg.tar.zst ./opiarch-control-center-0.1.0-17-any.pkg.tar.zst`.
+Restart Control Center. Existing Branding and installed private AP6256 stay in place.

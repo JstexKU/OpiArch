@@ -164,7 +164,8 @@ test ! -s "$root/etc/machine-id"
 test -z "$(find "$root/etc/ssh" -name 'ssh_host_*_key' -print)"
 for path in var/lib/opiarch/admin-ready var/lib/opiarch/setup-complete \
     var/lib/opiarch/bootstrap-attempted etc/pacman.d/gnupg \
-    boot/opiarch-bootstrap.hash boot/opiarch-bootstrap.allow-shared; do
+    boot/opiarch-bootstrap.hash boot/opiarch-bootstrap.pub boot/opiarch-bootstrap.allow-shared \
+    var/lib/opiarch/bootstrap-authorized-key; do
     test ! -e "$root/$path" && test ! -L "$root/$path"
 done
 test "$(cat "$root/usr/share/opiarch/default-desktop")" = "$( [[ "$variant" == base ]] && echo cli || echo phosh )"

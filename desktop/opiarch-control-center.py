@@ -11,7 +11,9 @@ import sys
 import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Adw, Gtk, Gio, GLib, GObject, Pango
+gi.require_version("Gdk", "4.0")
+gi.require_version("GdkPixbuf", "2.0")
+from gi.repository import Adw, Gdk, GdkPixbuf, Gtk, Gio, GLib, GObject, Pango
 
 PROFILES = ["cli", "phosh", "plasma", "gnome", "xfce"]
 BACKEND = "/usr/bin/opiarch-desktop"
@@ -41,12 +43,12 @@ RU = {
     "Image prepared.": "Образ подготовлен.",
     "View last installation report": "Последний отчёт установки",
     "Export installation report": "Экспортировать отчёт установки",
-    "Migrate installed system to NVMe": "Перенести установленную систему на NVMe",
-    "Review NVMe migration": "Проверить план переноса на NVMe",
-    "No eligible NVMe target was found.": "Подходящий NVMe не обнаружен.",
+    "Migrate installed system to NVMe or eMMC": "Перенести установленную систему на NVMe или eMMC",
+    "Review storage migration": "Проверить план переноса",
+    "No eligible NVMe or eMMC target was found.": "Подходящий NVMe или eMMC не обнаружен.",
     "Review the target. Its contents will be erased after approval.": "Проверьте цель. После подтверждения её содержимое будет удалено.",
     "Physical migration is closed pending independent review and owner approval.": "Физический перенос закрыт до независимого ревью и решения владельца.",
-    "Erase this NVMe and migrate the installed system?": "Удалить данные на этом NVMe и перенести установленную систему?",
+    "Erase this device and migrate the installed system?": "Удалить данные на этом накопителе и перенести установленную систему?",
     "Capturing the microSD source…": "Подготовка согласованного снимка microSD…",
     "Partitioning reviewed target…": "Разметка проверенного накопителя…",
     "NVMe migration verified.": "Результат переноса на NVMe проверен.",
@@ -190,6 +192,15 @@ RU = {
     "Preview redacted report": "Предпросмотр отчёта без персональных данных",
     "Save report as JSON": "Сохранить отчёт в JSON", "Save report as text": "Сохранить отчёт в TXT",
     "Report saved.": "Отчёт сохранён.", "Select a local file": "Выберите локальный файл",
+    "Search configured firmware repositories": "Искать прошивки в подключённых репозиториях",
+    "No verified compatible repository package": "Нет пакета из репозитория с подтверждённой совместимостью",
+    "eMMC uses its user-area bootloader. The original microSD is preserved.": "eMMC использует загрузчик в пользовательской области. Исходная microSD сохраняется.",
+    "Apply OpiArch Violet": "Применить OpiArch Violet", "Restore previous appearance": "Вернуть прежнее оформление",
+    "Back up SPI": "Создать копию SPI", "Review SPI candidate": "Проверить кандидат для SPI",
+    "Read SPI into a private verified backup?": "Сохранить проверенную резервную копию SPI в закрытом каталоге?",
+    "Review signed firmware from repository": "Проверить подписанный пакет прошивки из репозитория",
+    "Wallpaper gallery": "Галерея обоев", "Preview unavailable": "Предпросмотр недоступен",
+    "Local time": "Местное время", "UTC time": "Время UTC",
     "Select wallpaper": "Выберите обои", "Custom wallpaper…": "Пользовательские обои…",
     "Set wallpaper": "Установить обои", "Enable login greeting": "Включить приветствие",
     "Disable login greeting": "Отключить приветствие", "Apply appearance setting?": "Применить настройку оформления?",
@@ -968,6 +979,17 @@ class App(Adw.Application):
             if capabilities.get("connection_editor", {}).get("available"):
                 self.module_button(page, "Saved Wi-Fi and Ethernet settings", self.open_network_editor)
             self.network_cards(page, data)
+        elif name == "bootloader":
+            targets = [row for row in (data.get("mtd") or []) if row.get("type") == "nor"]
+            if len(targets) == 1 and re.fullmatch(r"mtd[0-9]{1,4}", targets[0].get("device", "")):
+                device = targets[0]["device"]
+                def display_spi(result, error):
+                    self.notice(self.format_data(result) if result else error)
+                self.module_button(page, "Review SPI candidate", lambda: self.query(
+                    ["bootloader", "plan", "--device", device], display_spi))
+                self.module_button(page, "Back up SPI", lambda: self.prompt(
+                    "Back up SPI", "Read SPI into a private verified backup?",
+                    lambda: self.query(["bootloader", "backup", "--device", device, "--polkit"], display_spi)))
         elif name == "wireless":
             self.wireless_controls(page, data)
         elif name == "regional":
@@ -979,7 +1001,7 @@ class App(Adw.Application):
             button.set_sensitive(bool(clock.get("ntp_synchronized") and clock.get("rtc_utc") and
                                       clock.get("rtc_local") is False))
         elif name == "storage":
-            self.module_button(page, "Migrate installed system to NVMe", lambda: self.live_migration(page))
+            self.module_button(page, "Migrate installed system to NVMe or eMMC", lambda: self.live_migration(page))
             self.module_button(page, "View last NVMe migration report", lambda: self.query(
                 ["storage", "live-report", "--polkit"], self.show_install_report))
             self.module_button(page, "Prepare storage image", lambda: self.install_wizard(page))
@@ -1259,7 +1281,7 @@ class App(Adw.Application):
                 return
             targets = [(alias, item) for item in result["targets"] for alias in item["by_id"][:1]]
             if not targets:
-                self.notice(tr("No eligible NVMe target was found."))
+                self.notice(tr("No eligible NVMe or eMMC target was found."))
                 return
             picker = Gtk.DropDown.new_from_strings([
                 f'{item.get("model") or "NVMe"} · {self.bytes_label(item["bytes"])} · {alias}'
@@ -1273,6 +1295,8 @@ class App(Adw.Application):
                         self.notice(err)
                         return
                     summary = self.format_data(plan["targets"][0]) + "\n\n" + tr(
+                        "eMMC uses its user-area bootloader. The original microSD is preserved."
+                        if plan["targets"][0]["medium"] == "emmc" else
                         "The SD menu keeps the original default. Autonomous NVMe boot requires compatible SPI U-Boot.")
                     if not plan["write_gate_open"]:
                         self.notice(summary + "\n\n" + tr(
@@ -1295,11 +1319,11 @@ class App(Adw.Application):
                         self.query(["storage", "live-apply", "--device", alias, "--confirm",
                                     plan["plan_token"], "--polkit"], done)
 
-                    self.prompt("Erase this NVMe and migrate the installed system?", summary, apply)
+                    self.prompt("Erase this device and migrate the installed system?", summary, apply)
 
                 self.query(["storage", "live-plan", "--device", alias], reviewed)
 
-            self.prompt("Review NVMe migration", "Review the target. Its contents will be erased after approval.",
+            self.prompt("Review storage migration", "Review the target. Its contents will be erased after approval.",
                         selected, picker)
 
         self.query(["storage", "live-plan"], found)
@@ -1630,12 +1654,14 @@ class App(Adw.Application):
             self.refresh_module("wireless")
             self.notice(tr("Restart to reload wireless firmware.") if result else error)
 
-        def review(action, path=None):
+        def review(action, path=None, source=None):
             if self.busy:
                 return
             args = ["--action", action]
             if path:
                 args.extend(["--path", path])
+            if source:
+                args.extend(["--source", source])
 
             def confirm(plan, error):
                 if not plan:
@@ -1652,6 +1678,21 @@ class App(Adw.Application):
 
             self.query(["wireless", "plan", *args], confirm)
 
+        def searched(result, error):
+            if result is None:
+                self.notice(error)
+                return
+            choices = [item["repository"] for item in result["candidates"]
+                       if item["package"] == "opiarch-firmware-ap6256"]
+            if not choices or not data.get("board_compatible"):
+                self.notice(tr("No verified compatible repository package") + "\n" + self.format_data(result))
+                return
+            picker = Gtk.DropDown.new_from_strings(choices)
+            self.prompt("Review signed firmware from repository", self.format_data(result),
+                        lambda: review("install", source=choices[picker.get_selected()]), picker)
+
+        self.module_button(page, "Search configured firmware repositories",
+                           lambda: self.query(["wireless", "catalog"], searched))
         if data.get("local_available"):
             page.append(self.label(tr("Select a trusted .pkg.tar.zst with its matching .sig beside it.")))
             self.module_button(page, "Install or reinstall local firmware",
@@ -1703,23 +1744,57 @@ class App(Adw.Application):
                   for name, path in data.get("wallpapers", {}).items()}
         assets.update(self.wallpaper_collection())
         if assets:
+            gallery = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.SINGLE, min_children_per_line=1,
+                                  max_children_per_line=3, homogeneous=True, row_spacing=8, column_spacing=8,
+                                  activate_on_single_click=False)
+            page.append(Gtk.Label(label=tr("Wallpaper gallery"), xalign=0))
             names = list(assets)
-            model = Gtk.StringList.new([assets[name][0] for name in names])
-            select = Gtk.DropDown(model=model)
-            preview = Gtk.Picture.new_for_filename(assets[names[0]][1])
-            preview.set_can_shrink(True)
-            preview.set_size_request(-1, 150)
-            select.connect("notify::selected", lambda *_: preview.set_filename(assets[names[select.get_selected()]][1]))
-            page.append(select)
-            page.append(preview)
+            active = ((data.get("wallpaper") or {}).get("picture-uri") or "").strip("'\"")
+            selected = None
+            for index, name in enumerate(names):
+                title, path = assets[name]
+                tile = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+                picture = Gtk.Picture(content_fit=Gtk.ContentFit.CONTAIN, can_shrink=True)
+                picture.set_size_request(108, 72)
+                try:
+                    if Path(path).suffix.lower() == ".svg":
+                        icon = GdkPixbuf.Pixbuf.new_from_file_at_scale(path, 480, 270, True)
+                        texture = Gdk.Texture.new_for_pixbuf(icon)
+                    else:
+                        texture = Gdk.Texture.new_from_file(Gio.File.new_for_path(path))
+                    picture.set_paintable(texture)
+                except GLib.Error:
+                    picture.set_alternative_text(tr("Preview unavailable"))
+                tile.append(picture)
+                label = Gtk.Label(label=title, wrap=True, xalign=0.5)
+                tile.append(label)
+                gallery.append(tile)
+                candidate = Path(name) if name.startswith("/") else Path(path)
+                if candidate.is_absolute() and candidate.as_uri() == active:
+                    selected = index
+            page.append(gallery)
+            if selected is not None:
+                gallery.select_child(gallery.get_child_at_index(selected))
             if available:
-                button = Gtk.Button(label=tr("Set wallpaper"))
-                button.connect("clicked", lambda *_: self.change_appearance("wallpaper", names[select.get_selected()]))
+                button = Gtk.Button(label=tr("Set wallpaper"), sensitive=selected is not None)
+                gallery.connect("selected-children-changed",
+                                lambda *_: button.set_sensitive(bool(gallery.get_selected_children())))
+                def apply_selection(*_):
+                    selection = gallery.get_selected_children()
+                    if selection:
+                        self.change_appearance("wallpaper", names[selection[0].get_index()])
+                button.connect("clicked", apply_selection)
                 page.append(button)
         if available:
             button = Gtk.Button(label=tr("Custom wallpaper…"))
             button.connect("clicked", lambda *_: self.select_file(False,
                            lambda path: self.change_appearance("wallpaper", path)))
+            page.append(button)
+        for name, enabled in data.get("violet_components", {}).items():
+            title = tr("Restore previous appearance" if enabled else "Apply OpiArch Violet")
+            button = Gtk.Button(label=f"{title} · {name}")
+            button.connect("clicked", lambda _, n=name, restore=enabled:
+                           self.change_appearance("violet", ("restore-" if restore else "install-") + n))
             page.append(button)
         if capabilities.get("greeting", {}).get("available"):
             enabled = data["local_greeting_enabled"]

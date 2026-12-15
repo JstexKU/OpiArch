@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from pathlib import Path
 import os
 
-from . import appearance, backup, boot_edid, connectivity, desktop, installer, devices, diagnostics, display, edid, live_install, media, monitor_config, packages, performance, regional, repository, rtc, snapshots, system, wireless
+from . import appearance, backup, boot_edid, connectivity, desktop, installer, devices, diagnostics, display, edid, live_install, media, monitor_config, packages, performance, regional, repository, rtc, snapshots, spi_manager, system, wireless
 from .core import Error, SCHEMA_VERSION, VERSION, localized
 
 
@@ -21,7 +21,7 @@ SEARCH = {
     "bootloader": ("U-Boot SPI NOR firmware recovery", "прошивка загрузчик восстановление"),
     "appearance": ("wallpaper theme greeting Fastfetch font", "обои тема приветствие шрифт"),
     "diagnostics": ("redacted report export TXT JSON", "обезличенный отчёт диагностика экспорт"),
-    "regional": ("hostname locale language timezone keyboard keymap", "имя устройства локаль язык часовой пояс раскладка"),
+    "regional": ("language date time RTC clock NTP timezone hostname locale keyboard", "язык дата время RTC часы NTP часовой пояс имя устройства локаль раскладка"),
     "about": ("license version API Git commit upstream documentation", "лицензия версия коммит документация"),
 }
 
@@ -87,9 +87,9 @@ MODULES = {mod.id: mod for mod in (
     Module("network", "Network and connectivity", "Сеть и подключения", devices.network,
            extra=(("scan", "read-only"), ("plan-bluetooth", "read-only"), ("apply-bluetooth", "root"))),
     Module("wireless", "Wi-Fi & Bluetooth", "Wi-Fi и Bluetooth", wireless.status,
-           extra=(("plan", "read-only"), ("apply", "admin"))),
+           extra=(("catalog", "read-only"), ("plan", "read-only"), ("apply", "admin"))),
     Module("bootloader", "Bootloader and firmware", "Загрузчик и микропрограммы", devices.bootloader,
-           ("/usr/bin/opiarch-boot",)),
+           ("/usr/bin/opiarch-boot",), (("plan", "read-only"), ("backup", "admin"))),
     Module("appearance", "Appearance", "Персонализация", appearance.status,
            extra=(("plan", "read-only"), ("apply", "user"), ("display", "read-only"),
                   ("plan-touch", "read-only"), ("apply-touch", "user"), ("plan-display", "read-only"),
@@ -97,7 +97,7 @@ MODULES = {mod.id: mod for mod in (
                   ("inspect-edid", "read-only"), ("export-edid", "user"), ("import-edid", "user"), ("plan-boot-edid", "admin"), ("apply-boot-edid", "admin"))),
     Module("diagnostics", "Diagnostics", "Диагностика", diagnostics.report,
            extra=(("report", "read-only"), ("export", "user"))),
-    Module("regional", "Regional settings", "Региональные настройки", system.regional,
+    Module("regional", "Language, date and time", "Язык, дата и время", system.regional,
            extra=(("plan", "read-only"), ("apply", "root"), ("sync-rtc", "admin"))),
     Module("about", "About OpiArch", "Об OpiArch", about),
 )}
@@ -150,6 +150,8 @@ def dispatch(module, action, options):
         return live_install.request(action, **options)
     if module == "snapshots":
         return snapshots.request(action, **options)
+    if module == "bootloader":
+        return spi_manager.request(action, **options)
     if module == "wireless":
         return wireless.request(action, **options)
     if module == "performance":

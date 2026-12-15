@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 
+from . import violet
 from .core import Error, digest, localized, require_token, text, tool, unavailable
 
 ASSETS = Path("/usr/share/backgrounds/opiarch")
@@ -50,6 +51,8 @@ def status():
                            optional=True) if graphic else None,
         "cursor_size": tool("gsettings", "get", "org.gnome.desktop.interface", "cursor-size",
                             optional=True) if graphic else None, "fastfetch_installed": Path("/usr/bin/fastfetch").is_file(),
+        "violet_components": {name: (config() / ("violet-" + name + ".json")).is_file()
+                              for name in violet.COMPONENTS} if os.geteuid() != 0 and violet.ASSETS.is_dir() else {},
         "local_greeting_enabled": not (config() / "quiet-login").exists() if os.geteuid() != 0 else None,
         "console_current": [line for line in (text("/etc/vconsole.conf") or "").splitlines()
                             if line.startswith("FONT=")],
@@ -77,6 +80,9 @@ def plan(setting, value):
         if value not in ("on", "off"):
             raise Error("INVALID_ARGUMENT")
         current = "off" if (config() / "quiet-login").exists() else "on"
+    elif setting == "violet":
+        _path, _journal, saved, proposed = violet.state(config(), value)
+        current, value = violet.checksum(saved), violet.checksum(proposed)
     elif setting == "wallpaper":
         if not supported_session():
             raise Error("UNSUPPORTED")
@@ -120,6 +126,9 @@ def apply(setting, value, token):
             else:
                 flag.unlink(missing_ok=True)
             verified = flag.exists() == (value == "off")
+        elif setting == "violet":
+            violet.apply(folder, value)
+            verified = True
         else:
             uri = json.dumps(planned["proposed"])
             # GSettings prints quoted strings in GVariant notation.

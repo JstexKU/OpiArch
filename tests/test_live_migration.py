@@ -176,6 +176,26 @@ class LiveMigration(unittest.TestCase):
             self.assertIn("root=UUID=" + report["root_uuid"], actual_menu)
             _, _, standalone = target.menu_for(actual_menu, root_id, boot_id, report["root_uuid"], report["boot_uuid"])
             self.assertNotIn(ready["sd_menu_entry"], standalone)
+            loader_dir = root / "usr/share/opiarch/uboot"
+            loader_dir.mkdir(parents=True)
+            loader = b"synthetic qualified-loader fixture"
+            (loader_dir / "u-boot-rockchip.bin").write_bytes(loader)
+            emmc = replace(loop("emmc-user-area", 2 * 1024**3), medium="emmc")
+
+            def verified_loader(*args, **kwargs):
+                if args[:2] == ("opiarch-boot", "check"):
+                    self.assertEqual(args[-2:], ("--medium", "sd-emmc"))
+                    return "fixture: qualification substituted"
+                return real_command(*args, **kwargs)
+
+            with patch.object(engine, "run", verified_loader):
+                (emmc_report, _), _ = execute(emmc)
+            self.assertEqual(emmc_report["medium"], "emmc")
+            with emmc.path.open("rb") as device:
+                device.seek(32768)
+                self.assertEqual(device.read(len(loader)), loader)
+            self.assertEqual((boot / "extlinux/extlinux.conf").read_text(), actual_menu)
+
 
 
 if __name__ == "__main__":

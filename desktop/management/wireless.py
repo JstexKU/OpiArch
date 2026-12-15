@@ -11,6 +11,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+from urllib.parse import urlsplit
 
 from . import devices, packages, snapshots
 from .core import Error, digest, json_tool, require_token, tool
@@ -100,6 +101,55 @@ def status():
             "bluetooth": radio("bluetooth", bluetooth, "hci_uart", (".hcd",)),
             "services": {name: devices.service(name) for name in ("NetworkManager.service", "bluetooth.service")},
             "local_available": board and MANIFEST.is_file(), "public_source_confirmed": False}
+
+
+def repository_catalog():
+    # Search only configured repositories, using their existing Pacman metadata.
+    # A repository entry is evidence of availability, not chip compatibility or
+    # a successful signature check of a package archive.
+    packages.policy()
+    repositories = packages.capture(packages.CONF, "--repo-list").split()
+    wanted = {NAME, "linux-firmware-broadcom"}
+    installed_versions = packages.inventory()
+    rows = []
+    for line in packages.capture(packages.PACMAN, "-Sl", "--", *repositories, timeout=30).splitlines():
+        fields = line.split(maxsplit=3)
+        if len(fields) < 3 or fields[0] not in repositories or fields[1] not in wanted:
+            continue
+        repo, name, version = fields[:3]
+        rows.append({"repository": repo, "package": name, "version": version,
+                     "installed_version": installed_versions.get(name),
+                     "requires_trusted_signature": True, "archive_verified": False,
+                     "compatible_confirmed": False})
+    return {"candidates": rows, "compatible_repository_package_verified": False}
+
+
+def repository_archive(repository):
+    if not isinstance(repository, str) or not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.+-]{0,80}", repository):
+        raise Error("INVALID_ARGUMENT")
+    packages.policy()
+    if repository not in packages.capture(packages.CONF, "--repo-list").split():
+        raise Error("INVALID_ARGUMENT")
+    source = packages.capture(packages.PACMAN, "-Sddp", "--print-format", "%l", "--",
+                              repository + "/" + NAME, timeout=30).strip()
+    url = urlsplit(source)
+    expected = NAME + r"-[a-zA-Z0-9._+:-]+-(any|aarch64)\.pkg\.tar\.zst"
+    if (url.scheme != "https" or not url.hostname or url.username or url.password or url.query or url.fragment or
+            not re.fullmatch(expected, url.path.rsplit("/", 1)[-1]) or any(char.isspace() for char in source)):
+        raise Error("INVALID_ARGUMENT")
+
+    def get(address, limit):
+        with tempfile.TemporaryFile() as output:
+            result = subprocess.run(["/usr/bin/curl", "--disable", "--fail", "--silent", "--show-error",
+                                     "--proto", "=https", "--max-time", "25", "--max-filesize", str(limit),
+                                     "--", address], stdin=subprocess.DEVNULL, stdout=output,
+                                    stderr=subprocess.DEVNULL, timeout=30, env=packages.ENV)
+            if result.returncode or not 1 <= output.tell() <= limit:
+                raise Error("OPERATION_FAILED")
+            output.seek(0)
+            return output.read(limit)
+
+    return get(source, LIMIT), get(source + ".sig", SIGNATURE_LIMIT)
 
 
 def caller_file(path, limit):
@@ -227,12 +277,20 @@ def apply(action, token, data=b"", signature=b""):
     return {"package": NAME, "installed_version": version, "requires_reboot": True}
 
 
-def request(operation, action, path=None, token=None, polkit=False):
-    if action == "install":
+def request(operation, action=None, path=None, token=None, polkit=False, source=None):
+    if operation == "catalog":
+        if action is not None or path is not None or source is not None or token is not None or polkit:
+            raise Error("INVALID_ARGUMENT")
+        return repository_catalog()
+    if not compatible():
+        raise Error("UNSUPPORTED")
+    if action == "install" and source is not None and path is None:
+        data, signature = repository_archive(source)
+    elif action == "install" and source is None:
         if not isinstance(path, str) or not path.endswith(".pkg.tar.zst"):
             raise Error("INVALID_ARGUMENT")
         data, signature = caller_file(path, LIMIT), caller_file(path + ".sig", SIGNATURE_LIMIT)
-    elif action == "remove" and path is None:
+    elif action == "remove" and path is None and source is None:
         data, signature = b"", b""
     else:
         raise Error("INVALID_ARGUMENT")

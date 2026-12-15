@@ -34,14 +34,14 @@ class PolicyTests(unittest.TestCase):
         for variant in ("base", "touch"):
             inventory = {name: {"version": version} for name, version in freeze["packages"].items()
                          if variant in catalog[name]["variants"]}
-            self.assertEqual(inventory["opiarch-management"]["version"], "0.1.0-20")
+            self.assertEqual(inventory["opiarch-management"]["version"], "0.1.0-21")
             evidence.verify_inventory(inventory, variant, freeze, catalog, "official-alpha")
             old = inventory | {"linux-aarch64": {"version": "7.3.8-1"}}
             evidence.verify_inventory(old, variant, freeze, catalog, "engineering")
             with self.assertRaisesRegex(ValueError, "Historical kernel"):
                 evidence.verify_inventory(old, variant, freeze, catalog, "official-alpha")
             with self.assertRaisesRegex(ValueError, "differs from freeze"):
-                evidence.verify_inventory(inventory | {"opiarch-management": {"version": "0.1.0-16"}},
+                evidence.verify_inventory(inventory | {"opiarch-management": {"version": "0.1.0-17"}},
                                           variant, freeze, catalog, "official-alpha")
 
     def test_final_delta(self):

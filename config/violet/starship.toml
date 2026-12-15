@@ -1,0 +1,18 @@
+palette = "opi_violet"
+
+[palettes.opi_violet]
+violet = "#b89cdb"
+lavender = "#d3b5f5"
+muted = "#a88bcc"
+white = "#ded5e7"
+pink = "#df8295"
+
+[directory]
+style = "bold violet"
+
+[git_branch]
+style = "lavender"
+
+[character]
+success_symbol = "[❯](violet)"
+error_symbol = "[❯](pink)"

@@ -46,11 +46,13 @@ def review(device=None, token=None):
         if token:
             raise Error("STALE_PLAN") from None
         raise installer.reason("INSTALL_LIVE_SOURCE") from None
-    data["targets"] = [entry for entry in data["targets"] if entry["medium"] == "nvme"]
+    data["targets"] = [entry for entry in data["targets"] if entry["medium"] in {"nvme", "emmc"}]
     if device and len(data["targets"]) != 1:
         raise Error("INVALID_ARGUMENT")
     return data | {"write_gate_open": PRODUCTION_WRITES,
-                   "boot_modes": ("sd-uboot-nvme-root", "compatible-spi-uboot-nvme", "original-microsd"),
+                   "boot_modes": (("emmc-user-area", "original-microsd")
+                                  if device and data["targets"][0]["medium"] == "emmc" else
+                                  ("sd-uboot-nvme-root", "compatible-spi-uboot-nvme", "original-microsd")),
                    "boot_modes_verified_on_board": False,
                    "source_capture": "read-only Btrfs snapshots with a write-checked home bracket"}
 
@@ -139,7 +141,7 @@ def execute(device, token):
                 raise Error("STALE_PLAN")
 
         item, = plan["targets"]
-        disk = engine.Disk(Path(device), Path(item["device"]), item["major_minor"], item["disk_sequence"], item["bytes"])
+        disk = engine.Disk(Path(device), Path(item["device"]), item["major_minor"], item["disk_sequence"], item["bytes"], item["medium"])
         source = engine.Source(s.ROOT, Path("/home"), Path("/var/log"), Path("/var/cache"), s.BOOT,
                                identity["root_uuid"], identity["boot_uuid"])
         # Private mounts disappear on process exit even if the worker is killed.
@@ -153,7 +155,12 @@ def execute(device, token):
                 try:
                     record, baseline = engine.execute(source, disk, work, progress, recheck)
                     progress("boot_configuration")
-                    boot = boot_entry(engine, s.BOOT, work / record.pop("boot_files"), record, baseline)
+                    staged_boot = work / record.pop("boot_files")
+                    if disk.medium == "nvme":
+                        boot = boot_entry(engine, s.BOOT, staged_boot, record, baseline)
+                    else:
+                        boot = {"primary_boot_partition": "eMMC user area", "physical_boot_verified": False}
+
                     final.update(destination=record, boot=boot, state="completed")
                 finally:
                     # Do not recurse into a mount left behind by a failed cleanup.

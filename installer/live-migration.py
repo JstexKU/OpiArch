@@ -64,6 +64,9 @@ def boot_files(boot):
         prefix = Path(root)
         dirs[:] = [name for name in dirs if prefix != boot or name not in {"opiarch-recovery", "opiarch-nvme"}]
         for name in dirs + names:
+            if prefix == boot and name in {"opiarch-bootstrap.hash", "opiarch-bootstrap.pub",
+                                           "opiarch-bootstrap.allow-shared"}:
+                raise ValueError("unconsumed SSH bootstrap credential on configured source")
             path = prefix / name
             info = path.lstat()
             if stat.S_ISDIR(info.st_mode):
@@ -201,8 +204,11 @@ class Disk:
     major_minor: str
     sequence: int
     size: int
+    medium: str = "nvme"
 
     def verify(self, fd):
+        if self.medium not in {"nvme", "emmc"}:
+            raise ValueError("unsupported migration medium")
         if (self.alias.resolve(strict=True) != self.path or devnum(fd) != self.major_minor or
                 number(fd, BLKGETDISKSEQ) != self.sequence or number(fd, BLKGETSIZE64) != self.size):
             raise ValueError("destination device identity changed")
@@ -307,6 +313,14 @@ def execute(source, disk, work, progress, recheck, *, rebuild=True):
                                           source.root_uuid, source.boot_uuid, str(uuid.uuid4()), "1234-ABCD")
         target.validate_fstab((tree / "@/etc/fstab").read_text(), old_fstab)
         verify_boot(target, tree, boot, (boot / "extlinux/extlinux.conf").read_text())
+        loader = None
+        if disk.medium == "emmc":
+            directory = tree / "@/usr/share/opiarch/uboot"
+            binary = directory / "u-boot-rockchip.bin"
+            if binary.is_symlink() or not binary.is_file() or not 1 <= binary.stat().st_size <= FIRST * 512 - 32768:
+                raise ValueError("invalid SD/eMMC loader")
+            run("opiarch-boot", "check", str(directory), "--medium", "sd-emmc")
+            loader = binary.read_bytes()
         progress("partitioning")
         recheck()
         row = block_options(disk)
@@ -322,7 +336,13 @@ def execute(source, disk, work, progress, recheck, *, rebuild=True):
                 "--change-name=1:OPIARCH_BOOT", f"--partition-guid=1:{ids[0]}",
                 f"--new=2:{start}:0", "--typecode=2:8300", "--change-name=2:OPIARCH_ROOT",
                 f"--partition-guid=2:{ids[1]}", target_ref, fds=(writer,))
+            if loader is not None:
+                disk.verify(writer)
+                if os.pwrite(writer, loader, 32768) != len(loader):
+                    raise ValueError("short eMMC user-area loader write")
             os.fsync(writer)
+            if loader is not None and os.pread(writer, len(loader), 32768) != loader:
+                raise ValueError("eMMC user-area loader readback mismatch")
             run("sgdisk", "--verify", target_ref, fds=(writer,))
         disk.verify(whole)
         run("blockdev", "--rereadpt", whole_ref, fds=(whole,))
@@ -353,7 +373,7 @@ def execute(source, disk, work, progress, recheck, *, rebuild=True):
             copy.copy_payload(tree, top, boot, fat, command=copy_command)
             clear_transaction_marker(tree, top)
             progress("boot_configuration")
-            record = target.finalize(top, fat, "nvme", source.root_uuid, source.boot_uuid)
+            record = target.finalize(top, fat, disk.medium, source.root_uuid, source.boot_uuid)
             if rebuild:
                 run("unshare", "--mount", "--pid", "--fork", "--kill-child=SIGKILL", "--net", "--propagation", "private",
                     "bash", str(HERE / "rebuild-migrated-initramfs.sh"), str(top / "@"), str(fat), timeout=600)
