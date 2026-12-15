@@ -21,7 +21,7 @@ jobs:
         run: |
           sudo python3 tests/test_opi032.py -v
           sudo unshare --mount --propagation private env GITHUB_ACTIONS=true OPIARCH_TEST_LIVE_MIGRATION=1 python3 tests/test_live_migration.py -v
-          for suite in test_storage_installer test_owner_approval test_opi031 test_wireless_firmware test_motd test_alpha_kernel_policy; do
+          for suite in test_firmware_provenance test_local_firmware_package test_storage_installer test_owner_approval test_opi031 test_wireless_firmware test_motd test_alpha_kernel_policy; do
             python3 "tests/$suite.py"
           done
           GTK_A11Y=none xvfb-run -a dbus-run-session -- python3 tests/test_wallpaper_gallery.py -v

@@ -140,3 +140,26 @@ archive first and the Touch archive as the final argument. The builder checks
 AP6256 before provisioning and rechecks the installed bytes. The local image
 build key is scoped to that image build. For an existing installation, use
 packages signed with its independently trusted owner key.
+
+## OPI-032-FINAL private Base and Touch with AP6256
+
+On the isolated native AArch64 builder, use the two ZIP archives identified in
+`installer/engineering-refresh-inputs.json`. Authenticate `gh` for the pinned
+GitHub build inputs. The fourth argument may be either the existing verified
+private Pacman package or a directory containing the four verified files.
+
+```bash
+OPIARCH_LOCAL_FINAL=true bash scripts/build-engineering-refresh-local.sh both \
+  /path/to/accepted-base.zip /private/opiarch-final \
+  /private/ap6256-package/opiarch-firmware-ap6256-0.1.d1d1061dc4275766-1-any.pkg.tar.zst \
+  /path/to/accepted-touch.zip
+```
+
+This applies the final kernel and package inventory policy and installs
+the package into both images before first boot. The builder checks the
+firmware hashes, Pacman conflicts and resulting package inventory. Keep
+the output private. For a separate local experiment,
+`python3 firmware/stage-rpi-candidates.py /private/rpi-candidates` stages
+only the alternate Wi-Fi binary and Bluetooth HCD and their upstream
+copyright files. The approved image builder still requires the working
+four-file manifest. Preserve the board-specific NVRAM during hardware tests.

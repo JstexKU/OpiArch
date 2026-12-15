@@ -170,7 +170,8 @@ chroot "$root" /usr/bin/python -I -B /run/opiarch-source/installer/check-enginee
 # First prove that the historical boot payload survived the regular refresh.
 (cd "$root"; sha256sum -c "$output/reused-boot.sha256")
 if [[ "$official" == true ]]; then
-    test "$visibility" = public
+    # Private builds passed the host/local-only guard above. Finalization
+    # applies the same kernel and package policy to both image variants.
     # Management installs its boot-mount guard during the preceding transaction.
     # The disposable staged root intentionally has no separate /boot filesystem.
     # Override only this hook in the private Pacman HookDir for stock removal;

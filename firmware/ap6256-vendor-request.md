@@ -26,3 +26,9 @@ OpiArch project
 https://github.com/JstexKU/OpiArch
 
 Before sending: the maintainer should verify the four SHA256 values on the actual board. If different, update the description and hashes; the table currently identifies public candidates, not verified on-device bytes. No contact submission has been made.
+
+## Routing for the three recipients
+
+- AMPAK, https://www.ampak.com.tw/contact-us — ask for the validated AP6256 production bundle, including the board NVRAM supplier and the grant for each listed SHA256.
+- Synaptics, https://www.synaptics.com/contact — ask the wireless IoT team to confirm whether the exact Wi-Fi binary and CLM may be shipped in public binary packages and disk images outside linux-firmware, and who can clear the exact Bluetooth HCD.
+- Orange Pi support, https://orangepi.net/contact.html — ask support to route to Xunlong engineering for the exact Orange Pi 3B v2.1 NVRAM, its copyright and license, and any OEM terms applicable to distributing the kit through OpiArch.
