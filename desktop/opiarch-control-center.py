@@ -26,6 +26,7 @@ RU = {
     "Storage migration verified.": "Перенос системы проверен.",
     "Target write started": "Запись на целевой накопитель началась",
     "Diagnostic": "Диагностика", "Failed phase": "Этап сбоя", "Report path": "Путь к отчёту",
+    "Change the microSD boot menu?": "Изменить меню загрузки microSD?",
     "Boot Manager": "Управление загрузкой",
     "Boot from microSD": "Загрузиться с microSD",
     "Boot from NVMe via microSD": "Загрузиться с NVMe через microSD",
@@ -1050,7 +1051,7 @@ class App(Adw.Application):
         elif name == "storage":
             self.module_button(page, "Boot Manager", lambda: self.query(
                 ["storage", "switch-status", "--polkit"],
-                lambda data, error: self.notice(error or self.format_data(data))))
+                lambda data, error: self.notice(error or data["summary"][self.language()])))
             for medium, title in (("sd", "Boot from microSD"), ("nvme", "Boot from NVMe via microSD")):
                 self.module_button(page, title, lambda target=medium: self.switch_boot(target))
             self.module_button(page, "Migrate installed system to NVMe or eMMC", lambda: self.live_migration(page))
@@ -1342,7 +1343,7 @@ class App(Adw.Application):
             if not plan:
                 self.notice(error)
                 return
-            self.prompt("Boot Manager", self.format_data(plan), lambda: self.query(
+            self.prompt("Change the microSD boot menu?", plan["summary"][self.language()], lambda: self.query(
                 ["storage", "switch-apply", *options, "--confirm", plan["plan_token"]], applied))
 
         self.query(["storage", "switch-plan", *options], review)

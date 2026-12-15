@@ -31,8 +31,12 @@ class Management(unittest.TestCase):
         self.assertEqual(envelope["schema_version"], 1)
         self.assertTrue(envelope["ok"])
         self.assertEqual(set(envelope["data"]["modules"][0]["name"]), {"en", "ru"})
-        self.assertEqual(len(envelope["data"]["modules"]), 13)
-        self.assertEqual(len({entry["id"] for entry in envelope["data"]["modules"]}), 13)
+        modules = {entry["id"]: entry for entry in envelope["data"]["modules"]}
+        self.assertEqual(len(modules), len(envelope["data"]["modules"]))
+        self.assertEqual(set(modules), {"system", "desktop", "updates", "performance", "storage", "snapshots",
+                                        "backup", "network", "wireless", "bootloader", "appearance",
+                                        "diagnostics", "regional", "about"})
+        self.assertEqual(modules["storage"]["operations"]["switch-plan"], "admin")
 
     def test_unsupported_spi_and_arbitrary_arguments(self):
         for args, code in [

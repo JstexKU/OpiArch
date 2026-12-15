@@ -2,6 +2,7 @@
 """OpiArch management for local terminals, SSH and JSON consumers."""
 import argparse
 import json
+import os
 import subprocess
 import sys
 
@@ -59,11 +60,17 @@ def main(argv=None):
             if args.keys() - allowed or (operation == "export" and not args.get("output")):
                 raise Error("INVALID_ARGUMENT")
         data = dispatch(module, operation, args)
+        if module == "storage" and operation.startswith("switch-"):
+            from .boot_manager import summary
+            data["summary"] = {lang: summary(data, lang) for lang in ("ru", "en")}
         if machine:
             print(json.dumps(response(module, operation, data=data), ensure_ascii=False))
         elif module == "diagnostics" and operation == "report" and "report" in data:
             print(data["report"], end="")
         else:
+            if module == "storage" and operation.startswith("switch-"):
+                lang = "ru" if (os.getenv("LANGUAGE") or os.getenv("LC_ALL") or os.getenv("LANG", "")).startswith("ru") else "en"
+                print(data.pop("summary")[lang])
             print(json.dumps(data, ensure_ascii=False, indent=2))
             if module == "storage" and sys.stdin.isatty() and isinstance(data, dict):
                 if operation == "live-apply" and data.get("next_boot"):
@@ -87,7 +94,6 @@ def main(argv=None):
     if machine:
         print(json.dumps(result, ensure_ascii=False))
     else:
-        import os
         lang = "ru" if (os.environ.get("LANGUAGE") or os.environ.get("LC_ALL") or
                         os.environ.get("LANG", "")).startswith("ru") else "en"
         print(f'{error.code}: {result["error"]["message"][lang]}', file=sys.stderr)

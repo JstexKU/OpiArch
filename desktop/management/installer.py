@@ -22,6 +22,17 @@ MIB = 1024**2
 NAME = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9._-]{0,80}\.img")
 PHASES = {"source_capture", "source_verification", "target_verification", "validation", "partitioning", "filesystems", "copying", "boot_configuration", "verification"}
 DETAILS = {
+    "BOOT_MOUNT": ("Temporary mount failed. Check the filesystem and mount options.",
+                   "Не удалось временно смонтировать раздел. Проверьте файловую систему и параметры монтирования."),
+    "BOOT_UNMOUNT": ("Could not unmount the temporary volume.", "Не удалось отключить временно смонтированный раздел."),
+    "BOOT_BUSY": ("The partition is in use. Unmount it first.", "Раздел занят. Сначала отключите его."),
+    "BOOT_UUID": ("A filesystem or partition UUID is missing, duplicated or mismatched.",
+                  "UUID файловой системы или раздела отсутствует, повторяется или не совпадает."),
+    "BOOT_FILE": ("A required file is missing, empty or unsafe.", "Обязательный файл отсутствует, пуст или небезопасен."),
+    "BOOT_CONFIG": ("Incompatible boot configuration or subvolume.", "Несовместимая загрузочная конфигурация или подтом."),
+    "BOOT_KERNEL": ("Kernel, modules or initramfs verification failed.", "Не прошла проверка ядра, модулей или initramfs."),
+    "BOOT_STALE": ("The boot plan expired or changed. Review a new plan.",
+                   "План загрузки устарел или изменился. Проверьте новый план."),
     "INSTALL_BOOT": ("Verify the SD selector, UUIDs, mounts, kernel and initramfs before switching.",
                      "Проверьте меню microSD, UUID, монтирования, ядро и initramfs перед переключением."),
     "INSTALL_LIVE_SOURCE": ("The current system is not a supported OpiArch microSD source.",

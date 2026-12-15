@@ -452,6 +452,10 @@ def authorize(argv, progress_sink=None, interactive=False, *, input_stream=None)
             snapshots.fail(last)
         if last in spi_manager.DETAILS:
             raise spi_manager.reason(last)
+        if argv[1:2] == [installer.HELPER] and last in installer.DETAILS and last.startswith("BOOT_"):
+            error = installer.reason(last, "STALE_PLAN" if last == "BOOT_STALE" else "PRECONDITION_FAILED")
+            error.data = result
+            raise error
         if last in installer.DETAILS:
             installer.fail(last)
         if last in boot_edid.DETAILS:

@@ -1,9 +1,9 @@
-# OPI-032-FINAL · приёмка Orange Pi 3B v2.1
+# OPI-032-FINAL-FIX1 · приёмка Orange Pi 3B v2.1
 
 ## Установленная Touch
 
 Нужны Branding 0.1.0-11 и доверенный ключ владельца. В распакованном
-opi032-final-owner-update сравните source_commit в build.json с SHA запуска.
+opi032-final-fix1-owner-update сравните source_commit в build.json с SHA запуска.
 На машине владельца проверьте файлы и подпишите оба пакета.
 
 ```bash
@@ -17,8 +17,8 @@ bash scripts/sign-touch-update.sh . "$FPR"
 
 ```bash
 sudo /usr/bin/python -I scripts/migrate-management.py install --snapshot-before \
-  ./opiarch-management-0.1.0-27-any.pkg.tar.zst \
-  ./opiarch-control-center-0.1.0-23-any.pkg.tar.zst
+  ./opiarch-management-0.1.0-28-any.pkg.tar.zst \
+  ./opiarch-control-center-0.1.0-24-any.pkg.tar.zst
 pacman -Q opiarch-management opiarch-control-center opiarch-branding
 sudo opiarchctl storage switch-status
 ```

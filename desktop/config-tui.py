@@ -214,13 +214,13 @@ class Center:
         title = self.tr("Boot Manager", "Управление загрузкой")
         if not medium:
             status = self.management("storage", "switch-status", *auth)
-            self.view(title, json.dumps(status, indent=2))
+            self.view(title, status["summary"]["ru" if self.ui.ru else "en"])
             medium = self.ui.choose(title, [("sd", "microSD"), ("nvme", "NVMe (microSD)")])
         if medium not in ("sd", "nvme"):
             return
         args = ["--medium", medium, *auth]
         plan = self.management("storage", "switch-plan", *args, timeout=None)
-        self.view(title, json.dumps(plan, indent=2))
+        self.view(title, plan["summary"]["ru" if self.ui.ru else "en"])
         if self.ui.confirm(self.tr("Change microSD boot menu?", "Изменить меню загрузки microSD?")):
             result = self.management("storage", "switch-apply", *args, "--confirm", plan["plan_token"], timeout=None)
             if result.get("requires_reboot"):

@@ -27,6 +27,24 @@ def safe_version(value, package=None):
     return None
 
 
+def boot_failure():
+    from .boot_manager import LAST_ERROR
+    from .installer import DETAILS
+    try:
+        record = json.loads(LAST_ERROR.read_text())
+        if (isinstance(record, dict) and record.get("operation") in ("switch-status", "switch-plan", "switch-apply")
+                and isinstance(record.get("stage"), str) and record["stage"].startswith("BOOT_")
+                and record["stage"] in DETAILS and type(record.get("time")) is int):
+            return {k: record[k] for k in ("operation", "stage", "time")} | {
+                "cause": record.get("cause") if record.get("cause") in (
+                    "unknown_parameter", "fsconfig", "modules", "initramfs", "kernel") else None,
+                "filesystem": record.get("filesystem") if record.get("filesystem") in ("vfat", "btrfs") else None,
+                "status": record.get("status") if type(record.get("status")) is int else None}
+    except (OSError, ValueError):
+        pass
+    return None
+
+
 def report():
     info = inventory(optional=True) or {}
     root = info.get("root", {})
@@ -40,7 +58,7 @@ def report():
         "packages": {name: safe_version(value, name) for name, value in pacman_packages().items()},
         "memory_bytes": {name: number(mem, name) for name in ("MemTotal", "MemAvailable", "SwapTotal", "SwapFree")},
         "root_free_bytes": number(root, "free_bytes"), "root_total_bytes": number(root, "total_bytes"),
-        "services": running,
+        "services": running, "last_boot_failure": boot_failure(),
     }
 
 

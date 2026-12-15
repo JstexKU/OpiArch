@@ -31,6 +31,8 @@ try:
 except Error as exc:
     if exc.data:
         print("OPIARCH_RESULT " + json.dumps(exc.data))
+        if operation.startswith("switch-") and exc.reason:
+            sys.exit("OPIARCH_ERROR " + exc.reason)
         sys.exit("OPIARCH_ERROR " + ("PACMAN_LOCK" if exc.reason == "PACMAN_LOCK" else exc.code))
     sys.exit("OPIARCH_ERROR " + (exc.reason or exc.code))
 except (OSError, ValueError, KeyError):

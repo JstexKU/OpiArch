@@ -17,6 +17,9 @@ layout = runpy.run_path(str(ROOT / "installer/image-layout.py"))
 hint = runpy.run_path(str(ROOT / "desktop/source-hint"))["source"]
 
 
+load_backend = live_install.load_backend
+
+
 class Menus(unittest.TestCase):
     def setUp(self):
         stack = ExitStack()
@@ -48,7 +51,9 @@ class Menus(unittest.TestCase):
         self.card = self.paths[self.sd["boot_uuid"]]
         self.disk = self.paths[self.nv["boot_uuid"]]
         self.config = self.card / b.CONFIG
-        self.record = self.nv | {"medium": "nvme"}
+        self.record = {"medium": "nvme", "root_uuid": self.nv["root_uuid"],
+                       "boot_uuid": self.nv["boot_uuid"].upper(), "physical_boot_verified": False,
+                       "boot_path": "compatible SPI U-Boot required"}
         s.save(self.paths[self.nv["root_uuid"]] / "var/lib/opiarch/migration.json", self.record)
         engine = Mock()
         engine.boot_files.return_value = ("baseline",)
@@ -111,14 +116,54 @@ class Menus(unittest.TestCase):
         plan = b.switch(self.disks, self.info, "nvme", None)
         before = self.config.read_text()
         self.config.write_text(before + "\n")
-        with self.assertRaises(Error):
+        with self.assertRaises(Error) as stale:
             b.switch(self.disks, self.info, "nvme", plan["plan_token"])
+        self.assertEqual((stale.exception.code, stale.exception.reason), ("STALE_PLAN", "BOOT_STALE"))
         self.assertEqual(self.config.read_text(), before + "\n")
         with self.assertRaises(Error):
             b.current(self.disks, self.nv, self.args)
         (self.paths[self.nv["root_uuid"]] / "etc/fstab").write_text("UUID=x /boot vfat defaults 0 2")
         with self.assertRaises(Error):
             self.change("nvme")
+
+    def test_fix3_kernel_and_initramfs(self):
+        target = load_backend("target_fix3", ROOT / "installer/migration-target.py")
+        live_install.load_backend.return_value = target
+        release = "7.3.8-opiarch-pciefix"
+        modules = self.paths[self.nv["root_uuid"]] / "usr/lib/modules" / release
+        modules.mkdir(parents=True)
+        (modules / "modules.dep").touch()
+        kernel = self.disk / "Image-opiarch-pciefix"
+        kernel.write_bytes(b"Linux version " + release.encode() + b" fixture")
+        with patch.object(target, "run", return_value="usr/lib/modules/" + release + "/kernel/test.ko"):
+            plan = b.switch(self.disks, self.info, "nvme", None)
+            self.assertEqual(plan["destination"], self.nv)
+            kernel.write_bytes(b"Linux version wrong fixture")
+            with self.assertRaises(Error) as failed:
+                self.change("nvme")
+            self.assertEqual(failed.exception.reason, "BOOT_KERNEL")
+
+    def test_fix3_and_diagnostics(self):
+        plan = b.switch(self.disks, self.info, "nvme", None)
+        for lang, title in (("ru", "Источник конфигурации загрузки"), ("en", "Boot configuration source")):
+            rendered = b.summary(plan, lang)
+            for value in (title, "microSD", "NVMe", self.nv["root_uuid"]):
+                self.assertIn(value, rendered)
+            self.assertNotIn(plan["plan_token"], rendered)
+        with patch.object(live_install.load_backend.return_value, "boot_release", side_effect=ValueError("ABI")):
+            with self.assertRaises(Error) as failed:
+                self.change("nvme")
+            self.assertEqual(failed.exception.reason, "BOOT_KERNEL")
+            self.assertIn("ABI", failed.exception.data["diagnostic"])
+        self.record["boot_uuid"] = "FFFF-FFFF"
+        s.save(self.paths[self.nv["root_uuid"]] / "var/lib/opiarch/migration.json", self.record)
+        with self.assertRaises(Error) as failed:
+            self.change("nvme")
+        self.assertEqual(failed.exception.reason, "BOOT_UUID")
+        self.config.unlink()
+        with self.assertRaises(Error) as failed:
+            self.change("nvme")
+        self.assertEqual(failed.exception.reason, "BOOT_FILE")
 
     def test_source_hint(self):
         self.start("nvme")
