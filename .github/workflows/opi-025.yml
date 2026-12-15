@@ -33,6 +33,8 @@ jobs:
             ':(exclude)desktop/config-tui.py' ':(exclude)desktop/manage-wireless' \
             ':(exclude)desktop/management/devices.py' ':(exclude)desktop/management/packages.py' ':(exclude)desktop/management/recovery.py' ':(exclude)desktop/management/registry.py' ':(exclude)desktop/management/snapshots.py' ':(exclude)desktop/management/wireless.py' \
             ':(exclude)desktop/org.opiarch.desktop.policy' \
+            ':(exclude)desktop/manage-install' ':(exclude)desktop/management/installer.py' ':(exclude)desktop/management/live_install.py' \
+            ':(exclude)installer/copy-system.py' ':(exclude)installer/migration-target.py' \
             ':(exclude)docs/installation.md' ':(exclude)docs/installation.ru.md' \
             ':(exclude)docs/control-center.md' ':(exclude)docs/control-center.ru.md' \
             ':(exclude)docs/management.md' ':(exclude)docs/management.ru.md' \
@@ -59,7 +61,8 @@ jobs:
           done
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends makepkg pacman-package-manager fakeroot zstd librsvg2-bin libarchive-tools python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 gir1.2-nm-1.0 xvfb xauth dbus btrfs-progs dosfstools gdisk rsync acl attr
-          for suite in test_desktop test_firstboot test_setup_tui test_management_hardware_lifecycle test_storage_installer test_management_snapshots test_wireless_firmware; do
+          sudo unshare --mount --propagation private env GITHUB_ACTIONS=true OPIARCH_TEST_LIVE_MIGRATION=1 python3 tests/test_live_migration.py -v
+          for suite in test_desktop test_firstboot test_setup_tui test_management_hardware_lifecycle test_storage_installer test_management_snapshots test_wireless_firmware test_live_migration; do
             python3 "tests/$suite.py"
           done
           GTK_A11Y=none xvfb-run -a dbus-run-session -- python3 tests/test_control_center_recovery.py
@@ -155,8 +158,8 @@ jobs:
           sudo env GITHUB_ACTIONS=true OPIARCH_IMAGE_VISIBILITY=public OPIARCH_OFFICIAL_ALPHA=true \
             bash installer/build-sd-image.sh "$VARIANT" engineering 2>&1 | tee sd-logs/build.log
           sed -e 's/^opiarch-branding 0[.]1[.]0-8$/opiarch-branding 0.1.0-10/' \
-              -e 's/^opiarch-management 0[.]1[.]0-17$/opiarch-management 0.1.0-19/' \
-              -e 's/^opiarch-control-center 0[.]1[.]0-13$/opiarch-control-center 0.1.0-15/' \
+              -e 's/^opiarch-management 0[.]1[.]0-17$/opiarch-management 0.1.0-20/' \
+              -e 's/^opiarch-control-center 0[.]1[.]0-13$/opiarch-control-center 0.1.0-16/' \
               "accepted/accepted-$VARIANT-packages.txt" > "$RUNNER_TEMP/expected-packages.txt"
           cmp "$RUNNER_TEMP/expected-packages.txt" sd-output/packages.txt
           cmp "accepted/accepted-$VARIANT-boot.sha256" sd-output/reused-boot.sha256

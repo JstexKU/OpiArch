@@ -309,3 +309,7 @@ Feature freeze remains in effect. The candidate corrects RTC enrollment and iden
 ## OPI-030 candidate
 
 See [Management](docs/management.md#embedded-recovery-and-wireless-firmware) for on-device Recovery, private firmware import and NVMe preflight. Physical migration and public release acceptance remain pending.
+
+## Live migration candidate
+
+Use the [live migration guide](docs/management.md#live-microsd-to-nvme-candidate) to review the source capture, target and boot options. Physical write approval and on-board boot qualification are pending.

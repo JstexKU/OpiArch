@@ -67,7 +67,7 @@ def verify_input(source, configured):
             raise ValueError("source contains a user OpenPGP private-key store")
 
 
-def copy_payload(source, destination, source_boot, dest_boot):
+def copy_payload(source, destination, source_boot, dest_boot, *, command=run):
     source, destination, source_boot, dest_boot = map(Path, (source, destination, source_boot, dest_boot))
     for volume in VOLUMES:
         s, d = source / volume, destination / volume
@@ -83,16 +83,16 @@ def copy_payload(source, destination, source_boot, dest_boot):
                      "--exclude=/run/*", "--exclude=/tmp/*", "--exclude=/boot/*",
                      "--exclude=/home/*", "--exclude=/var/log/*", "--exclude=/var/cache/*",
                      "--exclude=/.snapshots/*"]
-        subprocess.run(["rsync", "-aHAX", "--no-devices", "--no-specials", "--numeric-ids", "--one-file-system",
-                        *extra, str(s) + "/", str(d) + "/"], check=True)
-        diff = run("rsync", "-aHAXnc", "--no-devices", "--no-specials", "--numeric-ids", "--one-file-system",
+        command("rsync", "-aHAX", "--no-devices", "--no-specials", "--numeric-ids", "--one-file-system",
+                *extra, str(s) + "/", str(d) + "/")
+        diff = command("rsync", "-aHAXnc", "--no-devices", "--no-specials", "--numeric-ids", "--one-file-system",
                    "--itemize-changes", *extra, str(s) + "/", str(d) + "/")
         if diff:
             raise ValueError("copy verification failed: " + volume)
     if any(dest_boot.iterdir()):
         raise ValueError("destination boot partition not empty")
-    options = ["--exclude=/opiarch-recovery/", "--exclude=/extlinux/extlinux.opiarch.previous",
+    options = ["--exclude=/opiarch-recovery/", "--exclude=/opiarch-nvme/", "--exclude=/extlinux/extlinux.opiarch.previous",
                "--exclude=/extlinux/extlinux.before-edid"]
-    subprocess.run(["rsync", "-rt", *options, str(source_boot) + "/", str(dest_boot) + "/"], check=True)
-    if run("rsync", "-rnc", "--itemize-changes", *options, str(source_boot) + "/", str(dest_boot) + "/"):
+    command("rsync", "-rt", *options, str(source_boot) + "/", str(dest_boot) + "/")
+    if command("rsync", "-rnc", "--itemize-changes", *options, str(source_boot) + "/", str(dest_boot) + "/"):
         raise ValueError("boot copy verification failed")

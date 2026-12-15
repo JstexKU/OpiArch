@@ -41,6 +41,17 @@ RU = {
     "Image prepared.": "Образ подготовлен.",
     "View last installation report": "Последний отчёт установки",
     "Export installation report": "Экспортировать отчёт установки",
+    "Migrate installed system to NVMe": "Перенести установленную систему на NVMe",
+    "Review NVMe migration": "Проверить план переноса на NVMe",
+    "No eligible NVMe target was found.": "Подходящий NVMe не обнаружен.",
+    "Review the target. Its contents will be erased after approval.": "Проверьте цель. После подтверждения её содержимое будет удалено.",
+    "Physical migration is closed pending independent review and owner approval.": "Физический перенос закрыт до независимого ревью и решения владельца.",
+    "Erase this NVMe and migrate the installed system?": "Удалить данные на этом NVMe и перенести установленную систему?",
+    "Capturing the microSD source…": "Подготовка согласованного снимка microSD…",
+    "Partitioning reviewed target…": "Разметка проверенного накопителя…",
+    "NVMe migration verified.": "Результат переноса на NVMe проверен.",
+    "View last NVMe migration report": "Последний отчёт переноса на NVMe",
+    "The SD menu keeps the original default. Autonomous NVMe boot requires compatible SPI U-Boot.": "Меню microSD сохраняет исходную запись по умолчанию. Для автономной загрузки NVMe нужен совместимый SPI U-Boot.",
     "Checking source image…": "Проверка исходного образа…",
     "Partitioning disposable image…": "Разметка файла-образа…",
     "Creating filesystems…": "Создание файловых систем…",
@@ -679,7 +690,9 @@ class App(Adw.Application):
                     "keyring": "Checking signing keys…", "signatures": "Checking package signatures…",
                     "install": "Installing packages…", "hooks": "Running transaction hooks…",
                     "configure": "Configuring desktop…",
-                    "validation": "Checking source image…", "partitioning": "Partitioning disposable image…",
+                    "source_capture": "Capturing the microSD source…", "validation": "Checking source image…",
+                    "partitioning": ("Partitioning reviewed target…" if "live-apply" in arguments
+                                     else "Partitioning disposable image…"),
                     "filesystems": "Creating filesystems…", "copying": "Copying and comparing files…",
                     "boot_configuration": "Configuring boot…", "verification": "Verifying destination…",
                     "backup_copy": "Copying to the encrypted repository…",
@@ -966,6 +979,9 @@ class App(Adw.Application):
             button.set_sensitive(bool(clock.get("ntp_synchronized") and clock.get("rtc_utc") and
                                       clock.get("rtc_local") is False))
         elif name == "storage":
+            self.module_button(page, "Migrate installed system to NVMe", lambda: self.live_migration(page))
+            self.module_button(page, "View last NVMe migration report", lambda: self.query(
+                ["storage", "live-report", "--polkit"], self.show_install_report))
             self.module_button(page, "Prepare storage image", lambda: self.install_wizard(page))
             self.module_button(page, "View last installation report", lambda: self.query(
                 ["storage", "install-report", "--polkit"],
@@ -1231,6 +1247,62 @@ class App(Adw.Application):
                     self.notice(self.tr("Unavailable"))
             self.select_file(True, saved, "opiarch-install-report.json")
         self.prompt("Export installation report", self.format_data(report), export)
+
+    def live_migration(self, page):
+        if self.busy:
+            return
+        tr = self.tr
+
+        def found(result, error):
+            if not result:
+                self.notice(error)
+                return
+            targets = [(alias, item) for item in result["targets"] for alias in item["by_id"][:1]]
+            if not targets:
+                self.notice(tr("No eligible NVMe target was found."))
+                return
+            picker = Gtk.DropDown.new_from_strings([
+                f'{item.get("model") or "NVMe"} · {self.bytes_label(item["bytes"])} · {alias}'
+                for alias, item in targets])
+
+            def selected():
+                alias = targets[picker.get_selected()][0]
+
+                def reviewed(plan, err):
+                    if not plan:
+                        self.notice(err)
+                        return
+                    summary = self.format_data(plan["targets"][0]) + "\n\n" + tr(
+                        "The SD menu keeps the original default. Autonomous NVMe boot requires compatible SPI U-Boot.")
+                    if not plan["write_gate_open"]:
+                        self.notice(summary + "\n\n" + tr(
+                            "Physical migration is closed pending independent review and owner approval."))
+                        return
+
+                    def apply():
+                        if self.busy:
+                            return
+                        self.set_busy(True)
+                        label = self.label(tr("Capturing the microSD source…"))
+                        page.prepend(label)
+                        self.operation_progress = label.set_text
+
+                        def done(report, failure):
+                            self.operation_progress = None
+                            self.set_busy(False)
+                            label.set_text(tr("NVMe migration verified.") if report else failure)
+                            self.show_install_report(report, failure)
+                        self.query(["storage", "live-apply", "--device", alias, "--confirm",
+                                    plan["plan_token"], "--polkit"], done)
+
+                    self.prompt("Erase this NVMe and migrate the installed system?", summary, apply)
+
+                self.query(["storage", "live-plan", "--device", alias], reviewed)
+
+            self.prompt("Review NVMe migration", "Review the target. Its contents will be erased after approval.",
+                        selected, picker)
+
+        self.query(["storage", "live-plan"], found)
 
     def install_wizard(self, page):
         if self.busy:

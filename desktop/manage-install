@@ -4,7 +4,7 @@ import json
 import sys
 
 sys.path.insert(0, "/usr/lib/opiarch")
-from management import installer
+from management import installer, live_install
 from management.core import Error
 
 try:
@@ -13,6 +13,10 @@ try:
         result = installer.request(operation)
     elif operation in {"install-plan", "install-apply"} and len(args) == (7 if operation == "install-plan" else 8):
         result = installer.request(operation, *args[:4], int(args[4]), int(args[5]), *args[6:])
+    elif operation == "live-apply" and len(args) == 2:
+        result = live_install.request(operation, *args)
+    elif operation == "live-report" and not args:
+        result = live_install.request(operation)
     else:
         raise Error("INVALID_ARGUMENT")
     print("OPIARCH_RESULT " + json.dumps(result))

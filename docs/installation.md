@@ -265,3 +265,7 @@ OPI-020 freezes the feature set. See the [release notes](../RELEASE_NOTES.md) an
 ## OPI-030 candidate
 
 See [Management](management.md#embedded-recovery-and-wireless-firmware) for on-device Recovery, private firmware import and NVMe preflight. Physical migration and public release acceptance remain pending.
+
+## Live migration candidate
+
+Use the [live migration guide](management.md#live-microsd-to-nvme-candidate) to review the source capture, target and boot options. Physical write approval and on-board boot qualification are pending.

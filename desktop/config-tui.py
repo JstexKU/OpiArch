@@ -111,10 +111,19 @@ class Center:
     def tr(self, en, ru):
         return self.ui.tr(en, ru)
 
-    def management(self, *args, timeout=30):
-        result = subprocess.run([str(MANAGEMENT), "--json", *args], stdout=subprocess.PIPE,
-                                text=True, timeout=timeout)
-        reply = json.loads(result.stdout)
+    def management(self, *args, timeout=30, stages=None):
+        argv = [str(MANAGEMENT), "--json", *args]
+        if stages is None:
+            result = subprocess.run(argv, stdout=subprocess.PIPE, text=True, timeout=timeout)
+            output = result.stdout
+        else:
+            with subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) as process:
+                for line in process.stderr:
+                    label = stages.get(line.removeprefix("OPIARCH_PROGRESS ").strip())
+                    if label:
+                        print(self.tr(*label), file=sys.stderr, flush=True)
+                output, _ = process.communicate(timeout=timeout)
+        reply = json.loads(output)
         if not reply["ok"]:
             error = reply["error"]
             raise ValueError(error.get("detail", error["message"])["ru" if self.ui.ru else "en"])
@@ -157,6 +166,41 @@ class Center:
             result = self.management("performance", "apply", *args, "--confirm", plan["plan_token"], *auth)
         self.view(self.tr("Performance and power", "Производительность и питание"),
                   json.dumps(result, ensure_ascii=False, indent=2))
+
+    def live_migration(self):
+        title = self.tr("Migrate installed system to NVMe", "Перенести установленную систему на NVMe")
+        found = self.management("storage", "live-plan")
+        choices = [(item["by_id"][0], f'{item["model"] or "NVMe"} · {item["bytes"]} B · {item["by_id"][0]}')
+                   for item in found["targets"]]
+        choices.append(("report", self.tr("Last NVMe migration report", "Последний отчёт переноса на NVMe")))
+        device = self.ui.choose(title, choices)
+        if not device:
+            return
+        auth = [] if os.geteuid() == 0 else ["--polkit"]
+        if device == "report":
+            result = self.management("storage", "live-report", *auth, timeout=None)
+        else:
+            plan = self.management("storage", "live-plan", "--device", device)
+            self.view(title, json.dumps({k: v for k, v in plan.items() if k != "plan_token"},
+                                       ensure_ascii=False, indent=2))
+            if not plan["write_gate_open"]:
+                self.ui.message("Physical migration is closed pending independent review and owner approval.",
+                                "Физический перенос закрыт до независимого ревью и решения владельца.")
+                return
+            if not self.ui.confirm(self.tr("Erase this NVMe and migrate the installed system?",
+                                           "Удалить данные на этом NVMe и перенести установленную систему?")):
+                return
+            stages = {
+                "source_capture": ("Capturing the microSD source", "Подготовка снимка microSD"),
+                "partitioning": ("Partitioning the reviewed target", "Разметка проверенного накопителя"),
+                "filesystems": ("Creating filesystems", "Создание файловых систем"),
+                "copying": ("Copying and comparing files", "Копирование и сверка файлов"),
+                "boot_configuration": ("Configuring boot", "Настройка загрузки"),
+                "verification": ("Verifying destination", "Проверка результата"),
+            }
+            result = self.management("storage", "live-apply", "--device", device, "--confirm", plan["plan_token"],
+                                     *auth, timeout=None, stages=stages)
+        self.view(title, json.dumps(result, ensure_ascii=False, indent=2))
 
     def prepare_storage_image(self):
         auth = [] if os.geteuid() == 0 else ["--polkit"]
@@ -633,6 +677,8 @@ class Center:
             if key:
                 actions.extend(item for item in old[key] if item[0] not in move.get(key, set()))
             if module == "storage":
+                actions.append(("live-migration", self.tr("Migrate installed system to NVMe",
+                                                           "Перенести установленную систему на NVMe")))
                 actions.append(("prepare-storage-image", self.tr("Prepare storage image", "Подготовить образ накопителя")))
             if module == "snapshots":
                 actions.append(("recovery-points", self.tr("Manage recovery points", "Управление точками восстановления")))
@@ -744,6 +790,8 @@ class Center:
             self.performance_menu()
         elif action == "recovery-points":
             self.recovery_points()
+        elif action == "live-migration":
+            self.live_migration()
         elif action == "prepare-storage-image":
             self.prepare_storage_image()
         elif action == "sync-rtc":

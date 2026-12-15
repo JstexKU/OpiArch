@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from pathlib import Path
 import os
 
-from . import appearance, backup, boot_edid, connectivity, desktop, installer, devices, diagnostics, display, edid, media, monitor_config, packages, performance, regional, repository, rtc, snapshots, system, wireless
+from . import appearance, backup, boot_edid, connectivity, desktop, installer, devices, diagnostics, display, edid, live_install, media, monitor_config, packages, performance, regional, repository, rtc, snapshots, system, wireless
 from .core import Error, SCHEMA_VERSION, VERSION, localized
 
 
@@ -76,7 +76,8 @@ MODULES = {mod.id: mod for mod in (
            extra=(("media", "read-only"), ("plan", "read-only"), ("apply", "admin"),
                   ("diagnostics", "read-only"), ("benchmark", "user"), ("session", "user"))),
     Module("storage", "Storage", "Накопители", devices.storage,
-           extra=(("install-plan", "admin"), ("install-apply", "admin"), ("install-report", "admin"))),
+           extra=(("install-plan", "admin"), ("install-apply", "admin"), ("install-report", "admin"),
+                  ("live-plan", "read-only"), ("live-apply", "admin"), ("live-report", "admin"))),
     Module("snapshots", "Snapshots and recovery", "Снимки и восстановление", snapshots.status,
            extra=(("plan", "read-only"), ("create", "admin"), ("apply", "admin"), ("refresh-recovery", "admin"))),
     Module("backup", "External backup", "Внешнее резервирование", backup.status,
@@ -145,6 +146,8 @@ def dispatch(module, action, options):
         return backup.request(action, **options)
     if module == "storage" and action in {"install-plan", "install-apply", "install-report"}:
         return installer.request(action, **options)
+    if module == "storage" and action in {"live-plan", "live-apply", "live-report"}:
+        return live_install.request(action, **options)
     if module == "snapshots":
         return snapshots.request(action, **options)
     if module == "wireless":

@@ -338,3 +338,33 @@ the boot session and target inventory. `opiarch-install image-plan`,
 `image-apply` and `image-report` use the existing Management installer with an
 offline source image and a new private regular image through temporary loop
 devices. Physical migration remains disabled.
+
+### Live microSD to NVMe candidate
+
+Select **Migrate installed system to NVMe** under **Storage**, or open the
+equivalent terminal menu. The CLI plan is
+`opiarch-install live-plan --device /dev/disk/by-id/ID`. The privileged
+`opiarch-install migrate --device /dev/disk/by-id/ID --confirm TOKEN --polkit`
+route is disabled by the production write gate in this candidate. The last
+operation state is available through `opiarch-install live-report --polkit`.
+
+The executor blocks managed changes and Pacman, snapshots root and home with
+Btrfs, and compares inode timestamps, metadata and checksums in immutable home snapshots
+that bracket the root snapshot. Boot files are hashed before and after the capture. Cache and logs are
+captured separately. This establishes filesystem crash consistency, with no
+application-specific quiescing. Close writing applications and retry if home
+changes during capture. Space for a full source image is unnecessary. The
+executor needs room for temporary boot files and Btrfs copy-on-write metadata.
+Only an approved target is partitioned. A failed operation may leave the
+target partially written. After power loss, boot the original SD and inspect
+the journal and any retained `/.snapshots/.opiarch-live-*` snapshots before
+retrying. Never remove a Pacman lock if its writer is still running.
+
+A verified migration prepares an NVMe Extlinux menu for compatible external
+U-Boot. For SD U-Boot, it adds an alternate entry to the original SD without
+changing the default. This entry uses fixed copies of the NVMe boot assets.
+After a kernel or initramfs update, treat the SD alternate entry as stale
+until it has been staged again. To return to the original system, select the
+original SD entry. Shut down the NVMe system before starting the SD copy or
+running either copy elsewhere, as system and SSH identities are preserved.
+Autonomous boot depends on independently verified compatible SPI U-Boot.

@@ -20,8 +20,14 @@ HELPER = "/usr/lib/opiarch/manage-install"
 GIB = 1024**3
 MIB = 1024**2
 NAME = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9._-]{0,80}\.img")
-PHASES = {"validation", "partitioning", "filesystems", "copying", "boot_configuration", "verification"}
+PHASES = {"source_capture", "validation", "partitioning", "filesystems", "copying", "boot_configuration", "verification"}
 DETAILS = {
+    "INSTALL_LIVE_GATE": ("Physical migration is closed pending independent review and owner approval.",
+                          "Физический перенос закрыт до независимого ревью и решения владельца."),
+    "INSTALL_LIVE_SOURCE": ("The live source or target cannot be verified. Use the original configured OpiArch microSD.",
+                            "Источник или цель не прошли проверку. Загрузите исходную настроенную microSD OpiArch."),
+    "INSTALL_LIVE_FAILED": ("Migration stopped. Review the saved operation state before reusing the target.",
+                            "Перенос прерван. Проверьте сохранённое состояние операции перед использованием цели."),
     "INSTALL_INPUT": ("Use a root-owned, read-only verified .img in the private installer directory.",
                       "Используйте проверенный root-образ .img без прав на запись в закрытом каталоге установщика."),
     "INSTALL_OUTPUT": ("Choose a new output name in the private installer directory.",
@@ -35,8 +41,12 @@ DETAILS = {
 }
 
 
-def fail(reason, code="PRECONDITION_FAILED"):
-    raise Error(code, reason, localized(*DETAILS[reason]))
+def reason(key, code="PRECONDITION_FAILED"):
+    return Error(code, key, localized(*DETAILS[key]))
+
+
+def fail(key, code="PRECONDITION_FAILED"):
+    raise reason(key, code)
 
 
 def image_name(value):

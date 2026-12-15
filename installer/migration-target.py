@@ -80,8 +80,18 @@ def menu_for(config, old_root, old_boot, new_root, new_boot):
     expected_rows = re.split(r"(?m)(?=^LABEL )", expected)[1:]
     labels = {row.splitlines()[0].removeprefix("LABEL "): row.strip() for row in expected_rows}
     for name in rows.keys() - labels.keys() - {"opiarch-edid"}:
-        if not re.fullmatch(r"recovery-[0-9a-f]{24}", name):
+        if re.fullmatch(r"recovery-[0-9a-f]{24}", name):
+            continue
+        if not re.fullmatch(r"nvme-[0-9a-f]{32}", name) or defaults[0] == name:
             raise ValueError("unsupported custom boot entry")
+        suffix = name.removeprefix("nvme-")
+        expected_assets = [f"  {field} /opiarch-nvme/{suffix}/{field.lower()}"
+                           for field in ("LINUX", "INITRD", "FDT")]
+        stanza = rows[name].strip().splitlines()
+        prefix = ["LABEL " + name, "  MENU LABEL OpiArch on NVMe", *expected_assets]
+        if (len(stanza) != 6 or stanza[:5] != prefix or
+                not stanza[5].startswith("  APPEND root=UUID=" + str(uuid.UUID(hex=suffix)) + " rootflags=subvol=@ ")):
+            raise ValueError("unexpected auxiliary NVMe boot entry")
     if any(rows.get(name, "").strip() != row for name, row in labels.items()):
         raise ValueError("custom base boot entry requires manual review")
     edid = rows.get("opiarch-edid")

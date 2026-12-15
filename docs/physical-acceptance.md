@@ -94,3 +94,7 @@ See [Management](management.md#embedded-recovery-and-wireless-firmware) for on-d
 4. Run NVMe preflight against its stable by-id name. Check the independent Recovery path and restore a backup of the existing NVMe to a disposable destination before authorizing any physical changes.
 5. On the supported board, privately test the signed AP6256 package, restart, and verify Wi-Fi association and Bluetooth separately.
 6. After separate owner authorization and independent review, test the approved NVMe boot path, a cold restart and a return to the microSD. End with `systemctl --failed` and preserve the logs.
+
+## Live migration candidate
+
+Use the [live migration guide](management.md#live-microsd-to-nvme-candidate) to review the source capture, target and boot options. Physical write approval and on-board boot qualification are pending.
