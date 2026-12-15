@@ -1,0 +1,28 @@
+#!/usr/bin/python3 -I
+# SPDX-License-Identifier: GPL-3.0-only
+import os
+import subprocess
+import sys
+
+sys.path.insert(0, "/usr/lib/opiarch")
+from management import spi_sd as sd
+
+if os.geteuid() != 0 or len(sys.argv) not in (3, 4) or sys.argv[1] not in sd.VERSIONS or sys.argv[2] not in ("ru", "en"):
+    sys.exit(1)
+if len(sys.argv) == 3:
+    sys.exit(subprocess.call(["/usr/bin/openvt", "-s", "-w", "--", sd.HELPER, *sys.argv[1:], "console"],
+                             env={"PATH": "/usr/bin", "LANG": "C.UTF-8", "TERM": "linux"}))
+if sys.argv[3] != "console":
+    sys.exit(1)
+ru = sys.argv[2] == "ru"
+try:
+    if sd.session(sys.argv[1], ru):
+        if input("Перезагрузить сейчас? [y/N] " if ru else "Restart now? [y/N] ").strip().lower() in ("y", "д"):
+            subprocess.run(["/usr/bin/systemctl", "reboot"], check=True)
+except (Exception, KeyboardInterrupt) as exc:
+    if os.path.lexists(sd.a.STOP):
+        exc = sd.spi_manager.reason("SPI_STOP")
+    detail = getattr(exc, "detail", None)
+    print("Остановлено" if ru else "Stopped", detail[sys.argv[2]] if detail else str(exc))
+    input("Enter")
+    sys.exit(1)

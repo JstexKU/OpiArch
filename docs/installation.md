@@ -1,5 +1,9 @@
 # OpiArch installation — microSD to NVMe/eMMC
 
+**OPI-033 · private Alpha.** [Installation and acceptance](opi-033.md). Features are frozen. Base and Touch include private AP6256. SPI writes from microSD require signed owner acceptance materials. Publication and merge await acceptance.
+
+## Previous build history
+
 OPI-025 prepares OpiArch-only boot for new public images. Existing installations retain their configured boot entries. Public Base and Touch await a verified ARM64 libxml2 replacement and completion of the corresponding-source set.
 
 **English** | [Русский](installation.ru.md)

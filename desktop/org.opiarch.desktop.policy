@@ -105,4 +105,12 @@
     <defaults><allow_any>no</allow_any><allow_inactive>no</allow_inactive><allow_active>auth_admin</allow_active></defaults>
     <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/opiarch/manage-greeting</annotate>
   </action>
+  <action id="org.opiarch.spi.sd">
+    <description>Start local SPI installation or recovery</description>
+    <description xml:lang="ru">Установка или восстановление SPI на локальной консоли</description>
+    <message>Authenticate to review a private SPI transaction on the local console</message>
+    <message xml:lang="ru">Подтвердите переход к проверке записи SPI на локальной консоли</message>
+    <defaults><allow_any>no</allow_any><allow_inactive>no</allow_inactive><allow_active>auth_admin</allow_active></defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/opiarch/manage-spi-sd</annotate>
+  </action>
 </policyconfig>

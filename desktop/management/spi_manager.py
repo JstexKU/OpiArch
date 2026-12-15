@@ -16,6 +16,12 @@ BACKEND = "/usr/bin/opiarch-boot"
 
 
 DETAILS = {
+    "SPI_SD": ("Check microSD, kernel, current U-Boot and board identity. Leave NVMe unmounted.",
+               "Проверьте microSD, ядро, текущий U-Boot и плату. NVMe должна быть размонтирована."),
+    "SPI_USB": ("Connect one dedicated ext4 USB drive labelled OPIARCH_LEDGER.",
+                "Подключите один отдельный USB-накопитель ext4 с меткой OPIARCH_LEDGER."),
+    "SPI_SD_SIGNATURE": ("Public writes are closed. A verified private microSD release is required.",
+                         "Публичная запись закрыта. Нужен подписанный выпуск для приёмки с microSD."),
     "SPI_STOP": ("Keep power on. Preserve the journal and use independent recovery. Do not retry.",
                  "Не отключайте питание. Сохраните журнал и используйте независимое восстановление. Не повторяйте запись."),
     "SPI_ACCEPTANCE": ("Check the signed release, local VT, RAM Recovery, USB backup and ledger.",

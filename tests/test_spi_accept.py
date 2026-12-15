@@ -63,6 +63,11 @@ class Acceptance(unittest.TestCase):
 
     @unittest.skipUnless(os.getenv("OPIARCH_SPI_SIM") == "1", "requires isolated CI /run")
     def test_signed_backend_roundtrip(self):
+        self.roundtrip(False)
+        self.roundtrip(True)
+
+    def roundtrip(self, sd):
+        from management.spi_sd import VERSIONS
         spec = importlib.util.spec_from_file_location("sim", base.ROOT/"bootloader/opiarch-boot.py")
         spi = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(spi)
@@ -109,12 +114,16 @@ class Acceptance(unittest.TestCase):
             for index, action in enumerate(("update", "restore", "update")):
                 step = a.p.transition(spi, action, self.original, bytes(memory), self.payload, [spi.sha(self.original)])
                 fresh = {"target": self.target, "board": board, "transition": step, "changed": 434}
+                options = {}
+                if sd:
+                    spi.SD_ACCEPTANCE_VERSION = fresh["runtime"] = VERSIONS[action]
+                    options["sd_check"] = lambda: fresh
                 with patch.object(a, "inspect", return_value=fresh):
                     if index == 2:
                         with self.assertRaises(a.Error):
-                            a.execute(spi, fresh, 0)
+                            a.execute(spi, fresh, 0, **options)
                         break
-                    result = a.execute(spi, fresh, time.clock_gettime(time.CLOCK_BOOTTIME)+300)
+                    result = a.execute(spi, fresh, time.clock_gettime(time.CLOCK_BOOTTIME)+300, **options)
                     self.assertEqual(result["readback"], "pass")
                     self.assertFalse(a.STOP.exists())
             self.assertEqual(memory, self.original)

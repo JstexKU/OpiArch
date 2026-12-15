@@ -19,6 +19,7 @@ install -Dm755 "$layer/source-hint" "$root/usr/lib/opiarch/source-hint"
 for file in "$layer"/management/*.py; do
     install -Dm644 "$file" "$root/usr/lib/opiarch/management/${file##*/}"
 done
+install -Dm755 "$layer/manage-spi-sd" "$root/usr/lib/opiarch/manage-spi-sd"
 install -Dm755 "$layer/manage-spi-backup" "$root/usr/lib/opiarch/manage-spi-backup"
 install -Dm755 "$layer/manage-greeting" "$root/usr/lib/opiarch/manage-greeting"
 install -Dm755 "$layer/manage-snapshots" "$root/usr/lib/opiarch/manage-snapshots"

@@ -145,8 +145,8 @@ def bootloader():
         "spi_gates": {key: state.get(key) for key in ("writes_enabled", "physical_write_qualified",
             "write_policy_configured", "first_write_qualification_enabled", "first_write_policy_configured")},
         "capabilities": {"write_spi": unavailable(
-            "Alpha is read-only. Keep a working compatible bootloader. SPI update is optional.",
-            "В Alpha запись закрыта. Можно оставить рабочий совместимый загрузчик. Обновлять SPI необязательно.")},
+            "Public SPI writes are closed. Keep a working compatible bootloader. SPI update is optional.",
+            "Публичная запись закрыта. Можно оставить рабочий совместимый загрузчик. Обновлять SPI необязательно.")},
     }
 
 

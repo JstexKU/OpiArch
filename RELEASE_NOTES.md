@@ -1,5 +1,9 @@
 # OpiArch 0.1.0-alpha.1
 
+**OPI-033 · private Alpha.** [Installation and acceptance](docs/opi-033.md). Features are frozen. Base and Touch include private AP6256. SPI writes from microSD require signed owner acceptance materials. Publication and merge await acceptance.
+
+## Previous build history
+
 **English** · [Русский](RELEASE_NOTES.ru.md)
 
 First Alpha candidate for **Orange Pi 3B v2.1 (RK3566, AArch64)**. Base starts at a console. Touch starts in OpiArch Phosh. XFCE is the recommended desktop profile. GNOME and Plasma are optional.

@@ -1,5 +1,7 @@
 # Changelog
 
+**OPI-033 · private Alpha.** [Installation and acceptance](docs/opi-033.md). Features are frozen. Base and Touch include private AP6256. SPI writes from microSD require signed owner acceptance materials. Publication and merge await acceptance.
+
 **English** · [Русский](CHANGELOG.ru.md)
 
 ## 0.1.0-alpha.1 — candidate

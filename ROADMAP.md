@@ -1,5 +1,7 @@
 # Roadmap — v0.1.0-alpha.1
 
+**OPI-033 · private Alpha.** [Installation and acceptance](docs/opi-033.md). Features are frozen. Base and Touch include private AP6256. SPI writes from microSD require signed owner acceptance materials. Publication and merge await acceptance.
+
 [OPI-030 wallpaper collection and exports](branding/wallpapers/README.md)
 
 **Current direction (2026-12-14):** [finish Alpha and focus subsequent releases on the patched kernel](release/maintenance-policy.md). Later historical milestones are not commitments.

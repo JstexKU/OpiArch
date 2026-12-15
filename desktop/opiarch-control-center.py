@@ -20,6 +20,10 @@ BACKEND = "/usr/bin/opiarch-desktop"
 MANAGEMENT = "/usr/bin/opiarchctl"
 # Complete EN/RU catalog; technical names and package identifiers stay intact.
 RU = {
+    "Install U-Boot in SPI": "Установить U-Boot в SPI",
+    "Restore original SPI": "Восстановить исходный SPI",
+    "Private acceptance. Connect OPIARCH_LEDGER USB. Review the backup and confirm on the local console.":
+        "Закрытая приёмка. Подключите USB OPIARCH_LEDGER. Проверьте копию и подтвердите операцию на локальной консоли.",
     "Writes enabled": "Запись разрешена",
     "First write qualification enabled": "Первая запись разрешена",
     "First write policy configured": "Политика первой записи настроена",
@@ -47,8 +51,8 @@ RU = {
     "Prepare NVMe boot?": "Подготовить загрузку с NVMe?",
     "Restart now?": "Перезагрузиться сейчас?",
     "Keep the microSD inserted. All sessions will close.": "Оставьте microSD в плате. Все сеансы будут закрыты.",
-    "SPI update is optional. Keep a working compatible bootloader. Alpha allows checks and backups only.":
-        "Обновление SPI необязательно. Можно оставить рабочий совместимый загрузчик. В Alpha доступны проверка и резервирование.",
+    "SPI update is optional. Keep a working compatible bootloader. Public writes are closed. Private acceptance uses a local console.":
+        "Обновление SPI необязательно. Можно оставить рабочий совместимый загрузчик. Публичная запись закрыта. Приёмка проходит на локальной консоли.",
     "Check SPI update compatibility": "Проверить совместимость обновления SPI",
     "Check SPI recovery readiness": "Проверить готовность к восстановлению SPI",
     "Board bound": "Копия привязана к плате",
@@ -1029,10 +1033,25 @@ class App(Adw.Application):
                 self.module_button(page, "Saved Wi-Fi and Ethernet settings", self.open_network_editor)
             self.network_cards(page, data)
         elif name == "bootloader":
-            page.append(self.label(self.tr("SPI update is optional. Keep a working compatible bootloader. Alpha allows checks and backups only.")))
+            page.append(self.label(self.tr("SPI update is optional. Keep a working compatible bootloader. Public writes are closed. Private acceptance uses a local console.")))
             targets = [row for row in (data.get("mtd") or []) if row.get("type") == "nor"]
             if len(targets) == 1 and re.fullmatch(r"mtd[0-9]{1,4}", targets[0].get("device", "")):
                 device = targets[0]["device"]
+                def sd_session(action):
+                    def launch():
+                        def finished(proc, result):
+                            try:
+                                proc.wait_check_finish(result)
+                            except GLib.Error:
+                                self.notice(self.tr("Authorization cancelled or denied."))
+                        proc = Gio.Subprocess.new(["/usr/bin/pkexec", "/usr/lib/opiarch/manage-spi-sd",
+                                                   action, self.language()], Gio.SubprocessFlags.NONE)
+                        proc.wait_check_async(None, finished)
+                    self.prompt("Install U-Boot in SPI" if action == "update" else "Restore original SPI",
+                                "Private acceptance. Connect OPIARCH_LEDGER USB. Review the backup and confirm on the local console.",
+                                launch)
+                self.module_button(page, "Install U-Boot in SPI", lambda: sd_session("update"))
+                self.module_button(page, "Restore original SPI", lambda: sd_session("restore"))
                 def display_spi(result, error):
                     self.notice(self.format_data(result) if result else error)
                 def backed_up(result, error):

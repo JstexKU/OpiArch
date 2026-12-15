@@ -482,9 +482,16 @@ def qualified_target(target):
         raise ValueError("ambiguous MTD topology")
 
 
+SD_ACCEPTANCE_VERSION = None
+
+
 def recovery_runtime():
     board = inventory()
-    if not board["v2_1_detected"] or board["bootloader_version"] != RECOVERY_VERSION:
+    if SD_ACCEPTANCE_VERSION is not None:
+        if (not board["v2_1_detected"] or board["bootloader_version"] != SD_ACCEPTANCE_VERSION
+                or os.uname().release != "7.3.8-opiarch-pciefix"):
+            raise ValueError("unapproved microSD boot environment")
+    elif not board["v2_1_detected"] or board["bootloader_version"] != RECOVERY_VERSION:
         raise ValueError("boot the physically qualified RAM Recovery first")
     for mount, expected in (("/", "/dev/mmcblk1p2[/@]"), ("/boot", "/dev/mmcblk1p1")):
         actual = subprocess.check_output(
@@ -695,7 +702,7 @@ def validate_approval(approval, target, original, operation, plan, board_id, *, 
     expected = {"schema": 3, "purpose": "first-write" if qualification else "production",
                 "target": target, "board_id": board_id,
                 "original_sha256": sha(original), "candidate_sha256": SPI_SHA256,
-                "recovery_version": RECOVERY_VERSION, "operation": operation,
+                "recovery_version": SD_ACCEPTANCE_VERSION or RECOVERY_VERSION, "operation": operation,
                 "before_sha256": plan["before_sha256"], "desired_sha256": plan["desired_sha256"],
                 "erase_start": plan["erase_start"], "erase_extent": plan["erase_extent"],
                 "layout_reviewed": True, "offboard_backup_verified": True}

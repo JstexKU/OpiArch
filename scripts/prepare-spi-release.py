@@ -10,7 +10,7 @@ import sys
 import tempfile
 
 
-def create(original, image, fingerprint, destination):
+def create(original, image, fingerprint, destination, *, sd=False):
     if original.stat().st_size != 16777216 or image.stat().st_size != 1775104 or destination.exists():
         raise ValueError("unexpected SPI inputs or existing release")
     raw = original.read_bytes()
@@ -28,6 +28,8 @@ def create(original, image, fingerprint, destination):
               "nor": "spi4.0", "capacity": len(raw), "erase_size": 4096, "erase_start": 0,
               "erase_extent": 0x1b2000, "candidate_sha256": sha(candidate), "candidate_bytes": len(candidate),
               "recovery": "2026.01-opiarch-ram-recovery-1c4495317d5c+", "original_sha256": [sha(raw)]}
+    if sd:
+        policy["scope"] = "opiarch-sd-owner-v1"
     with tempfile.TemporaryDirectory(dir=destination.parent) as tmp:
         folder = Path(tmp) / "release"
         folder.mkdir(mode=0o700)
@@ -46,4 +48,8 @@ def create(original, image, fingerprint, destination):
 
 
 if __name__ == "__main__":
-    create(Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3], Path("spi-release"))
+    if len(sys.argv) != 4 and not (len(sys.argv) == 5 and sys.argv[4] == "--sd"):
+        sys.exit("Expected ORIGINAL IMAGE RELEASE_FINGERPRINT [--sd]")
+    sd = len(sys.argv) == 5
+    create(Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3],
+           Path("spi-sd-release" if sd else "spi-release"), sd=sd)

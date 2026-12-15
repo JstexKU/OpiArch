@@ -64,10 +64,10 @@ def export(device, name):
             return {"verified": True, "bytes": len(raw), "sha256": info["sha256"]}
 
 
-def release(spi, target, directory):
+def release(spi, target, directory, *, scope=SCOPE):
     _, payload = spi.spi_layout_snapshot(spi.INSTALLED)
     policy = p.signed_release(spi, payload, directory)
-    check(isinstance(policy, dict) and policy.get("scope") == SCOPE)
+    check(isinstance(policy, dict) and policy.get("scope") == scope)
     rules = {k: v for k, v in policy.items() if k != "scope"}
     sources = p.validate(spi, rules, target, payload)
     return policy, payload, sources
@@ -140,7 +140,7 @@ def seal(spi, work, fresh):
         clock = spi.clock_sample() | {"utc": int(time.time())}
         data = {"schema": 3, "purpose": "first-write", "target": target, "board_id": board,
                 "original_sha256": step["backup"], "candidate_sha256": spi.SPI_SHA256,
-                "recovery_version": spi.RECOVERY_VERSION, "operation": step["action"],
+                "recovery_version": fresh.get("runtime", spi.RECOVERY_VERSION), "operation": step["action"],
                 "before_sha256": step["before"], "desired_sha256": step["after"],
                 "erase_start": step["start"], "erase_extent": step["extent"],
                 "layout_reviewed": True, "offboard_backup_verified": True,
@@ -164,13 +164,13 @@ def seal(spi, work, fresh):
     check(spi.signed_approval(work, qualification=True) == data)
 
 
-def execute(spi, fresh, deadline):
+def execute(spi, fresh, deadline, *, sd_check=None):
     action = fresh["transition"]["action"]
     device = fresh["target"]["device"]
-    backup = p.EXTERNAL / "original"
+    backup = spi.SPI_LEDGER_MOUNT / "sd-original" if sd_check else p.EXTERNAL / "original"
 
     def recheck():
-        check(inspect(spi, device, action) == fresh)
+        check((sd_check() if sd_check else inspect(spi, device, action)) == fresh)
         check(time.clock_gettime(time.CLOCK_BOOTTIME) < deadline)
         s.save(STOP, {"snapshot": str(destination), "operation": action})
 

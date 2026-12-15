@@ -675,6 +675,8 @@ class Center:
                 ("r:spi-layout", self.tr("SPI candidate layout", "Структура SPI-образа")),
                 ("spi-audit", self.tr("Compare installed SPI (read-only)", "Сравнить установленную SPI (чтение)")),
                 ("spi-backup", self.tr("Create verified SPI backup", "Создать проверенную копию SPI")),
+                ("spi-install", self.tr("Install U-Boot in SPI", "Установить U-Boot в SPI")),
+                ("spi-restore", self.tr("Restore original SPI", "Восстановить исходный SPI")),
                 ("spi-write", self.tr("Check SPI update / recovery", "Проверить обновление / восстановление SPI"))]),
             ("diagnostics", self.tr("Diagnostics", "Диагностика"), [
                 ("r:failed", self.tr("Failed services", "Ошибки служб")), ("r:journal", self.tr("Recent errors", "Последние ошибки")),
@@ -704,7 +706,7 @@ class Center:
         labels = {item["id"]: item["name"] for item in self.management("modules")["modules"]}
         move = {
             "system": {"s:hostname", "s:locale", "s:zone", "s:keymap", "language", "font"},
-            "storage": {"r:boot", "r:spi-layout", "spi-audit", "spi-backup", "spi-write", "r:zram"},
+            "storage": {"r:boot", "r:spi-layout", "spi-audit", "spi-backup", "spi-write", "spi-install", "spi-restore", "r:zram"},
         }
         def items(actions, keys):
             return [entry for entry in old[actions] if entry[0] in keys]
@@ -786,8 +788,8 @@ class Center:
             self.ui.message("Use the local console or the read-only CLI plan.",
                             "Используйте локальную консоль или проверку через CLI.")
             return
-        self.ui.message("SPI updates are optional. Alpha permits inspection and backup only.",
-                        "Обновление SPI необязательно. В Alpha доступны проверка и резервирование.")
+        self.ui.message("SPI updates are optional. Public writes are closed.",
+                        "Обновление SPI необязательно. Публичная запись закрыта.")
         operation = self.ui.choose(self.tr("Check SPI", "Проверить SPI"),
                                    [("update", self.tr("Update compatibility", "Совместимость обновления")),
                                     ("restore", self.tr("Recovery readiness", "Готовность к восстановлению"))])
@@ -807,6 +809,14 @@ class Center:
                 self.view("SPI", json.dumps(result, indent=2))
 
     def dispatch(self, action):
+        if action in ("spi-install", "spi-restore"):
+            if not self.ui.confirm(self.tr(
+                    "Private acceptance. Connect OPIARCH_LEDGER USB. Review the backup and confirm on the local console?",
+                    "Закрытая приёмка. Подключите USB OPIARCH_LEDGER. Перейти к копированию и проверке на локальной консоли?")):
+                return
+            subprocess.run(["/usr/lib/opiarch/manage-spi-sd", "update" if action == "spi-install" else "restore",
+                            "ru" if self.ui.ru else "en"], check=True)
+            return
         if action in ("spi-audit", "spi-backup", "spi-write"):
             self.spi_action(action)
         elif action == "performance-settings":
