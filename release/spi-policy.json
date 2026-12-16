@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "purpose": "opiarch-spi-release",
+  "scope": "opiarch-sd-release-v1",
+  "version": "2026.01",
+  "compatible": "xunlong,orangepi-3b-v2.1",
+  "soc": "rockchip,rk3566",
+  "nor": "spi4.0",
+  "capacity": 16777216,
+  "erase_size": 4096,
+  "erase_start": 0,
+  "erase_extent": 1777664,
+  "candidate_sha256": "4bcba12431dbb8ed1c5140e8307b39b68f7e66a494e9f2670cf87107bcf07c12",
+  "candidate_bytes": 1775104,
+  "recovery": "2026.01-opiarch-ram-recovery-1c4495317d5c+",
+  "original_sha256": [
+    "1fd307bd9da9c76f02be542a42178392a898a6ff114ff50667cdbe25f939c887"
+  ]
+}

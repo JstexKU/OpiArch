@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""Private, signed microSD bench path. Production policy stays closed."""
+"""Signed microSD installation with separate owner and distribution scopes."""
 from contextlib import contextmanager
 import os
 from pathlib import Path
@@ -70,7 +70,12 @@ def verify(spi, action, initialize=False):
     with spi.approval_ledger():
         pass
     try:
-        policy, payload, sources = a.release(spi, target, root / "spi-sd-release", scope=SCOPE)
+        public = spi.INSTALLED / p.POLICY
+        if os.path.lexists(public):
+            policy, payload, sources = public_release(spi, target)
+            require(action == "update", "SPI_ALPHA_READ_ONLY")
+        else:
+            policy, payload, sources = a.release(spi, target, root / "spi-sd-release", scope=SCOPE)
     except p.FAILURES as exc:
         raise spi_manager.reason("SPI_SD_SIGNATURE") from exc
     parent = spi.SPI_SNAPSHOT_PARENT
@@ -174,3 +179,34 @@ def failure(exc, ru):
               "B.fd": "Открыт дескриптор устройства или проверка неполна",
               "B.mtd": "Не подтверждён свободный доступ к SPI"}.get(stage, "Изоляция не подтверждена")
     return reason + "\n" + msg
+
+
+def public_release(spi, target):
+    policy, payload, sources = a.release(spi, target, spi.INSTALLED, scope="opiarch-sd-release-v1")
+    require(sources == ["1fd307bd9da9c76f02be542a42178392a898a6ff114ff50667cdbe25f939c887"])
+    return policy, payload, sources
+
+
+def install_step(target):
+    # The combined path never erases a partitioned disk, including on retry.
+    if target.get("partitions") or target.get("partition_table"):
+        return "occupied"
+    if target["medium"] == "emmc":
+        return "emmc"
+    spi = live_install.load_backend("install_spi", "opiarch-boot.py")
+    try:
+        nor = spi.spi_target("mtd0")
+        spi.qualified_target(nor)
+        state = spi.inventory()
+        require(state["v2_1_detected"] and p.COMPATIBLE in state["compatible"])
+        p.hardware(spi)
+        current = spi.current_bytes(nor)
+        require(current == spi.current_bytes(nor))
+        if spi.sha(current) == "195f768f2393bb16b2fcdbffd3d6c9da27c700ed6426baf7534beca59ab22432":
+            return "installed" if state["bootloader_version"] == VERSIONS["restore"] else "restart"
+        _, _, sources = public_release(spi, nor)
+        if spi.sha(current) in sources and state["bootloader_version"] == VERSIONS["update"]:
+            return "update"
+    except p.FAILURES:
+        pass
+    return "unsupported"

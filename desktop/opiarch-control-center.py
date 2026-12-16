@@ -20,10 +20,20 @@ BACKEND = "/usr/bin/opiarch-desktop"
 MANAGEMENT = "/usr/bin/opiarchctl"
 # Complete EN/RU catalog; technical names and package identifiers stay intact.
 RU = {
+    "Full OpiArch installation on NVMe/eMMC": "Полная установка OpiArch на NVMe/eMMC",
+    "Use OpiArch from microSD": "Использовать OpiArch с microSD",
+    "No changes to SPI or internal storage.": "SPI и внутренние накопители останутся без изменений.",
+    "Target already partitioned. Check Boot Manager and the migration report. No erase.": "На диске уже есть разделы. Проверьте Boot Manager и отчёт переноса. Стирание отменено.",
+    "Restart from microSD and reopen Full installation.": "Перезагрузитесь с microSD и повторно откройте полную установку.",
+    "SPI state or release signature unverified. Separate migration remains available.": "Состояние SPI или подпись выпуска не подтверждены. Доступен отдельный перенос.",
+    "Back up and install SPI first. Connect OPIARCH_LEDGER. After reboot reopen Full installation. Disk erase requires separate confirmation.": "Подключите OPIARCH_LEDGER для копии и установки SPI. После перезагрузки снова откройте полную установку. Стирание диска подтверждается отдельно.",
+    "Verified OpiArch SPI. Skip flashing.": "SPI OpiArch проверен. Прошивка пропускается.",
+    "Shut down, remove microSD and power on.": "Выключите плату, извлеките microSD и включите питание.",
+
     "Install U-Boot in SPI": "Установить U-Boot в SPI",
     "Restore original SPI": "Восстановить исходный SPI",
-    "Private acceptance. Connect OPIARCH_LEDGER USB. Review the backup and confirm on the local console.":
-        "Закрытая приёмка. Подключите USB OPIARCH_LEDGER. Проверьте копию и подтвердите операцию на локальной консоли.",
+    "Connect OPIARCH_LEDGER USB. Review the backup and confirm on the local console.":
+        "Подключите USB OPIARCH_LEDGER. Проверьте копию и подтвердите операцию на локальной консоли.",
     "Writes enabled": "Запись разрешена",
     "First write qualification enabled": "Первая запись разрешена",
     "First write policy configured": "Политика первой записи настроена",
@@ -51,8 +61,8 @@ RU = {
     "Prepare NVMe boot?": "Подготовить загрузку с NVMe?",
     "Restart now?": "Перезагрузиться сейчас?",
     "Keep the microSD inserted. All sessions will close.": "Оставьте microSD в плате. Все сеансы будут закрыты.",
-    "SPI update is optional. Keep a working compatible bootloader. Public writes are closed. Private acceptance uses a local console.":
-        "Обновление SPI необязательно. Можно оставить рабочий совместимый загрузчик. Публичная запись закрыта. Приёмка проходит на локальной консоли.",
+    "SPI update is optional. Keep a working compatible bootloader. Signed policy and local confirmation required.":
+        "Обновление SPI необязательно. Можно оставить рабочий совместимый загрузчик. Нужны подписанная политика и локальное подтверждение.",
     "Check SPI update compatibility": "Проверить совместимость обновления SPI",
     "Check SPI recovery readiness": "Проверить готовность к восстановлению SPI",
     "Board bound": "Копия привязана к плате",
@@ -1033,7 +1043,7 @@ class App(Adw.Application):
                 self.module_button(page, "Saved Wi-Fi and Ethernet settings", self.open_network_editor)
             self.network_cards(page, data)
         elif name == "bootloader":
-            page.append(self.label(self.tr("SPI update is optional. Keep a working compatible bootloader. Public writes are closed. Private acceptance uses a local console.")))
+            page.append(self.label(self.tr("SPI update is optional. Keep a working compatible bootloader. Signed policy and local confirmation required.")))
             targets = [row for row in (data.get("mtd") or []) if row.get("type") == "nor"]
             if len(targets) == 1 and re.fullmatch(r"mtd[0-9]{1,4}", targets[0].get("device", "")):
                 device = targets[0]["device"]
@@ -1048,7 +1058,7 @@ class App(Adw.Application):
                                                    action, self.language()], Gio.SubprocessFlags.NONE)
                         proc.wait_check_async(None, finished)
                     self.prompt("Install U-Boot in SPI" if action == "update" else "Restore original SPI",
-                                "Private acceptance. Connect OPIARCH_LEDGER USB. Review the backup and confirm on the local console.",
+                                "Connect OPIARCH_LEDGER USB. Review the backup and confirm on the local console.",
                                 launch)
                 self.module_button(page, "Install U-Boot in SPI", lambda: sd_session("update"))
                 self.module_button(page, "Restore original SPI", lambda: sd_session("restore"))
@@ -1091,6 +1101,8 @@ class App(Adw.Application):
                 lambda data, error: self.notice(error or data["summary"][self.language()])))
             for medium, title in (("sd", "Boot from microSD"), ("nvme", "Boot from NVMe via microSD")):
                 self.module_button(page, title, lambda target=medium: self.switch_boot(target))
+            self.module_button(page, "Use OpiArch from microSD", lambda: self.notice(self.tr("No changes to SPI or internal storage.")))
+            self.module_button(page, "Full OpiArch installation on NVMe/eMMC", lambda: self.live_migration(page, full=True))
             self.module_button(page, "Migrate installed system to NVMe or eMMC", lambda: self.live_migration(page))
             self.module_button(page, "View last NVMe migration report", lambda: self.query(
                 ["storage", "live-report", "--polkit"], self.show_install_report))
@@ -1401,7 +1413,7 @@ class App(Adw.Application):
 
         self.query(["storage", "switch-plan", *options], review)
 
-    def live_migration(self, page):
+    def live_migration(self, page, full=False):
         if self.busy:
             return
         tr = self.tr
@@ -1429,6 +1441,18 @@ class App(Adw.Application):
                         "eMMC uses its user-area bootloader. The original microSD is preserved."
                         if plan["targets"][0]["medium"] == "emmc" else
                         "The SD menu keeps the original default. Autonomous NVMe boot requires compatible SPI U-Boot.")
+                    if full:
+                        step = plan.get("install_step")
+                        if step == "update":
+                            self.prompt("Install U-Boot in SPI", summary + "\n" + tr("Back up and install SPI first. Connect OPIARCH_LEDGER. After reboot reopen Full installation. Disk erase requires separate confirmation."),
+                                        lambda: Gio.Subprocess.new(["/usr/bin/pkexec", "/usr/lib/opiarch/manage-spi-sd",
+                                                                     "update", self.language()], Gio.SubprocessFlags.NONE))
+                            return
+                        if step not in ("installed", "emmc"):
+                            self.notice(tr({"occupied": "Target already partitioned. Check Boot Manager and the migration report. No erase.", "restart": "Restart from microSD and reopen Full installation."}.get(step, "SPI state or release signature unverified. Separate migration remains available.")))
+                            return
+                        if step == "installed":
+                            summary += "\n" + tr("Verified OpiArch SPI. Skip flashing.")
                     def apply():
                         if self.busy:
                             return
@@ -1441,6 +1465,8 @@ class App(Adw.Application):
                             self.operation_progress = None
                             self.set_busy(False)
                             label.set_text(tr("Storage migration failed.") if failure else tr("Storage migration verified."))
+                            if full and not failure and report:
+                                self.notice(tr("Shut down, remove microSD and power on."))
                             if not failure and report and report.get("next_boot"):
                                 self.prompt("Prepare NVMe boot?", self.format_data(report),
                                             lambda: self.switch_boot("nvme"))

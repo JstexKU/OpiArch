@@ -275,6 +275,13 @@ def ensure_pacman_keyring():
         return
     run("pacman-key", "--init")
     run("pacman-key", "--populate", "archlinuxarm")
+    key = Path("/etc/opiarch/repository-owner.asc")
+    if key.exists():
+        import hashlib
+        if hashlib.sha256(key.read_bytes()).hexdigest() != "4789d8fb8ca1c60fee8e7ff0537b5d3f2877d4eeca3980f0650c6991f9aca845":
+            raise RuntimeError("Unexpected OpiArch release key")
+        run("pacman-key", "--add", str(key))
+        run("pacman-key", "--lsign-key", "A30BF37012B0B7661B338760BE1435946A58BC9B")
     atomic(ready, "1\n")
 
 

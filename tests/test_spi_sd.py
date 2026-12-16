@@ -25,6 +25,16 @@ class SD(unittest.TestCase):
             self.assertEqual(run.call_args_list[-2].args[0][1:], ["stop", "display-manager.service"])
             self.assertEqual(run.call_args.args[0], ["/usr/bin/chvt", "4"])
 
+    def test_full_install(self):
+        self.assertEqual(sd.install_step({"partitions": [1]}), "occupied")
+        self.assertEqual(sd.install_step({"medium": "emmc"}), "emmc")
+        with (patch.object(sd.live_install, "load_backend", return_value=self.spi), patch.object(sd.p, "hardware")):
+            self.spi.inventory.return_value["bootloader_version"] = sd.VERSIONS["restore"]
+            self.spi.sha = lambda _: "195f768f2393bb16b2fcdbffd3d6c9da27c700ed6426baf7534beca59ab22432"
+            self.assertEqual(sd.install_step({"medium": "nvme"}), "installed")
+            self.spi.inventory.return_value["bootloader_version"] = "other"
+            self.assertEqual(sd.install_step({"medium": "nvme"}), "restart")
+
     def test_scopes_are_disjoint(self):
         for scope in (sd.SCOPE, sd.a.SCOPE):
             self.policy["scope"] = scope

@@ -73,7 +73,9 @@ def review(device=None):
     medium = plan["targets"][0]["medium"]
     modes = ("emmc-user-area", "original-microsd") if medium == "emmc" else (
         "sd-uboot-nvme-root", "compatible-spi-uboot-nvme", "original-microsd")
-    return plan | {"plan_token": token, "token_max_age_seconds": CONFIRMATION_SECONDS,
+    from .spi_sd import install_step
+    step = install_step(plan["targets"][0]) if "partitions" in plan["targets"][0] else "unsupported"
+    return plan | {"install_step": step, "plan_token": token, "token_max_age_seconds": CONFIRMATION_SECONDS,
                    "boot_modes": modes, "boot_modes_verified_on_board": False}
 
 

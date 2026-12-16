@@ -170,7 +170,7 @@ class Center:
         self.view(self.tr("Performance and power", "Производительность и питание"),
                   json.dumps(result, ensure_ascii=False, indent=2))
 
-    def live_migration(self):
+    def live_migration(self, full=False):
         title = self.tr("Migrate installed system to NVMe or eMMC", "Перенести установленную систему на NVMe или eMMC")
         found = self.management("storage", "live-plan", timeout=None)
         choices = [(item["by_id"][0], f'{item["model"] or "NVMe"} · {item["bytes"]} B · {item["by_id"][0]}')
@@ -186,6 +186,17 @@ class Center:
             plan = self.management("storage", "live-plan", "--device", device, timeout=None)
             self.view(title, json.dumps({k: v for k, v in plan.items() if k != "plan_token"},
                                        ensure_ascii=False, indent=2))
+            if full:
+                step = plan.get("install_step")
+                if step == "update":
+                    if self.ui.confirm(self.tr("Back up and install SPI first. Connect OPIARCH_LEDGER. After reboot reopen Full installation. Disk erase requires separate confirmation.", "Подключите OPIARCH_LEDGER для копии и установки SPI. После перезагрузки снова откройте полную установку. Стирание диска подтверждается отдельно.")):
+                        self.dispatch("spi-install")
+                    return
+                if step not in ("installed", "emmc"):
+                    self.view(title, {"occupied": self.tr("Target already partitioned. Check Boot Manager and the migration report. No erase.", "На диске уже есть разделы. Проверьте Boot Manager и отчёт переноса. Стирание отменено."), "restart": self.tr("Restart from microSD and reopen Full installation.", "Перезагрузитесь с microSD и повторно откройте полную установку.")}.get(step, self.tr("SPI state or release signature unverified. Separate migration remains available.", "Состояние SPI или подпись выпуска не подтверждены. Доступен отдельный перенос.")))
+                    return
+                if step == "installed":
+                    self.view(title, self.tr("Verified OpiArch SPI. Skip flashing.", "SPI OpiArch проверен. Прошивка пропускается."))
             if not self.ui.confirm(self.tr("Erase this device and migrate the installed system?",
                                            "Удалить данные на этом накопителе и перенести установленную систему?")):
                 return
@@ -205,6 +216,8 @@ class Center:
                                      *auth, timeout=None, stages=stages)
         self.view(title, json.dumps(result, ensure_ascii=False, indent=2))
 
+        if full and result.get("state") == "completed":
+            self.view(title, self.tr("Shut down, remove microSD and power on.", "Выключите плату, извлеките microSD и включите питание."))
         if device != "report" and result.get("next_boot") and self.ui.confirm(
                 self.tr("Prepare NVMe boot?", "Подготовить загрузку с NVMe?")):
             self.switch_boot("nvme")
@@ -720,6 +733,8 @@ class Center:
                 actions.extend(item for item in old[key] if item[0] not in move.get(key, set()))
             if module == "storage":
                 actions.append(("boot-manager", self.tr("Boot Manager", "Управление загрузкой")))
+                actions.append(("sd-only", self.tr("Use OpiArch from microSD", "Использовать OpiArch с microSD")))
+                actions.append(("full-install", self.tr("Full OpiArch installation on NVMe/eMMC", "Полная установка OpiArch на NVMe/eMMC")))
                 actions.append(("live-migration", self.tr("Migrate installed system to NVMe or eMMC",
                                                            "Перенести установленную систему на NVMe или eMMC")))
                 actions.append(("prepare-storage-image", self.tr("Prepare storage image", "Подготовить образ накопителя")))
@@ -811,8 +826,8 @@ class Center:
     def dispatch(self, action):
         if action in ("spi-install", "spi-restore"):
             if not self.ui.confirm(self.tr(
-                    "Private acceptance. Connect OPIARCH_LEDGER USB. Review the backup and confirm on the local console?",
-                    "Закрытая приёмка. Подключите USB OPIARCH_LEDGER. Перейти к копированию и проверке на локальной консоли?")):
+                    "Connect OPIARCH_LEDGER USB. Review the backup and confirm on the local console?",
+                    "Подключите USB OPIARCH_LEDGER. Перейти к копированию и проверке на локальной консоли?")):
                 return
             subprocess.run(["/usr/lib/opiarch/manage-spi-sd", "update" if action == "spi-install" else "restore",
                             "ru" if self.ui.ru else "en"], check=True)
@@ -825,6 +840,10 @@ class Center:
             self.recovery_points()
         elif action == "boot-manager":
             self.switch_boot()
+        elif action == "sd-only":
+            self.view(self.tr("Use OpiArch from microSD", "Использовать OpiArch с microSD"), self.tr("No changes to SPI or internal storage.", "SPI и внутренние накопители останутся без изменений."))
+        elif action == "full-install":
+            self.live_migration(full=True)
         elif action == "live-migration":
             self.live_migration()
         elif action == "prepare-storage-image":

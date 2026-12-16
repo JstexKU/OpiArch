@@ -17,8 +17,8 @@ EXTERNAL = Path("/mnt/opiarch-spi-backup")
 POLICY = "spi-policy.json"
 FAILURES = (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError, Error)
 ADVICE = localized(
-    "Keep a working compatible bootloader. Armbian U-Boot 2026.01 booted NVMe without microSD on the reference board. SPI update is optional. Alpha permits inspection and backup only.",
-    "Можно оставить рабочий совместимый загрузчик. На эталонной плате Armbian U-Boot 2026.01 загрузил NVMe без microSD. Обновлять SPI необязательно. В Alpha доступны только проверка и резервирование.")
+    "Keep a working compatible bootloader. Armbian U-Boot 2026.01 booted NVMe without microSD on the reference board. SPI update is optional. SPI installation requires the separate local console.",
+    "Можно оставить рабочий совместимый загрузчик. На эталонной плате Armbian U-Boot 2026.01 загрузил NVMe без microSD. Обновлять SPI необязательно. Установка SPI требует отдельной локальной консоли.")
 
 
 def installed(spi, current):
