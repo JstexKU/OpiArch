@@ -1,1 +1,9 @@
-exit 1
+set -euxo pipefail
+mkdir /target
+cp -a payload /target/
+touch /target/.opiarch-new /target/fstab
+mv /tmp/download/root.tar.gz /target/
+for v in base touch; do
+ echo "$v" >/target/edition
+ bash netboot/deploy
+done
