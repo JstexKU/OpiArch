@@ -1,0 +1,27 @@
+name: Publish OpiArch Alpha
+on:
+  push:
+    branches: [publish-alpha-1]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      GH_REPO: JstexKU/OpiArch
+      GH_TOKEN: ${{ github.token }}
+      TARGET: 9c47c56f201196565dc6617b7eb0e67e31d425a6
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Publish project sources
+        shell: bash
+        run: |
+          tag=opiarch-sources-0.1.0-alpha.1-supplement
+          if gh release view "$tag"; then exit 0; fi
+          git archive --prefix=OpiArch/ "$TARGET" | zstd -o OpiArch-alpha-source.tar.zst
+          sha256sum OpiArch-alpha-source.tar.zst > SHA256SUMS
+          printf '{"commit":"%s","project":"OpiArch","archive":"OpiArch-alpha-source.tar.zst"}\n' "$TARGET" > index.json
+          gh release create "$tag" --target "$TARGET" --prerelease --title "OpiArch Alpha 1 — project sources" --notes "Project sources and packaging scripts. Kernel and U-Boot sources: https://github.com/JstexKU/OpiArch/releases/tag/opiarch-sources-0.1.0-alpha.1" OpiArch-alpha-source.tar.zst SHA256SUMS index.json
