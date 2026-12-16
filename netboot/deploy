@@ -6,6 +6,7 @@ test -f .opiarch-new
 test ! -e @/etc
 rm -rf stage
 mkdir stage
+mount --bind stage stage
 tar --numeric-owner -xzpf root.tar.gz -C stage
 mkdir -p stage/dev stage/proc stage/sys stage/run stage/payload
 cp -a payload/. stage/payload/
@@ -17,3 +18,4 @@ chroot stage /bin/bash /payload/configure "$(cat edition)"
 for d in run sys proc dev; do umount stage/$d; done
 rm -rf stage/payload
 cp fstab stage/etc/fstab
+umount stage

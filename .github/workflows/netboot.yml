@@ -7,6 +7,15 @@ on:
 permissions:
   contents: read
 jobs:
+  runtime:
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: |
+          mkdir ram src
+          docker run --rm -v "$PWD/ram:/ram" -v "$PWD/src:/src" -v "$PWD/netboot:/code:ro" debian:bookworm-slim bash /code/runtime
   images:
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 90

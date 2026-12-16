@@ -1,0 +1,27 @@
+# Executed inside a disposable native Debian arm64 container.
+set -euo pipefail
+sed -i 's/^Types: deb$/Types: deb deb-src/' /etc/apt/sources.list.d/debian.sources
+apt-get update -qq
+apt-get install -y --no-install-recommends busybox-static curl gpgv ca-certificates kmod
+mkdir -p /ram/{bin,dev,etc,proc,sys,tmp,target,sd,run,root,usr/share/doc} /src
+bins=(/bin/busybox /usr/bin/curl /usr/bin/gpgv /bin/tar /bin/gzip /bin/kmod)
+mapfile -t libs < <(for b in "${bins[@]}"; do ldd "$b" || :; done | awk '$2=="=>" && $3~/^\// {print $3} $1~/^\// {print $1}' | sort -u)
+cp -L "${bins[@]}" /ram/bin/
+cp --parents -L "${libs[@]}" /etc/ssl/certs/ca-certificates.crt /etc/nsswitch.conf /ram
+ln -s busybox /ram/bin/sh
+ln -s kmod /ram/bin/modprobe
+for f in "${bins[@]}" "${libs[@]}"; do
+  dpkg-query -S "$f" 2>/dev/null || dpkg-query -S "$(readlink -f "$f")" || dpkg-query -S "${f#/usr}"
+done | cut -d: -f1 | cat - <(echo ca-certificates) | sort -u >/tmp/pkgs
+cd /src
+while read -r p; do
+  file=/usr/share/doc/$p/copyright
+  [[ -f $file ]] || file=/usr/share/doc/$p:arm64/copyright
+  cp -L "$file" "$p.copyright"
+  dpkg-query -W -f='${source:Package}=${source:Version}\n' "$p"
+done </tmp/pkgs | sort -u >sources.txt
+xargs -n1 apt-get -q --download-only source < sources.txt
+cp *.copyright /ram/usr/share/doc/
+chroot /ram /bin/busybox --list | grep -Ex 'udhcpc|ntpd|mount|blkid|chroot'
+chroot /ram /bin/curl --version
+chroot /ram /bin/gpgv --version

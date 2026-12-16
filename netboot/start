@@ -1,0 +1,30 @@
+#!/bin/sh
+set -eu
+grep -aq 'xunlong,orangepi-3b-v2.1' /proc/device-tree/compatible
+sleep 5
+sd=
+for disk in /sys/block/mmcblk[0-9]; do
+  [ "$(cat "$disk/device/type")" = SD ] || continue
+  dev=/dev/${disk##*/}
+  blkid "${dev}p2" | grep -F "$(cat /uuid)" || continue
+  [ -z "$sd" ]
+  sd=$dev
+done
+test -n "$sd"
+mount -t btrfs -o subvolid=5,compress=zstd:3 "${sd}p2" /target
+mount -t vfat "${sd}p1" /sd
+cd /target
+test -f .opiarch-new
+if [ ! -f .completed ]; then
+  echo 'Waiting for Ethernet DHCP...'
+  udhcpc -i eth0 -n -q -t 10 -s /dhcp
+  timeout 35 ntpd -n -q -p pool.ntp.org || true
+  echo 'Downloading and verifying Arch Linux ARM...'
+  /fetch /target/payload
+  /deploy
+  /activate
+fi
+cp extlinux.conf /sd/extlinux/new
+sync
+mv -f /sd/extlinux/new /sd/extlinux/extlinux.conf
+sync
