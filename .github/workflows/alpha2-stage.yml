@@ -1,0 +1,28 @@
+name: Stage signed-release inputs
+on:
+  push:
+    branches: [publish-alpha-2]
+permissions:
+  actions: read
+  contents: write
+jobs:
+  stage:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: JstexKU/OpiArch
+      TARGET: 263289a5ec03bec5a940e5de8c1d346eba20fe05
+      BUILD: 49824760453
+      TAG: v0.1.0-alpha.2
+    steps:
+      - name: Stage verified files for owner signing
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api "repos/$GH_REPO/actions/runs/$BUILD" | jq -e --arg sha "$TARGET" '.head_sha==$sha and .conclusion=="success" and .head_branch=="opi-034" and .path==".github/workflows/netboot.yml" and .event=="push"'
+          gh run download "$BUILD" -n alpha2 -D outputs
+          cd outputs
+          sha256sum -c SHA256SUMS
+          test "$(gh api "repos/$GH_REPO/git/ref/heads/main" --jq .object.sha)" = "$TARGET"
+          gh api -X POST "repos/$GH_REPO/git/refs" -f ref="refs/tags/$TAG" -f sha="$TARGET"
+          gh release create "$TAG" --target "$TARGET" --verify-tag --prerelease --draft --title 'OpiArch 0.1.0 Alpha 2 — Network installation' --notes-file RELEASE_NOTES.md *
