@@ -1,12 +1,13 @@
 #!/bin/sh
 export PATH=/bin HOME=/root
+/bin/busybox mount -t proc proc /proc
 /bin/busybox --install -s /bin
 mount -t devtmpfs devtmpfs /dev
-mount -t proc proc /proc
 mount -t sysfs sys /sys
 mkdir -p /dev/pts
 mount -t devpts devpts /dev/pts
 exec </dev/console >/dev/console 2>&1
+if [ "$(date +%s)" -lt "$(cat /epoch)" ]; then date -s "@$(cat /epoch)"; fi
 for mod in nls_iso8859-1 rtc_rk808 phy_rockchip_naneng_combphy dwmac_rk rockchipdrm; do modprobe "$mod" || :; done
 echo "OpiArch Alpha 2 / microSD network setup"
 if /start; then echo 'Installation complete'; else echo 'Setup interrupted. Check Ethernet, retrying in 45s.'; sleep 45; fi

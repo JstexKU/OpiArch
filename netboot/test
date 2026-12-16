@@ -1,9 +1,36 @@
 set -euxo pipefail
-mkdir /target
-cp -a payload /target/
-touch /target/.opiarch-new /target/fstab
-mv /tmp/download/root.tar.gz /target/
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
 for v in base touch; do
- echo "$v" >/target/edition
- bash netboot/deploy
+  zstd -d --sparse public/opiarch-$v-netinstall-aarch64.img.zst -o check.img
+  l=$(losetup -fP --show check.img)
+  udevadm settle
+  mount -o compress=zstd:3 "${l}p2" /target
+  mount "${l}p1" /sd
+  mkdir check
+  (cd check; gzip -dc /sd/netboot.gz | cpio -idmu)
+  for d in dev proc sys target sd; do mount --bind /$d check/$d; done
+  cp /etc/resolv.conf check/etc/
+  run(){ chroot check /bin/sh -ec "export PATH=/bin HOME=/root; cd /target; $1"; }
+  run '/bin/busybox --install -s /bin; for b in udhcpc timeout blkid gpgv curl cmp chroot modprobe chronyd; do command -v "$b"; done'
+  run "blkid ${l}p2 | grep -F \"\$(cat /uuid)\""
+  if [[ $v == base ]]; then
+    run 'curl -fSL --retry 2 -r 0-1048575 https://mirror.math.princeton.edu/pub/archlinuxarm/os/ArchLinuxARM-aarch64-latest.tar.gz -o root.tar.gz; test -s root.tar.gz'
+    run '/fetch /target/payload'
+    cp /target/root.tar.gz /tmp/verified.tar.gz
+  else
+    cp /tmp/verified.tar.gz /target/root.tar.gz
+  fi
+  run '/deploy; /activate; /activate'
+  cmp /sd/extlinux/extlinux.conf /target/extlinux.conf
+  grep -q subvol=@ /target/@/etc/fstab
+  test -s /sd/initramfs-opiarch-pciefix.img
+  test -f /target/@/usr/lib/opiarch/firstboot-core.py
+  test "$(stat -c %u /target/@)" = 0
+  for d in sd target sys proc dev; do umount check/$d; done
+  umount /target /sd
+  losetup -d "$l"
+  rm check.img
+  mv check "checked-$v"
 done
+cd public
+sha256sum * | tee SHA256SUMS

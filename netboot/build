@@ -1,5 +1,6 @@
-set -eu
-mkdir -p /tmp/download
-cd /tmp/download
-curl -fSL -r 0-1048575 https://mirror.math.princeton.edu/pub/archlinuxarm/os/ArchLinuxARM-aarch64-latest.tar.gz -o root.tar.gz || true
-bash "$OLDPWD/netboot/fetch" "$OLDPWD/payload"
+set -euo pipefail
+mkdir ram src
+docker run --rm -v "$PWD/ram:/ram" -v "$PWD/src:/src" -v "$PWD/netboot:/code:ro" debian:bookworm-slim bash /code/runtime
+tar -cf - src | zstd -T2 -1 -o public/installer-sources.tar.zst
+cp payload/owner-public.asc public/
+bash netboot/cards

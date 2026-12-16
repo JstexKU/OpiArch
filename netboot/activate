@@ -1,0 +1,27 @@
+#!/bin/sh
+set -eu
+cd /target
+test -f .opiarch-new
+if [ ! -f .ready ]; then
+  test -s bootstage/initramfs-opiarch-pciefix.img
+  cp bootstage/initramfs-opiarch-pciefix.img /sd/
+  cmp bootstage/Image-opiarch-pciefix /sd/Image-opiarch-pciefix
+  cmp bootstage/dtbs/rockchip/rk3566-orangepi-3b-v2.1-pciefix.dtb /sd/dtbs/rockchip/rk3566-orangepi-3b-v2.1-pciefix.dtb
+  sync
+  touch .ready
+  sync
+fi
+if [ -d stage ]; then
+  test ! -e @
+  rm -rf bootstage/* stage/var/cache/pacman/pkg/*
+  mv stage @
+fi
+test -s @/etc/fstab
+test -x @/usr/bin/opiarch-firstboot
+touch .completed
+sync
+rm -f root.tar.gz root.sig
+cp extlinux.conf /sd/extlinux/new
+sync
+mv -f /sd/extlinux/new /sd/extlinux/extlinux.conf
+sync

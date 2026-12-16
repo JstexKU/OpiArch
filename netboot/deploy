@@ -4,17 +4,21 @@ set -eu
 cd /target
 test -f .opiarch-new
 test ! -e @/etc
-rm -rf stage
-mkdir stage
+test -d stage
+rm -rf stage/* stage/.[!.]* stage/..?*
 mount --bind stage stage
+rm -rf bootstage/*
 tar --numeric-owner -xzpf root.tar.gz -C stage
 mkdir -p stage/dev stage/proc stage/sys stage/run stage/payload
+rm -rf stage/boot/*
+mount --bind bootstage stage/boot
 cp -a payload/. stage/payload/
 rm -f stage/etc/resolv.conf
 cp /etc/resolv.conf stage/etc/resolv.conf
 for d in dev proc sys; do mount --bind /$d stage/$d; done
 mount -t tmpfs tmpfs stage/run
 chroot stage /bin/bash /payload/configure "$(cat edition)"
+umount stage/boot
 for d in run sys proc dev; do umount stage/$d; done
 rm -rf stage/payload
 cp fstab stage/etc/fstab

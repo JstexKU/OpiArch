@@ -1,0 +1,53 @@
+set -euxo pipefail
+apt-get update -qq
+apt-get install -y btrfs-progs gdisk dosfstools cpio
+mkdir -p /target /sd k
+tar --zstd -xf payload/repository/linux-opiarch-*.zst -C k boot usr/lib/modules
+tar --zstd -xf payload/repository/uboot-*.zst -C k usr/share/opiarch/uboot/u-boot-rockchip.bin
+ub=k/usr/share/opiarch/uboot/u-boot-rockchip.bin
+test "$(stat -c %s "$ub")" -lt 16744448
+mkdir -p ram/lib
+cp -a k/usr/lib/modules ram/lib/
+date +%s >ram/epoch
+chown -R root:root payload ram
+depmod -b ram 7.3.8-opiarch-pciefix
+for mod in dwmac_rk rockchipdrm nls_iso8859-1 rtc_rk808 phy_rockchip_naneng_combphy; do modprobe -d "$PWD/ram" -S 7.3.8-opiarch-pciefix --show-depends "$mod" >>deps; done
+find ram/lib/modules -name "*.ko" | while read -r p; do grep -Fq "/$p" deps || rm "$p"; done
+depmod -b ram 7.3.8-opiarch-pciefix
+for m in dwmac_rk rockchipdrm nls_iso8859-1; do modprobe -d "$PWD/ram" -S 7.3.8-opiarch-pciefix --show-depends "$m"; done
+install -m755 netboot/{init,dhcp,start,fetch,deploy,activate} ram/
+test -z "$(find ram payload -name '*.key' -o -name '*.pem' -o -name 'private-keys-v1.d')"
+for v in base touch; do
+  img=$PWD/opiarch-$v-netinstall-aarch64.img
+  truncate -s 12G "$img"
+  sgdisk -o -n 1:32768:2129919 -t 1:0700 -c 1:OPIARCH_BOOT -n 2:2129920:0 -t 2:8300 -c 2:OPIARCH_ROOT "$img"
+  dd if="$ub" of="$img" bs=512 seek=64 conv=notrunc
+  cmp -n "$(stat -c %s "$ub")" -i 32768:0 "$img" "$ub"
+  sgdisk -v "$img"
+  l=$(losetup -fP --show "$img")
+  test "$(losetup -nO BACK-FILE "$l")" = "$img"
+  udevadm settle
+  mkfs.vfat -F32 -n OPIARCHBOOT "${l}p1"
+  mkfs.btrfs -f -L OPIARCHROOT "${l}p2"
+  mount "${l}p1" /sd
+  mount -o compress=zstd:3 "${l}p2" /target
+  for s in stage bootstage @home @log @cache @snapshots; do btrfs subvolume create /target/$s; done
+  blkid -s UUID -o value "${l}p2" >ram/uuid
+  python3 installer/image-layout.py configs "$(cat ram/uuid)" "$(blkid -s UUID -o value "${l}p1")" /target --no-stock
+  cp -a payload /target/
+  echo "$v" >/target/edition
+  touch /target/.opiarch-new
+  mkdir /sd/extlinux
+  cp -r k/boot/* /sd/
+  sed 's/initramfs-opiarch-pciefix.img/netboot.gz/;s/OpiArch patched kernel/OpiArch Ethernet setup/' /target/extlinux.conf >/sd/extlinux/extlinux.conf
+  (cd ram; find . -print0 | cpio --null -o -H newc | gzip -1) >/sd/netboot.gz
+  gzip -t /sd/netboot.gz
+  du -h /sd/netboot.gz
+  umount /target /sd
+  fsck.vfat -n "${l}p1"
+  btrfs check --readonly "${l}p2"
+  losetup -d "$l"
+  zstd -T2 -2 "$img" -o "public/$(basename "$img").zst"
+  zstd -t "public/$(basename "$img").zst"
+  rm "$img"
+done
