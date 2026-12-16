@@ -44,3 +44,17 @@ jobs:
           test "$(ls | wc -l)" = 24
           tag=opiarch-testing-000000003
           gh release view "$tag" || gh release create "$tag" --target "$TARGET" --prerelease --title "OpiArch testing 000000003" --notes "Signed aarch64 Pacman repository. Release key A30BF37012B0B7661B338760BE1435946A58BC9B. Sources https://github.com/JstexKU/OpiArch/releases/tag/opiarch-sources-0.1.0-alpha.1-supplement" *
+      - name: Publish Alpha 1
+        shell: bash
+        run: |
+          cd kit
+          cp ../install-alpha.sh ../PRE-RELEASE.md .
+          bash -n install-alpha.sh
+          for path in usr/share/opiarch/uboot/u-boot-rockchip-spi.bin usr/share/licenses/uboot-opiarch/rkbin-LICENSE.TXT usr/share/licenses/uboot-opiarch/uboot-Licenses-README; do
+            tar --zstd -xOf repository/uboot-*.zst "$path" > "${path##*/}"
+          done
+          gpgv --keyring "$PWD/key.gpg" u-boot-rockchip-spi.bin.sig u-boot-rockchip-spi.bin
+          tar -cf opiarch-packages.tar repository
+          assets=(install-alpha.sh owner-public.asc opiarch-packages.tar instructions.tar* LICENSE RELEASE_NOTES*.md spi-policy.json* u-boot-rockchip-spi.bin* rkbin-LICENSE.TXT uboot-Licenses-README)
+          sha256sum "${assets[@]}" > SHA256SUMS
+          gh release create v0.1.0-alpha.1 --target "$TARGET" --prerelease --title "OpiArch 0.1.0 Alpha 1" --notes-file PRE-RELEASE.md SHA256SUMS "${assets[@]}"
