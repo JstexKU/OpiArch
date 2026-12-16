@@ -2,6 +2,8 @@ set -euo pipefail
 export HOME=/root LANG=C PATH=/usr/local/sbin:/usr/local/bin:/usr/bin
 cd /payload
 cp -a overlay/. /
+chmod 755 /
+chown root:root /
 chmod 755 /usr/lib/opiarch/console-login
 if id alarm >/dev/null 2>&1; then userdel -r alarm; fi
 usermod -p '!' root
@@ -33,7 +35,11 @@ fi
 packages+=(opiarch-management opiarch-branding opiarch-kernel-hooks linux-opiarch uboot-opiarch)
 pacman -Syu --disable-sandbox-filesystem --noconfirm --needed "${packages[@]}"
 pacman -Q "${packages[@]}"
-sed -i 's|file:///payload/repository|https://github.com/JstexKU/OpiArch/releases/download/opiarch-testing-000000003|' /etc/pacman.conf
+if pacman -Q linux-aarch64 >/dev/null 2>&1; then pacman -R --noconfirm linux-aarch64; fi
+test -s /boot/Image-opiarch-pciefix
+test -s /boot/dtbs/rockchip/rk3566-orangepi-3b-v2.1-pciefix.dtb
+python -I /payload/channel.py
+install -m644 image-layout.py /usr/lib/opiarch/image-layout.py
 install -m755 firstboot-entry.py /usr/bin/opiarch-firstboot
 install -m755 opiarch-storage.py /usr/bin/opiarch-storage
 install -m755 opiarch-install /usr/bin/

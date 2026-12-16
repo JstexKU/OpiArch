@@ -1,12 +1,11 @@
 <div align="center">
 
-**OPI-033-RELEASE · Alpha RC** · [Установка и ограничения](docs/opi-033.ru.md) · Management 0.1.0-33 · Control Center 0.1.0-28 · SPI update ✓ · NVMe ✓
+**Alpha 2 · Сетевая установка на microSD** · [Base](https://github.com/JstexKU/OpiArch/releases/download/v0.1.0-alpha.2/opiarch-base-netinstall-aarch64.img.zst) · [Touch](https://github.com/JstexKU/OpiArch/releases/download/v0.1.0-alpha.2/opiarch-touch-netinstall-aarch64.img.zst) · [Linux / Windows](netboot/INSTALL.ru.md)
 
 [Коллекция обоев OPI-030 и форматы](branding/wallpapers/README.md)
 
 **Актуальная политика (14.12.2026):** [завершение Alpha и дальнейшие выпуски патченного ядра](release/maintenance-policy.md). Последующие исторические этапы не являются обязательствами.
-
-В OPI-025 новые публичные образы готовятся с ядром OpiArch. Миграция сохраняет поддерживаемые пункты загрузки исходной системы. Alpha сохраняет штатный подписанный Libxml2 с документированными остаточными рисками. Для публикации остаются требования к исходникам, физической приёмке и решению владельца.
+Первый запуск требует Ethernet, DHCP и доступа в интернет. Используйте запасную карту от 16 ГБ. [Ограничения Alpha 2](netboot/RELEASE_NOTES.ru.md).
 [Подготовка пакетов OPI-024-FINAL](release/opi-024-final.ru.md)
 
 

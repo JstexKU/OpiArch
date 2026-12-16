@@ -8,7 +8,8 @@ curl -fsSL --retry 4 "https://keyserver.ubuntu.com/pks/lookup?op=get&search=0x$k
 gpg --export "$key" >arch.gpg
 test -s arch.gpg
 cp -a ../overlays/base overlay
-cp ../desktop/firstboot-entry.py ../installer/{opiarch-storage.py,opiarch-install,opiarch-expand.service} ../netboot/configure .
+cp ../desktop/firstboot-entry.py ../installer/{image-layout.py,opiarch-storage.py,opiarch-install,opiarch-expand.service} ../netboot/configure ../netboot/channel.py .
 jq -r '.required[]' ../profiles/base/packages.json >base
 cp ../profiles/touch/packages.txt touch
 echo gdm >>touch
+echo plymouth >>touch

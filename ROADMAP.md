@@ -1,12 +1,11 @@
-# Roadmap — v0.1.0-alpha.1
+# Roadmap — v0.1.0-alpha.2
 
-**OPI-033-RELEASE · Alpha RC** · [Installation and limits](docs/opi-033.md) · Management 0.1.0-33 · Control Center 0.1.0-28 · SPI update ✓ · NVMe ✓
+**Alpha 2.** Base and Touch network installation. Follow up on physical first-boot reports and ship fixes through the signed repository.
 
 [OPI-030 wallpaper collection and exports](branding/wallpapers/README.md)
 
 **Current direction (2026-12-14):** [finish Alpha and focus subsequent releases on the patched kernel](release/maintenance-policy.md). Later historical milestones are not commitments.
 
-OPI-025 prepares OpiArch-only boot for new public images. Existing installations retain their configured boot entries. Alpha retains signed upstream libxml2 with documented residual risk. Corresponding-source obligations, physical acceptance and owner approval remain required.
 [OPI-024-FINAL package preparation](release/opi-024-final.md)
 
 

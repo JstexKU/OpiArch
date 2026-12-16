@@ -12,7 +12,7 @@ date +%s >ram/epoch
 chown -R root:root payload ram
 depmod -b ram 7.3.8-opiarch-pciefix
 for mod in dwmac_rk rockchipdrm nls_iso8859-1 rtc_rk808 phy_rockchip_naneng_combphy; do modprobe -d "$PWD/ram" -S 7.3.8-opiarch-pciefix --show-depends "$mod" >>deps; done
-find ram/lib/modules -name "*.ko" | while read -r p; do grep -Fq "/$p" deps || rm "$p"; done
+python3 -c 'from pathlib import Path; deps=Path("deps").read_text(); [p.unlink() for p in Path("ram/lib/modules").rglob("*.ko") if str(p.absolute()) not in deps]'
 depmod -b ram 7.3.8-opiarch-pciefix
 for m in dwmac_rk rockchipdrm nls_iso8859-1; do modprobe -d "$PWD/ram" -S 7.3.8-opiarch-pciefix --show-depends "$m"; done
 install -m755 netboot/{init,dhcp,start,fetch,deploy,activate} ram/

@@ -2,5 +2,5 @@ set -euo pipefail
 mkdir ram src
 docker run --rm -v "$PWD/ram:/ram" -v "$PWD/src:/src" -v "$PWD/netboot:/code:ro" debian:bookworm-slim bash /code/runtime
 tar -cf - src | zstd -T2 -1 -o public/installer-sources.tar.zst
-cp payload/owner-public.asc public/
+cp payload/owner-public.asc LICENSE netboot/{INSTALL*,RELEASE_NOTES*} public/
 bash netboot/cards

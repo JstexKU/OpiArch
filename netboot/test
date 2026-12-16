@@ -24,6 +24,11 @@ for v in base touch; do
   cmp /sd/extlinux/extlinux.conf /target/extlinux.conf
   grep -q subvol=@ /target/@/etc/fstab
   test -s /sd/initramfs-opiarch-pciefix.img
+  grep -q "^# OPIARCH MANAGED REPOSITORY " /target/@/etc/pacman.conf
+  test -x /target/@/usr/bin/opiarch-config
+  grep -q "^root:!:" /target/@/etc/shadow
+  test ! -e /target/@/var/lib/opiarch/admin-ready
+  if [[ $v == touch ]]; then test -x /target/@/usr/bin/opiarch-control-center; fi
   test -f /target/@/usr/lib/opiarch/firstboot-core.py
   test "$(stat -c %u /target/@)" = 0
   for d in sd target sys proc dev; do umount check/$d; done
@@ -33,4 +38,6 @@ for v in base touch; do
   mv check "checked-$v"
 done
 cd public
-sha256sum * | tee SHA256SUMS
+stat -c "%n %s" *
+export LC_ALL=C
+sha256sum * | sort -k2 | tee SHA256SUMS

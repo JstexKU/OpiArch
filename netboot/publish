@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-only
+# Only run on the signing workstation. No private material enters CI.
+export LC_ALL=C
+set -euo pipefail
+export GH_REPO=JstexKU/OpiArch
+export GPG_TTY="$(tty)"
+repo=$GH_REPO
+key=A30BF37012B0B7661B338760BE1435946A58BC9B
+tag=v0.1.0-alpha.2
+run=${1:?CI run id}
+commit=${2:?approved commit}
+[[ $run =~ ^[0-9]+$ && $commit =~ ^[a-f0-9]{40}$ ]]
+gpg --list-secret-keys "$key" >/dev/null
+gh api "repos/$repo/actions/runs/$run" | jq -e --arg sha "$commit" '.head_sha==$sha and .conclusion=="success" and .head_branch=="opi-034" and .path==".github/workflows/netboot.yml" and .event=="push"' >/dev/null
+out="$HOME/Documents/ChatGPT/OpiArch/out/OPI-034/$run"
+mkdir -p "$out"
+cd "$out"
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+gh run download "$run" -n alpha2 -D "$work"
+cd "$work"
+files=(opiarch-{base,touch}-netinstall-aarch64.img.zst installer-sources.tar.zst owner-public.asc RELEASE_NOTES.md RELEASE_NOTES.ru.md INSTALL.md INSTALL.ru.md LICENSE)
+echo "4789d8fb8ca1c60fee8e7ff0537b5d3f2877d4eeca3980f0650c6991f9aca845  owner-public.asc" | sha256sum -c
+sha256sum "${files[@]}" | sort -k2 >expected
+cmp expected SHA256SUMS
+gpg --dearmor <owner-public.asc >verify.gpg
+for f in "${files[@]:0:2}" SHA256SUMS; do
+  gpg --local-user "$key" --digest-algo SHA256 --detach-sign "$f" </dev/null
+  gpgv --keyring "$work/verify.gpg" "$f.sig" "$f"
+  files+=("$f.sig")
+done
+files+=(SHA256SUMS)
+cp "${files[@]}" "$out/"
+if gh release view "$tag" --json isDraft >/dev/null 2>&1; then
+  gh release view "$tag" --json isDraft,targetCommitish | jq -e --arg sha "$commit" '.isDraft and .targetCommitish==$sha' >/dev/null
+else
+  gh release create "$tag" --target "$commit" --prerelease --draft --title 'OpiArch 0.1.0 Alpha 2 — Network installation' --notes-file RELEASE_NOTES.md
+fi
+gh release upload "$tag" --clobber "${files[@]}"
+id=$(gh release view "$tag" --json databaseId -q .databaseId)
+gh api "repos/$repo/releases/$id/assets?per_page=100" --jq '.[] | [.digest,.name] | @tsv' | sed 's/^sha256://;s/\t/  /' | sort -k2 >remote
+sha256sum "${files[@]}" | sort -k2 >local
+cmp local remote
+gh release edit "$tag" --draft=false --prerelease
+gh release view "$tag" --json url,isDraft,isPrerelease
