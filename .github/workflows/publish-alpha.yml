@@ -25,3 +25,22 @@ jobs:
           sha256sum OpiArch-alpha-source.tar.zst > SHA256SUMS
           printf '{"commit":"%s","project":"OpiArch","archive":"OpiArch-alpha-source.tar.zst"}\n' "$TARGET" > index.json
           gh release create "$tag" --target "$TARGET" --prerelease --title "OpiArch Alpha 1 — project sources" --notes "Project sources and packaging scripts. Kernel and U-Boot sources: https://github.com/JstexKU/OpiArch/releases/tag/opiarch-sources-0.1.0-alpha.1" OpiArch-alpha-source.tar.zst SHA256SUMS index.json
+      - name: Fetch signed public components
+        shell: bash
+        run: |
+          mkdir -p kit/repository
+          cd kit
+          while read -r hash file; do
+            gh api -H 'Accept: application/vnd.github.raw+json' "repos/$GH_REPO/git/blobs/$hash" > "$file"
+            test "$(git hash-object "$file")" = "$hash"
+          done < ../alpha-assets.txt
+          cat brandpart* > repository/opiarch-branding-0.1.0-11-any.pkg.tar.zst
+          gh release download opiarch-testing-000000002 -D repository -p 'linux-opiarch-*.zst' -p 'uboot-opiarch-*.zst'
+          echo '4789d8fb8ca1c60fee8e7ff0537b5d3f2877d4eeca3980f0650c6991f9aca845  owner-public.asc' | sha256sum -c
+          gpg --dearmor < owner-public.asc > key.gpg
+          for s in repository/*.sig instructions.tar.sig spi-policy.json.sig; do gpgv --keyring "$PWD/key.gpg" "$s" "${s%.sig}"; done
+          cd repository
+          jq -r '.files|to_entries[]|.value.sha256+"  "+.key' snapshot.json | sha256sum -c
+          test "$(ls | wc -l)" = 24
+          tag=opiarch-testing-000000003
+          gh release view "$tag" || gh release create "$tag" --target "$TARGET" --prerelease --title "OpiArch testing 000000003" --notes "Signed aarch64 Pacman repository. Release key A30BF37012B0B7661B338760BE1435946A58BC9B. Sources https://github.com/JstexKU/OpiArch/releases/tag/opiarch-sources-0.1.0-alpha.1-supplement" *
