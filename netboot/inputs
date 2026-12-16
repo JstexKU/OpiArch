@@ -1,0 +1,14 @@
+set -euo pipefail
+cd payload
+echo "4789d8fb8ca1c60fee8e7ff0537b5d3f2877d4eeca3980f0650c6991f9aca845  owner-public.asc" | sha256sum -c
+gpg --dearmor <owner-public.asc >owner.gpg
+for s in *.sig repository/*.sig; do gpgv --keyring "$PWD/owner.gpg" "$s" "${s%.sig}"; done
+key=68B3537F39A313B3E574D06777193F152BDBE6A6
+curl -fsSL --retry 4 "https://keyserver.ubuntu.com/pks/lookup?op=get&search=0x$key" | gpg --batch --import
+gpg --export "$key" >arch.gpg
+test -s arch.gpg
+cp -a ../overlays/base overlay
+cp ../desktop/firstboot-entry.py ../installer/{opiarch-storage.py,opiarch-install,opiarch-expand.service} ../netboot/configure .
+jq -r '.required[]' ../profiles/base/packages.json >base
+cp ../profiles/touch/packages.txt touch
+echo gdm >>touch

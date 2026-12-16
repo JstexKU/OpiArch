@@ -1,0 +1,5 @@
+set -eu
+mkdir -p /tmp/download
+cd /tmp/download
+echo interrupted >root.tar.gz
+bash "$OLDPWD/netboot/fetch" "$OLDPWD/payload"

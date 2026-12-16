@@ -1,0 +1,33 @@
+name: Alpha 2 microSD
+on:
+  push:
+    branches: [opi-034]
+    paths: ['netboot/**', '.github/workflows/netboot.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  images:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Fetch signed inputs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir payload public
+          gh release download v0.1.0-alpha.1 -D payload -p owner-public.asc -p 'spi-policy*' -p 'u-boot-rockchip-spi.bin*'
+          gh release download opiarch-testing-000000003 -D payload/repository
+          bash netboot/inputs
+      - name: Construct cards
+        run: sudo bash netboot/build
+      - name: Test interrupted and complete deployment
+        run: sudo bash netboot/test
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: alpha2
+          path: public/
+          compression-level: 0

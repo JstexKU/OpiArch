@@ -1,0 +1,55 @@
+set -euo pipefail
+export HOME=/root LANG=C PATH=/usr/local/sbin:/usr/local/bin:/usr/bin
+cd /payload
+cp -a overlay/. /
+chmod 755 /usr/lib/opiarch/console-login
+if id alarm >/dev/null 2>&1; then userdel -r alarm; fi
+usermod -p '!' root
+rm -f /etc/ssh/ssh_host_* /var/lib/systemd/random-seed
+install -Dm644 owner-public.asc /etc/opiarch/repository-owner.asc
+key=A30BF37012B0B7661B338760BE1435946A58BC9B
+echo "$key" >/etc/opiarch/repository-owner.fingerprint
+install -d -m700 /var/lib/opiarch/spi-acceptance
+install -m644 spi-policy.json* u-boot-rockchip-spi.bin* /var/lib/opiarch/spi-acceptance/
+printf 'Server = https://mirror.math.princeton.edu/pub/archlinuxarm/$arch/$repo\nServer = https://mirror.ufscar.br/archlinux-arm/$arch/$repo\n' >/etc/pacman.d/mirrorlist
+sed -i -E 's/^SigLevel[[:space:]]*=.*/SigLevel = Required DatabaseOptional TrustedOnly/' /etc/pacman.conf
+pacman-key --init
+pacman-key --populate archlinuxarm
+pacman-key --add owner-public.asc
+pacman-key --lsign-key "$key"
+cat >>/etc/pacman.conf <<'REPO'
+
+[opiarch]
+SigLevel = Required TrustedOnly
+Server = file:///payload/repository
+REPO
+mapfile -t packages < base
+profile=cli
+if [[ $1 == touch ]]; then
+  mapfile -t extra <touch
+  packages+=("${extra[@]}" opiarch-control-center)
+  profile=phosh
+fi
+packages+=(opiarch-management opiarch-branding opiarch-kernel-hooks linux-opiarch uboot-opiarch)
+pacman -Syu --disable-sandbox-filesystem --noconfirm --needed "${packages[@]}"
+pacman -Q "${packages[@]}"
+sed -i 's|file:///payload/repository|https://github.com/JstexKU/OpiArch/releases/download/opiarch-testing-000000003|' /etc/pacman.conf
+install -m755 firstboot-entry.py /usr/bin/opiarch-firstboot
+install -m755 opiarch-storage.py /usr/bin/opiarch-storage
+install -m755 opiarch-install /usr/bin/
+install -m644 opiarch-expand.service /etc/systemd/system/
+echo opiarch-sd-layout-v1 >/usr/share/opiarch/sd-layout-v1
+echo "$profile" >/usr/share/opiarch/default-desktop
+for unit in gdm sddm lightdm; do
+  mkdir -p "/etc/systemd/system/$unit.service.d"
+  printf '[Unit]\nConditionPathExists=/var/lib/opiarch/setup-complete\n' >"/etc/systemd/system/$unit.service.d/opiarch-firstboot.conf"
+done
+systemctl --root=/ enable NetworkManager systemd-timesyncd sshd opiarch-expand
+systemctl --root=/ set-default multi-user.target
+test -s /boot/initramfs-opiarch-pciefix.img
+test -x /usr/bin/opiarch-config
+if [[ $profile == phosh ]]; then test -f /usr/share/wayland-sessions/phosh.desktop; fi
+gpgconf --kill all
+gpgconf --homedir /etc/pacman.d/gnupg --kill all
+rm -f /etc/machine-id
+touch /etc/machine-id

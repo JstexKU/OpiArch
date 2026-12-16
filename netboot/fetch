@@ -1,0 +1,13 @@
+#!/bin/sh
+set -eu
+name=ArchLinuxARM-aarch64-latest.tar.gz
+for url in https://mirror.math.princeton.edu/pub/archlinuxarm/os https://mirror.ufscar.br/archlinux-arm/os; do
+  curl -kfSL --retry 2 --connect-timeout 15 "$url/$name.sig" -o root.sig || continue
+  if ! curl -kfSL --retry 2 --connect-timeout 15 -C - "$url/$name" -o root.tar.gz; then
+    rm -f root.tar.gz
+    curl -kfSL --retry 2 "$url/$name" -o root.tar.gz || continue
+  fi
+  if gpgv --keyring "$1/arch.gpg" root.sig root.tar.gz; then exit 0; fi
+  rm -f root.tar.gz
+done
+exit 1
