@@ -1,21 +1,42 @@
 #!/usr/bin/python3 -I
 # SPDX-License-Identifier: GPL-3.0-only
 import os
+from pathlib import Path
 import subprocess
 import sys
 
 sys.path.insert(0, "/usr/lib/opiarch")
 from management import spi_sd as sd
 
-if os.geteuid() != 0 or len(sys.argv) not in (3, 4) or sys.argv[1] not in sd.VERSIONS or sys.argv[2] not in ("ru", "en"):
+if os.geteuid() != 0:
+    sys.exit(1)
+state = Path("/run/opiarch-spi-console")
+if sys.argv[1:] == ["cleanup"]:
+    # ExecStopPost runs after openvt releases the VT, including on failure.
+    if (state / "restart").exists():
+        subprocess.run(["/usr/bin/systemctl", "start", "display-manager.service"], check=True)
+    sys.exit(0)
+if len(sys.argv) not in (3, 4) or sys.argv[1] not in sd.VERSIONS or sys.argv[2] not in ("ru", "en"):
     sys.exit(1)
 if len(sys.argv) == 3:
-    sys.exit(subprocess.call(["/usr/bin/openvt", "-s", "-w", "--", sd.HELPER, *sys.argv[1:], "console"],
-                             env={"PATH": "/usr/bin", "LANG": "C.UTF-8", "TERM": "linux"}))
-if sys.argv[3] != "console":
+    # The original pkexec process can vanish on logout. Keep the VT and
+    # recovery hook in a single, non-overlapping system service.
+    sys.exit(subprocess.call([
+        "/usr/bin/systemd-run", "--wait", "--collect", "--unit=opiarch-spi-console",
+        "--property=RuntimeDirectory=opiarch-spi-console", "--property=RuntimeDirectoryMode=0700",
+        "--property=ExecStopPost=" + sd.HELPER + " cleanup",
+        "--setenv=LANG=C.UTF-8", "--setenv=TERM=linux",
+        "/usr/bin/openvt", "-s", "-w", "--", sd.HELPER, *sys.argv[1:], "console"],
+        env={"PATH": "/usr/bin", "LANG": "C.UTF-8", "TERM": "linux"}))
+if sys.argv[3] != "console" or os.getenv("RUNTIME_DIRECTORY") != str(state):
     sys.exit(1)
 ru = sys.argv[2] == "ru"
+font = state / "saved.psf"
 try:
+    sd.live_install.load_backend("sd_console", "opiarch-boot.py").local_console()
+    subprocess.run(["/usr/bin/setfont", "-O", str(font), "LatGrkCyr-12x22"], check=True)
+    if not sd.prepare_console(state, ru):
+        sys.exit(0)
     if sd.session(sys.argv[1], ru):
         if input("Перезагрузить сейчас? [y/N] " if ru else "Restart now? [y/N] ").strip().lower() in ("y", "д"):
             subprocess.run(["/usr/bin/systemctl", "reboot"], check=True)
@@ -23,6 +44,9 @@ except (Exception, KeyboardInterrupt) as exc:
     if os.path.lexists(sd.a.STOP):
         exc = sd.spi_manager.reason("SPI_STOP")
     detail = getattr(exc, "detail", None)
-    print("Остановлено" if ru else "Stopped", detail[sys.argv[2]] if detail else str(exc))
-    input("Enter")
+    print("Остановлено" if ru else "Stopped", detail[sys.argv[2]] if detail else sd.failure(exc, ru))
+    input("Enter — вернуться к системе" if ru else "Enter to return to the system")
     sys.exit(1)
+finally:
+    if font.is_file():
+        subprocess.run(["/usr/bin/setfont", str(font)], check=True)

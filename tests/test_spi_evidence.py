@@ -136,6 +136,24 @@ class ProcTests(unittest.TestCase):
         with patch.object(ev.os, "scandir", return_value=FakeListing([Alias()])):
             self.assertEqual(ev.fd_consumer(path, {("b", "259:0")}, set()), (True, False))
 
+    def test_desktop_settles_after_three_races_but_consumer_is_sticky(self):
+        self.add(1, 1, 10, (4, 1, 21), BTRFS)
+        for conflict in (False, True):
+            attempts = iter([(conflict, True)] * 3 + [(False, False)] * 2)
+            result = self.audit(lambda *_: next(attempts))
+            self.assertIn("B.access | PASS |", result)
+            self.assertIn("B.fd | STOP |" if conflict else "B.fd | PASS |", result)
+
+    def test_isolation_reports_actual_conflict_and_rejects_missing_rows(self):
+        with patch.object(boot, "trusted_path"), patch.object(boot.subprocess, "run") as run:
+            run.return_value.returncode = 0
+            run.return_value.stdout = "B.access | NOT PROVEN | race\nB.fd | STOP | consumer\n"
+            with self.assertRaisesRegex(ValueError, "B.fd STOP .*consumer"):
+                boot.runtime_isolation()
+            run.return_value.stdout = "B | PASS | incomplete\n"
+            with self.assertRaises(ValueError):
+                boot.runtime_isolation()
+
     def test_task_reuse_and_mount_growth_fail_closed(self):
         path = self.add(1, 1, 10, (4, 1, 21), BTRFS)
 

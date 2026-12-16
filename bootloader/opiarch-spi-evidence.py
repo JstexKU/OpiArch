@@ -304,7 +304,13 @@ def audit_proc(known, nvme, devices, proc=Path("/proc"), sys=Path("/sys")):
     confirmed = None
     observed = {"fd": False, "mount": False}
     found_btrfs = False
-    for _ in range(3):
+    reason = "Task or mount inventory changed"
+    # Allow desktop logout and transient workers to settle within the
+    # shell timeout. Never combine partial sweeps or discard a STOP.
+    deadline = time.monotonic() + 40
+    for _ in range(16):
+        if time.monotonic() >= deadline:
+            break
         try:
             tasks, views, found, fd_unstable = proc_sweep(proc, devices, nvme, observed)
             mount, bt, fuse = mount_results(views, sys, known, nvme)
@@ -312,6 +318,7 @@ def audit_proc(known, nvme, devices, proc=Path("/proc"), sys=Path("/sys")):
             observed["mount"] |= mount == "STOP"
             found_btrfs |= bt == "STOP"
             current = (tasks, views, mount, bt, fuse)
+            reason = "Descriptor disappeared" if fd_unstable else "Task or mount inventory changed"
             if fd_unstable:
                 last = None
             elif current == last:
@@ -319,13 +326,17 @@ def audit_proc(known, nvme, devices, proc=Path("/proc"), sys=Path("/sys")):
                 break
             else:
                 last = current
-        except (OSError, ValueError, UnicodeError, Unproven, subprocess.SubprocessError):
+        except (OSError, ValueError, UnicodeError, Unproven, subprocess.SubprocessError) as exc:
+            # No proc paths, arguments or descriptor targets in public output.
+            reason = str(exc) if isinstance(exc, Unproven) else type(exc).__name__
+            if isinstance(exc, OSError):
+                reason += " errno=" + str(exc.errno)
             last = None
-        time.sleep(0.1)
+        time.sleep(0.25)
     found_fd, found_mount = observed["fd"], observed["mount"]
     if confirmed is None:
-        output("B.namespaces", "NOT PROVEN", "Stable task and rooted namespace coverage incomplete.")
-        output("B.access", "NOT PROVEN", "Rooted mountinfo, task identity or descriptor enumeration changed or was inaccessible.")
+        output("B.namespaces", "NOT PROVEN", reason)
+        output("B.access", "NOT PROVEN", reason)
         output("B.mounts", "STOP" if found_mount else "NOT PROVEN", "NVMe mount observed." if found_mount else "Mount coverage incomplete.")
         output("B.btrfs", "STOP" if found_btrfs else "NOT PROVEN", "NVMe Btrfs member observed." if found_btrfs else "Btrfs coverage incomplete.")
         output("B.fd", "STOP" if found_fd else "NOT PROVEN", "Device consumer observed." if found_fd else "Descriptor inventory incomplete.")

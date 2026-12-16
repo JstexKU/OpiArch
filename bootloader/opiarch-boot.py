@@ -515,12 +515,19 @@ def runtime_isolation():
             capture_output=True, text=True, timeout=240,
             env={"PATH": "/usr/bin:/bin", "LC_ALL": "C"})
         seen = set()
+        failures = []
         for line in result.stdout.splitlines():
             fields = line.split(" | ", 2)
             if (len(fields) != 3 or fields[0] not in ISOLATION_STAGES
-                    or fields[0] in seen or fields[1] != "PASS" or not fields[2]):
+                    or fields[0] in seen or fields[1] not in ("PASS", "STOP", "NOT PROVEN") or not fields[2]):
                 raise ValueError("SPI runtime isolation evidence incomplete or unsafe")
             seen.add(fields[0])
+            if fields[1] != "PASS":
+                failures.append(fields)
+        if failures:
+            stage, status, detail = min(failures, key=lambda row: (
+                row[1] != "STOP", row[0] in ("B", "B.repeat"), row[0] == "B.namespaces"))
+            raise ValueError(f"{stage} {status} — {detail}")
         if result.returncode or seen != ISOLATION_STAGES:
             raise ValueError("SPI runtime isolation evidence incomplete or unsafe")
     except (OSError, subprocess.SubprocessError) as exc:

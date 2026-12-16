@@ -21,6 +21,7 @@ jobs:
         run: |
           python3 tests/test_spi_policy.py -v
           python3 tests/test_spi_sd.py -v
+          sudo env OPIARCH_REQUIRE_MOUNT_TEST=1 python3 tests/test_spi_evidence.py ProcTests
           sudo env OPIARCH_SPI_SIM=1 python3 tests/test_spi_accept.py -v
           for size in 960x540 1024x600; do
             GTK_A11Y=none xvfb-run -a -s "-screen 0 ${size}x24" dbus-run-session -- python3 tests/test_spi_dialog.py
@@ -53,8 +54,8 @@ jobs:
           cp /etc/makepkg.conf "$work/makepkg.conf"
           printf '\nPKGEXT=.pkg.tar.zst\n' >> "$work/makepkg.conf"
           bash scripts/package-management.sh build "$work/built" "$work/makepkg.conf"
-          management="$work/built/opiarch-management-0.1.0-31-any.pkg.tar.zst"
-          test "$(bsdtar -xOf "$management" usr/share/opiarch/management-build)" = "0.1.0-31 $GITHUB_SHA"
+          management="$work/built/opiarch-management-0.1.0-32-any.pkg.tar.zst"
+          test "$(bsdtar -xOf "$management" usr/share/opiarch/management-build)" = "0.1.0-32 $GITHUB_SHA"
           test "$(bsdtar -xOf "$management" usr/lib/opiarch/installer/opiarch-storage.py | sha256sum | cut -d' ' -f1)" = "$(sha256sum installer/opiarch-storage.py | cut -d' ' -f1)"
           bsdtar -xOf "$management" usr/lib/opiarch/installer/opiarch-boot.py | cmp - bootloader/opiarch-boot.py
           for file in management/spi_accept.py management/spi_sd.py manage-spi-sd management/boot_manager.py management/spi_local.py management/spi_policy.py source-hint; do

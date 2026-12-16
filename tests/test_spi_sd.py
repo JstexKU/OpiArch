@@ -10,6 +10,21 @@ from management import spi_sd as sd
 class SD(unittest.TestCase):
     setUp = base.Policy.setUp
 
+    def test_logout_requires_consent_and_arms_cleanup_before_stop(self):
+        import tempfile
+        with (tempfile.TemporaryDirectory() as tmp, patch("builtins.print"),
+              patch.object(sd.os, "ttyname", return_value="/dev/tty4"),
+              patch.object(sd.subprocess, "run", return_value=Mock(returncode=0)) as run,
+              patch("builtins.input", side_effect=["", "д"]), patch.object(sd.time, "sleep")):
+            state = sd.Path(tmp)
+            self.assertFalse(sd.prepare_console(state, True))
+            self.assertFalse((state / "restart").exists())
+            self.assertEqual(run.call_count, 1)
+            self.assertTrue(sd.prepare_console(state, True))
+            self.assertTrue((state / "restart").exists())
+            self.assertEqual(run.call_args_list[-2].args[0][1:], ["stop", "display-manager.service"])
+            self.assertEqual(run.call_args.args[0], ["/usr/bin/chvt", "4"])
+
     def test_scopes_are_disjoint(self):
         for scope in (sd.SCOPE, sd.a.SCOPE):
             self.policy["scope"] = scope

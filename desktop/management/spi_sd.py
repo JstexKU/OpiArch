@@ -108,6 +108,7 @@ def session(action, ru):
     spi = live_install.load_backend("sd_acceptance", "opiarch-boot.py")
     spi.local_console()
     require(not os.path.lexists(a.STOP), "SPI_STOP")
+    spi.SPI_QUALIFIER = Path("/usr/lib/opiarch/installer/opiarch-spi-readonly-qualification.sh")
     spi.SD_ACCEPTANCE_VERSION = VERSIONS[action]
     spi.recovery_runtime()
     with s.lock(), s.pacman_idle(), storage(spi):
@@ -133,3 +134,43 @@ def session(action, ru):
         result = a.execute(spi, fresh, deadline, sd_check=lambda: verify(spi, action))
         print("Проверено чтением" if ru else "Readback verified", result["sha256"])
     return True
+
+
+def prepare_console(state, ru):
+    ctl = ["/usr/bin/systemctl"]
+    unit = "display-manager.service"
+    active = subprocess.run(ctl + ["is-active", "--quiet", unit]).returncode
+    if active == 0:
+        print("Все графические сеансы будут закрыты. Несохранённые данные потеряются." if ru else
+              "All graphical sessions will close. Unsaved work will be lost.")
+        if input("Выйти из сеанса? [y/N] " if ru else "Log out? [y/N] ").strip().lower() not in ("y", "д"):
+            return False
+        vt = os.ttyname(0).removeprefix("/dev/tty")
+        require(vt.isdecimal())
+        (state / "restart").touch(exist_ok=False)
+        subprocess.run(ctl + ["stop", unit], check=True)
+        subprocess.run(["/usr/bin/chvt", vt], check=True)
+        # Allow logind to drain the user manager and its FUSE portals.
+        time.sleep(12)
+    else:
+        require(active in (3, 4))
+    print("Проверка изоляции и резервных копий…" if ru else "Checking isolation and backups…", flush=True)
+    return True
+
+
+def failure(exc, ru):
+    msg = str(exc)
+    if not ru:
+        return msg
+    if msg == "NVMe must remain unmounted":
+        return "Раздел NVMe смонтирован. Завершите работу с ним и размонтируйте."
+    if not msg.startswith("B."):
+        return msg
+    stage = msg.split()[0]
+    reason = {"B.access": "Не удалось дважды проверить процессы и их дескрипторы",
+              "B.namespaces": "Меняется состав процессов или пространств имён",
+              "B.mounts": "Проверьте монтирования NVMe и FUSE",
+              "B.btrfs": "Не подтверждена изоляция устройств Btrfs",
+              "B.fd": "Открыт дескриптор устройства или проверка неполна",
+              "B.mtd": "Не подтверждён свободный доступ к SPI"}.get(stage, "Изоляция не подтверждена")
+    return reason + "\n" + msg

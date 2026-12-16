@@ -86,6 +86,9 @@ evidence_probe() {
     local code
     if [[ -z $bundle ]]; then
         local installed=/usr/lib/opiarch/spi-evidence.py
+        if [[ ${BASH_SOURCE[0]} == /usr/lib/opiarch/installer/opiarch-spi-readonly-qualification.sh ]]; then
+            installed=/usr/lib/opiarch/installer/opiarch-spi-evidence.py
+        fi
         [[ -f $installed && ! -L $installed && $(capture stat -c '%u:%a' "$installed") == 0:644 ]] || return 1
         timeout 60 python3 -I -S -B "$installed" "$@" 2>/dev/null
         return $?
