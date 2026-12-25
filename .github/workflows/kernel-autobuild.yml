@@ -38,6 +38,8 @@ jobs:
             version=$(curl -fsSL --proto '=https' --proto-redir '=https' https://www.kernel.org/releases.json | jq -er '.latest_stable.version')
           fi
           [[ "$version" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]
+          echo "Selected Linux version: $version"
+          printf '%s\n' "$version" > candidate/version.txt
           base="https://cdn.kernel.org/pub/linux/kernel/v${version%%.*}.x"
           work=$(mktemp -d)
           export GNUPGHOME="$work/gnupg"
@@ -60,7 +62,15 @@ jobs:
           config="$PWD/kernel/config-final"
           git rev-parse HEAD > "$out/git-commit.txt"
           cd "$work/linux-$version"
-          patch --batch --forward --fuzz=0 -p1 < "$patchfile"
+          if patch --dry-run --batch --forward --fuzz=0 -p1 < "$patchfile"; then
+            patch --batch --forward --fuzz=0 -p1 < "$patchfile"
+            echo applied > "$out/pcie-patch-status.txt"
+          elif patch --dry-run --batch --reverse --forward --fuzz=0 -p1 < "$patchfile"; then
+            echo already-present > "$out/pcie-patch-status.txt"
+          else
+            echo "PCIe patch conflict; manual review required" >&2
+            exit 1
+          fi
           cp "$config" .config
           export LOCALVERSION= KBUILD_BUILD_USER=opiarch KBUILD_BUILD_HOST=experimental
           make ARCH=arm64 olddefconfig
@@ -77,7 +87,7 @@ jobs:
           find "$work/modules" -type l -name source -delete
           tar -I zstd -cf "$out/modules.tar.zst" -C "$work/modules" .
           cd "$out"
-          sha256sum Image *.dtb modules.tar.zst config-built Module.symvers kernelrelease.txt git-commit.txt signature.txt source.sha256 > SHA256SUMS
+          sha256sum Image *.dtb modules.tar.zst config-built Module.symvers kernelrelease.txt git-commit.txt signature.txt source.sha256 pcie-patch-status.txt version.txt > SHA256SUMS
       - name: Upload experimental output and logs
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
