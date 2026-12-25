@@ -1,0 +1,85 @@
+# SPDX-License-Identifier: GPL-3.0-only
+name: Experimental upstream kernel
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Stable Linux version (empty = latest stable)'
+        required: false
+        type: string
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential bc bison flex libssl-dev libelf-dev dwarves device-tree-compiler curl jq gnupg xz-utils cpio zstd
+      - name: Verify source and build
+        env:
+          REQUESTED_VERSION: ${{ inputs.version }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p candidate
+          exec > >(tee candidate/build.log) 2>&1
+          test "$(uname -m)" = aarch64
+          version="$REQUESTED_VERSION"
+          if [[ -z "$version" ]]; then
+            version=$(curl -fsSL --proto '=https' --proto-redir '=https' https://www.kernel.org/releases.json | jq -er '.latest_stable.version')
+          fi
+          [[ "$version" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]
+          base="https://cdn.kernel.org/pub/linux/kernel/v${version%%.*}.x"
+          work=$(mktemp -d)
+          export GNUPGHOME="$work/gnupg"
+          mkdir -m 700 "$GNUPGHOME"
+          trap 'rm -rf "$work"' EXIT
+          keys=(647F28654894E3BD457199BE38DBBDC86092693E E27E5D8A3403A2EF66873BBCDEA66FF797772CDC ABAF11C65A2970B130ABE3C479BE3E4300411886)
+          gpg --batch --keyserver hkps://keyserver.ubuntu.com --recv-keys "${keys[@]}"
+          curl -fsSL --retry 3 --proto '=https' --proto-redir '=https' "$base/linux-$version.tar.xz" -o "$work/linux.tar.xz"
+          curl -fsSL --retry 3 --proto '=https' --proto-redir '=https' "$base/linux-$version.tar.sign" -o "$work/linux.tar.sign"
+          xz -dc "$work/linux.tar.xz" | gpg --batch --status-fd 1 --verify "$work/linux.tar.sign" - > candidate/signature.txt
+          verified=false
+          for key in "${keys[@]}"; do
+            if awk -v fp="$key" '$1=="[GNUPG:]" && $2=="VALIDSIG" && ($3==fp || $NF==fp) {ok=1} END {exit !ok}' candidate/signature.txt; then verified=true; fi
+          done
+          test "$verified" = true
+          sha256sum "$work/linux.tar.xz" > candidate/source.sha256
+          tar -xJf "$work/linux.tar.xz" -C "$work"
+          out="$PWD/candidate"
+          patchfile="$PWD/kernel/rockchip-pcie-fix.patch"
+          config="$PWD/kernel/config-final"
+          git rev-parse HEAD > "$out/git-commit.txt"
+          cd "$work/linux-$version"
+          patch --batch --forward --fuzz=0 -p1 < "$patchfile"
+          cp "$config" .config
+          export LOCALVERSION= KBUILD_BUILD_USER=opiarch KBUILD_BUILD_HOST=experimental
+          make ARCH=arm64 olddefconfig
+          grep -Fx CONFIG_NVMEM_ROCKCHIP_OTP=m .config
+          make -s ARCH=arm64 kernelrelease > "$out/kernelrelease.txt"
+          test "$(cat "$out/kernelrelease.txt")" = "$version-opiarch-pciefix"
+          make -j"$(nproc)" ARCH=arm64 Image modules dtbs
+          cp .config "$out/config-built"
+          cp Module.symvers "$out/"
+          cp arch/arm64/boot/Image "$out/"
+          cp arch/arm64/boot/dts/rockchip/rk3566-orangepi-3b-v2.1.dtb "$out/"
+          make ARCH=arm64 INSTALL_MOD_PATH="$work/modules" DEPMOD=/bin/true modules_install
+          find "$work/modules" -type l -name build -delete
+          find "$work/modules" -type l -name source -delete
+          tar -I zstd -cf "$out/modules.tar.zst" -C "$work/modules" .
+          cd "$out"
+          sha256sum Image *.dtb modules.tar.zst config-built Module.symvers kernelrelease.txt git-commit.txt signature.txt source.sha256 > SHA256SUMS
+      - name: Upload experimental output and logs
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: experimental-kernel-${{ github.run_id }}
+          path: candidate/
+          retention-days: 7
+          if-no-files-found: warn
