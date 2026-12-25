@@ -1,6 +1,9 @@
 # SPDX-License-Identifier: GPL-3.0-only
 name: Experimental upstream kernel
 on:
+  push:
+    branches: [automation/kernel-autobuild]
+    paths: ['.github/workflows/kernel-autobuild.yml']
   workflow_dispatch:
     inputs:
       version:
@@ -40,7 +43,7 @@ jobs:
           export GNUPGHOME="$work/gnupg"
           mkdir -m 700 "$GNUPGHOME"
           trap 'rm -rf "$work"' EXIT
-          keys=(647F28654894E3BD457199BE38DBBDC86092693E E27E5D8A3403A2EF66873BBCDEA66FF797772CDC ABAF11C65A2970B130ABE3C479BE3E4300411886)
+          keys=(647F28654894E3BD457199BE38DBBDC86092693E E27E5D8A3403A2EF66873BBCDEA66FF797772CDC)
           gpg --batch --keyserver hkps://keyserver.ubuntu.com --recv-keys "${keys[@]}"
           curl -fsSL --retry 3 --proto '=https' --proto-redir '=https' "$base/linux-$version.tar.xz" -o "$work/linux.tar.xz"
           curl -fsSL --retry 3 --proto '=https' --proto-redir '=https' "$base/linux-$version.tar.sign" -o "$work/linux.tar.sign"
